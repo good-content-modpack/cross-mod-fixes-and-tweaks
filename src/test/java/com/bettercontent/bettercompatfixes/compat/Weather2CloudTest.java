@@ -7,6 +7,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class Weather2CloudTest {
     @Test
+    void projectionOnlyChangesDistantCullingCopy() {
+        var eye = new net.minecraft.world.phys.Vec3(7, 60, -9);
+        var box = new net.minecraft.world.phys.AABB(997, 55, -19, 1017, 65, 1);
+        var projected = Weather2Cloud.project(box, eye, 500);
+        assertEquals(407, projected.getCenter().x, 0.0001);
+        assertEquals(8, projected.getXsize(), 0.0001);
+        assertEquals(1007, box.getCenter().x);
+        org.junit.jupiter.api.Assertions.assertSame(box, Weather2Cloud.project(box, eye, 1500));
+    }
+
+    @Test
     void nearbyCloudsKeepTheirDepth() {
         assertEquals(1.0F, Weather2Cloud.scale(0, 768));
         assertEquals(1.0F, Weather2Cloud.scale(512, 768));

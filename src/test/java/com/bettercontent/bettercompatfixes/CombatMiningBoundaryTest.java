@@ -14,32 +14,24 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /** Executes the compiled routing boundary handlers and checks the pinned upstream ABI. */
 public class CombatMiningBoundaryTest {
-    @Test void compiledAnimationAndInteractionHandlersUseIdenticalRoutes() throws Exception {
+    @Test void compiledAnimationHandlerLeavesNativeToolInputUntouched() throws Exception {
         var animation = handler("CombatFirstLocalPlayerMixin", "$routeAttack");
-        var interaction = handler("CombatMiningInteractionMixin", "$allowKnifeMining");
         for (Route route : Route.values()) {
             Routing.route = route;
             var callback = new CallbackInfoReturnable<Boolean>("canPlayAttackAnimation", true, false);
             animation.getMethod("run", CallbackInfoReturnable.class).invoke(animation.getConstructor().newInstance(), callback);
             assertEquals(route != Route.NATIVE, callback.isCancelled());
             if (route != Route.NATIVE) assertEquals(route == Route.COMBAT, callback.getReturnValue());
-            for (boolean preferred : new boolean[]{false, true})
-                assertEquals(preferred && route != Route.MINE, interaction.getMethod("run", boolean.class).invoke(null, preferred));
         }
     }
 
-    @Test void precedenceAndLocalAdmissionAreExplicit() {
-        for (ItemKind kind : ItemKind.values()) for (Target target : Target.values())
-        for (boolean locked : new boolean[]{false, true}) {
-            assertEquals(Route.NATIVE, CombatMiningPolicy.decide(false, true, kind, target, locked, true, true));
-            assertEquals(Route.NATIVE, CombatMiningPolicy.decide(true, false, kind, target, locked, true, true));
-            if (kind == ItemKind.OTHER || target == Target.NONLIVING)
-                assertEquals(Route.NATIVE, CombatMiningPolicy.decide(true, true, kind, target, locked, true, true));
-            else if (locked)
-                assertEquals(Route.COMBAT, CombatMiningPolicy.decide(true, true, kind, target, true, true, true));
+    @Test void onlyCombatFirstItemsOverrideNativeInput() {
+        for (ItemKind kind : ItemKind.values()) for (Target target : Target.values()) {
+            assertEquals(Route.NATIVE, CombatMiningPolicy.decide(false, true, kind, target));
+            assertEquals(Route.NATIVE, CombatMiningPolicy.decide(true, false, kind, target));
+            var expected = kind == ItemKind.OTHER || target == Target.NONLIVING ? Route.NATIVE : Route.COMBAT;
+            assertEquals(expected, CombatMiningPolicy.decide(true, true, kind, target));
         }
-        assertEquals(Route.COMBAT, CombatMiningPolicy.decide(true, true, ItemKind.BUTCHER_KNIFE, Target.BLOCK, false, false, true));
-        assertEquals(Route.COMBAT, CombatMiningPolicy.decide(true, true, ItemKind.BUTCHER_KNIFE, Target.BLOCK, false, true, false));
     }
 
     @Test void upstreamAndProductionTargetsArePinnedAndClientOnly() throws Exception {
@@ -61,17 +53,23 @@ public class CombatMiningBoundaryTest {
         try (var z = new ZipFile(Path.of("build/libs/better-compat-fixes-0.1.9.jar").toFile())) {
             var adapter = read(z, "com/bettercontent/bettercompatfixes/client/CombatMiningRouting.class");
             var current = adapter.methods.stream().filter(m -> m.name.equals("current")).findFirst().orElseThrow();
-            boolean mainHand = false, nativePermission = false;
+            boolean usesSharedPolicy = false;
             for (var n : current.instructions) if (n instanceof MethodInsnNode call) {
                 assertNotEquals("getMainHandItem", call.name, "Production MC calls must be reobfuscated");
                 assertNotEquals("canAttackBlock", call.name);
-                if (call.name.equals("m_21205_")) mainHand = true;
-                if (call.name.equals("m_6777_")) nativePermission = true;
+                assertNotEquals("m_6777_", call.name, "Do not override native tool permissions");
+                if (call.owner.endsWith("/TconCombatFirstPolicy") && call.name.equals("deniesBlockAttack")) usesSharedPolicy = true;
             }
-            assertTrue(mainHand); assertTrue(nativePermission);
+            assertTrue(usesSharedPolicy);
+            var facade = read(z, "com/bettercontent/bettercompatfixes/compat/TconCombatFirstPolicy.class");
+            assertTrue(facade.methods.stream().flatMap(m -> java.util.Arrays.stream(m.instructions.toArray()))
+                    .anyMatch(n -> n instanceof MethodInsnNode call && call.name.equals("m_21205_")),
+                    "The shared policy must read the reobfuscated main hand");
             String config = new String(z.getInputStream(z.getEntry("better_compat_fixes.tcon_combat_first.mixins.json")).readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
             assertTrue(config.contains("\"client\"")); assertFalse(config.contains("\"mixins\""));
-            for (String name : new String[]{"CombatFirstLocalPlayerMixin", "CombatFirstMinecraftMixin", "CombatMiningInteractionMixin"})
+            assertFalse(config.contains("CombatMiningInteractionMixin"));
+            assertNull(z.getEntry("com/bettercontent/bettercompatfixes/mixin/tconcombat/CombatMiningInteractionMixin.class"));
+            for (String name : new String[]{"CombatFirstLocalPlayerMixin", "CombatFirstMinecraftMixin"})
                 assertNotNull(z.getEntry("com/bettercontent/bettercompatfixes/mixin/tconcombat/" + name + ".class"));
         }
     }

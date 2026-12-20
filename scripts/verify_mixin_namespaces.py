@@ -38,7 +38,7 @@ def tcon_combat_config(data):
     need(data.get('required') is True and data.get('injectors', {}).get('defaultRequire') == 1,
          'TCon combat config must fail closed')
     need(data.get('package') == 'com.bettercontent.bettercompatfixes.mixin.tconcombat'
-         and data.get('client') == ['CombatFirstLocalPlayerMixin', 'CombatFirstMinecraftMixin', 'CombatMiningInteractionMixin']
+         and data.get('client') == ['CombatFirstLocalPlayerMixin', 'CombatFirstMinecraftMixin']
          and data.get('mixins', []) == [] and data.get('server', []) == []
          and data.get('plugin') == 'com.bettercontent.bettercompatfixes.compat.tconcombat.TconCombatFirstMixinPlugin',
          'TCon combat config must contain only its exact client hooks and optional version gate')

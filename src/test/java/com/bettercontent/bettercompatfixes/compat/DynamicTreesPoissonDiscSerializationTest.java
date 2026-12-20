@@ -18,6 +18,20 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 final class DynamicTreesPoissonDiscSerializationTest {
     @Test
+    void queuedSaveDoesNotAliasTheMutableDiscCache() {
+        Object provider = new Object();
+        byte[] cache = {1, 2};
+        byte[] saved = DynamicTreesPoissonDiscSerialization.snapshot(provider, () -> {
+            assertTrue(Thread.holdsLock(provider));
+            return cache;
+        });
+        cache[0] = 3;
+        saved[1] = 4;
+        assertEquals(1, saved[0]);
+        assertEquals(2, cache[1]);
+    }
+
+    @Test
     void serializesConcurrentCallbacksForOneProvider() {
         assertTimeoutPreemptively(Duration.ofSeconds(10), () -> {
             final Object provider = new Object();

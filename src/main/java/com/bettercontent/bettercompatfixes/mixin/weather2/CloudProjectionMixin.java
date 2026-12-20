@@ -4,15 +4,11 @@ import com.bettercontent.bettercompatfixes.compat.Weather2Cloud;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.client.Minecraft;
-import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Pseudo
 @Mixin(targets = "extendedrenderer.particle.entity.EntityRotFX", remap = false)
@@ -24,21 +20,9 @@ public abstract class CloudProjectionMixin implements Weather2Cloud {
         better_compat_fixes$cloud = true;
     }
 
-    // Weather2 tests visibility before drawing. Project only the returned render bounds,
-    // leaving the particle's world position, motion and collision box untouched.
-    @Inject(method = "getBoundingBoxForRender(F)Lnet/minecraft/world/phys/AABB;", at = @At("RETURN"),
-            cancellable = true, remap = false, require = 1)
-    private void better_compat_fixes$cloudBounds(float partialTick, CallbackInfoReturnable<AABB> result) {
-        if (!better_compat_fixes$cloud) return;
-        var renderer = Minecraft.getInstance().gameRenderer;
-        Vec3 eye = renderer.getMainCamera().getPosition();
-        AABB box = result.getReturnValue();
-        float scale = Weather2Cloud.scale(box.getCenter().distanceTo(eye), renderer.getDepthFar());
-        if (scale < 1.0F) {
-            result.setReturnValue(new AABB(
-                    eye.x + (box.minX - eye.x) * scale, eye.y + (box.minY - eye.y) * scale, eye.z + (box.minZ - eye.z) * scale,
-                    eye.x + (box.maxX - eye.x) * scale, eye.y + (box.maxY - eye.y) * scale, eye.z + (box.maxZ - eye.z) * scale));
-        }
+    @Override
+    public boolean better_compat_fixes$isCloud() {
+        return better_compat_fixes$cloud;
     }
 
     // Scale all four camera-relative vertices about the eye by the same factor. This

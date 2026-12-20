@@ -18,6 +18,11 @@ public final class DynamicTreesPoissonDiscSerialization {
         }
     }
 
+    /** DT 1.4.11 exposes the live disc array. Detach before the serializer leaves the lock. */
+    public static byte[] snapshot(final Object provider, final Supplier<byte[]> read) {
+        return call(provider, () -> read.get().clone());
+    }
+
     public static <T> T call(final Object provider, final Supplier<T> action) {
         Objects.requireNonNull(provider, "provider");
         Objects.requireNonNull(action, "action");

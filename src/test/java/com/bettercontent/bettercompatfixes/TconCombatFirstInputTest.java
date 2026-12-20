@@ -30,13 +30,13 @@ public final class TconCombatFirstInputTest {
         assertTrue(p.kind == ItemKind.COMBAT_FIRST, "Existing server policy forbids mining");
 
         // Controlled native input-double counterexample, not a claim about a particular real block.
-        p = patch(decision(0), ItemKind.BUTCHER_KNIFE, new BlockHit());
+        p = patch(decision(0), ItemKind.OTHER, new BlockHit());
         Camera.instance.tps = false;
         ((Player)p.original).stack.suitable = true;
         ((Player)p.original).stack.speed = 1;
         Config.combatPreferredItems = Set.of(((Player)p.original).stack.item);
         assertFalse(evaluate(p), "Native correct-tool check chooses mining");
-        var event = interaction(p, false);
+        var event = interaction(p);
         assertTrue(event.canceled, "Native separate speed check rejects that mining");
         assertFalse(event.swing);
     }
@@ -58,43 +58,41 @@ public final class TconCombatFirstInputTest {
             Config.combatPreferredItems = preferred ? Set.of(((Player)a.original).stack.item, ((Player)b.original).stack.item) : Set.of();
             Route route = route(b);
             boolean combat = evaluate(b);
-            var event = raw instanceof BlockHit ? interaction(b, true) : new Event();
+            var event = raw instanceof BlockHit ? interaction(b) : new Event();
             boolean miningGuard = TconCombatFirstGuardTest.deniesContinuation(route);
             if (route == Route.COMBAT) {
                 assertTrue(combat); assertTrue(miningGuard);
-            } else if (route == Route.MINE) {
-                assertFalse(combat); assertFalse(miningGuard); assertFalse(event.canceled);
             } else {
+                assertFalse(miningGuard);
                 assertEquals(evaluate(a), combat);
-                if (raw instanceof BlockHit) assertEquals(interaction(a, false).canceled, event.canceled);
+                if (raw instanceof BlockHit) assertEquals(interaction(a).canceled, event.canceled);
             }
         }
     }
 
-    @Test void knifeLocalAdmissionAndNativeRestrictions() throws Exception {
-        var fixed = decision(2);
+    @Test void knifeUsesNativeToolPreferencesAndRespectsProtection() throws Exception {
+        var p = patch(decision(2), ItemKind.OTHER, new BlockHit());
         Camera.instance.tps = false; Camera.instance.locked = false;
         Config.preferenceWork.check = false;
-        for (boolean canAttack : bools()) for (boolean mineable : bools()) {
-            var p = patch(fixed, ItemKind.BUTCHER_KNIFE, new BlockHit());
-            p.mineable = mineable; ((Player)p.original).stack.item.canAttack = canAttack;
-            assertEquals(canAttack && mineable ? Route.MINE : Route.COMBAT, route(p));
-            assertEquals(!(canAttack && mineable), evaluate(p));
+        var stack = ((Player)p.original).stack;
+        for (boolean canAttack : bools()) for (boolean preferred : bools()) {
+            stack.item.canAttack = canAttack;
+            Config.combatPreferredItems = preferred ? Set.of(stack.item) : Set.of();
+            assertEquals(Route.NATIVE, route(p));
+            assertEquals(preferred, interaction(p).canceled, "No knife bypass of native preferences");
         }
-        var p = patch(fixed, ItemKind.BUTCHER_KNIFE, new BlockHit());
         Camera.instance.tps = true; Camera.instance.hit = new BlockHit(7);
         Camera.instance.hit.position.distance = 1;
-        assertEquals(Route.COMBAT, route(p), "Do not mine a different block from the selected one");
+        assertEquals(Route.NATIVE, route(p), "Let Epic Fight resolve camera disagreement for tools");
         p.vanilla = true;
         assertEquals(Route.NATIVE, route(p)); assertFalse(evaluate(p));
-        // A protection cancellation must never be cleared by our preference bypass.
         p.vanilla = false; Camera.instance.tps = false;
+        Config.combatPreferredItems = Set.of();
         var protectedEvent = new Event(); protectedEvent.canceled = true;
-        interaction(p, true, protectedEvent);
+        interaction(p, protectedEvent);
         assertTrue(protectedEvent.canceled);
-        p.kind = ItemKind.OTHER; assertEquals(Route.NATIVE, route(p));
         p.kind = ItemKind.COMBAT_FIRST; assertEquals(Route.COMBAT, route(p));
-        p.kind = ItemKind.BUTCHER_KNIFE; assertEquals(Route.MINE, route(p));
+        p.kind = ItemKind.OTHER; assertEquals(Route.NATIVE, route(p));
     }
 
     @Test void registrationAndNarrowBoundaryContracts() throws Exception {
@@ -103,17 +101,14 @@ public final class TconCombatFirstInputTest {
         assertTrue(routing.contains("CombatMiningRouting.current()"));
         assertTrue(routing.contains("@At(\"HEAD\")"));
         assertTrue(routing.contains("require = 1"));
-        var event = Files.readString(root.resolve("mixin/tconcombat/CombatMiningInteractionMixin.java"));
-        assertTrue(event.contains("ordinal = 0")); assertTrue(event.contains("Route.MINE"));
-        assertFalse(event.contains("setCanceled"));
         var adapter = Files.readString(root.resolve("client/CombatMiningRouting.java"));
-        for (String s : new String[]{"\"additionalweaponry\", \"butcher_knife\"", "player.getMainHandItem()",
-                "< reach * reach", "raw.getBlockPos().equals(blockHit.getBlockPos())", "!state.isAir()",
-                "state.getDestroySpeed(minecraft.level, pos) >= 0", "canAttackBlock(state, minecraft.level, pos, player)"})
-            assertTrue(adapter.contains(s), s);
+        assertFalse(adapter.contains("butcher_knife"));
+        assertTrue(adapter.contains("TconCombatFirstPolicy.deniesBlockAttack(player)"));
+        assertTrue(adapter.contains("< reach * reach"));
         assertFalse(adapter.contains("isCorrectToolForDrops"));
         var config = Files.readString(Path.of("src/main/resources/better_compat_fixes.tcon_combat_first.mixins.json"));
-        for (String s : new String[]{"CombatFirstMinecraftMixin", "CombatFirstLocalPlayerMixin", "CombatMiningInteractionMixin"})
+        assertFalse(config.contains("CombatMiningInteractionMixin"));
+        for (String s : new String[]{"CombatFirstMinecraftMixin", "CombatFirstLocalPlayerMixin"})
             assertTrue(config.substring(config.indexOf("\"client\"")).contains(s));
         var plugin = Files.readString(root.resolve("compat/tconcombat/TconCombatFirstMixinPlugin.java"));
         assertFalse(plugin.contains("getModFileById(\"tconstruct\")"));
@@ -133,28 +128,23 @@ public final class TconCombatFirstInputTest {
             selected = Camera.instance.hit;
         Target target = selected instanceof EntityHit e ? (e.entity instanceof Living || e.entity instanceof Part ? Target.LIVING : Target.NONLIVING)
                 : selected instanceof BlockHit ? Target.BLOCK : Target.NONE;
-        boolean matches = selected instanceof BlockHit s && p.minecraft.f_91077_ instanceof BlockHit b && s.pos.id == b.pos.id;
-        return CombatMiningPolicy.decide(true, !p.vanilla, p.kind, target, selected != null && Camera.instance.locked,
-                matches, p.mineable && ((Player)p.original).stack.item.canAttack);
+        return CombatMiningPolicy.decide(true, !p.vanilla, p.kind, target);
     }
     public static int routing(Patch p) { return route(p).ordinal(); }
     public static boolean legacyAdaptive(boolean original, Hit selected, Patch p) {
         return original && !(selected instanceof BlockHit && p.kind == ItemKind.COMBAT_FIRST);
     }
-    public static Route interactionRoute = Route.NATIVE;
-    public static boolean preferred(boolean original) { return original && interactionRoute != Route.MINE; }
     private static Patch patch(Class<? extends Patch> type, ItemKind kind, Hit hit) throws Exception {
         var p = type.getConstructor().newInstance(); p.kind = kind; p.minecraft.f_91077_ = hit;
         ((Player)p.original).stack.item.canAttack = true; return p;
     }
     private static boolean evaluate(Patch p) throws Exception { return (boolean)p.getClass().getMethod("evaluate").invoke(p); }
-    private static final Map<Boolean, Class<?>> INTERACTIONS = new HashMap<>();
-    private static Event interaction(Patch p, boolean changed) throws Exception { var e = new Event(); interaction(p, changed, e); return e; }
-    private static void interaction(Patch p, boolean changed, Event e) throws Exception {
-        interactionRoute = route(p); Events.controlEngine.minecraft = p.minecraft; Events.controlEngine.player = (Player)p.original;
-        var type = INTERACTIONS.get(changed);
-        if (type == null) { type = interactionDecision(changed); INTERACTIONS.put(changed, type); }
-        type.getMethod("evaluate", Event.class).invoke(null, e);
+    private static Class<?> nativeInteraction;
+    private static Event interaction(Patch p) throws Exception { var e = new Event(); interaction(p, e); return e; }
+    private static void interaction(Patch p, Event e) throws Exception {
+        Events.controlEngine.minecraft = p.minecraft; Events.controlEngine.player = (Player)p.original;
+        if (nativeInteraction == null) nativeInteraction = interactionDecision();
+        nativeInteraction.getMethod("evaluate", Event.class).invoke(null, e);
     }
     private static ClassNode nativeClass(String name) throws Exception {
         var jar = Path.of(System.getProperty("tconCombat.epicJar", System.getProperty("user.home")
@@ -175,19 +165,17 @@ public final class TconCombatFirstInputTest {
             }
             assertEquals(1, targets);
         } else if (mode == 2) {
-            var injected = new InsnList(); var nativePath = new LabelNode(); var mine = new LabelNode();
+            var injected = new InsnList(); var nativePath = new LabelNode();
             injected.add(new VarInsnNode(Opcodes.ALOAD, 0));
             injected.add(new MethodInsnNode(Opcodes.INVOKESTATIC, Type.getInternalName(TconCombatFirstInputTest.class), "routing", "(" + Type.getDescriptor(Patch.class) + ")I", false));
-            injected.add(new InsnNode(Opcodes.DUP)); injected.add(new JumpInsnNode(Opcodes.IFEQ, nativePath));
-            injected.add(new InsnNode(Opcodes.ICONST_1)); injected.add(new JumpInsnNode(Opcodes.IF_ICMPNE, mine));
+            injected.add(new JumpInsnNode(Opcodes.IFEQ, nativePath));
             injected.add(new InsnNode(Opcodes.ICONST_1)); injected.add(new InsnNode(Opcodes.IRETURN));
-            injected.add(mine); injected.add(new InsnNode(Opcodes.ICONST_0)); injected.add(new InsnNode(Opcodes.IRETURN));
-            injected.add(nativePath); injected.add(new InsnNode(Opcodes.POP));
+            injected.add(nativePath);
             method.instructions.insert(injected);
         }
         return emit("CombatDecision" + mode, method, Patch.class, true).asSubclass(Patch.class);
     }
-    private static Class<?> interactionDecision(boolean changed) throws Exception {
+    private static Class<?> interactionDecision() throws Exception {
         var method = nativeClass(ENGINE + "$Events").methods.stream().filter(m -> m.name.equals("interactionEvent")).findFirst().orElseThrow();
         var nodes = method.instructions.toArray();
         FieldInsnNode begin = null; MethodInsnNode contains = null;
@@ -203,11 +191,7 @@ public final class TconCombatFirstInputTest {
         while (end.getNext() != null) method.instructions.remove(end.getNext());
         method.instructions.add(new InsnNode(Opcodes.RETURN));
         method.localVariables = null; method.tryCatchBlocks.clear();
-        if (changed) {
-            method.instructions.insert(contains, new MethodInsnNode(Opcodes.INVOKESTATIC,
-                    Type.getInternalName(TconCombatFirstInputTest.class), "preferred", "(Z)Z", false));
-        }
-        return emit("InteractionDecision" + changed, method, Object.class, false);
+        return emit("InteractionDecision", method, Object.class, false);
     }
     private static Class<?> emit(String suffix, MethodNode method, Class<?> parent, boolean ctorNeeded) {
         var output = new ClassNode(); output.version = Opcodes.V17; output.access = Opcodes.ACC_PUBLIC;
@@ -244,7 +228,7 @@ public final class TconCombatFirstInputTest {
         map.put("net/minecraftforge/entity/PartEntity", Part.class); return map;
     }
     public static class Patch {
-        public Entity original = new Player(); public Game minecraft = new Game(); public ItemKind kind = ItemKind.OTHER; public boolean vanilla, mineable = true;
+        public Entity original = new Player(); public Game minecraft = new Game(); public ItemKind kind = ItemKind.OTHER; public boolean vanilla;
         public boolean isVanillaMode() { return vanilla; } public Mode getPlayerMode() { return vanilla ? Mode.VANILLA : Mode.EPICFIGHT; }
     }
     public enum Mode { VANILLA, EPICFIGHT }

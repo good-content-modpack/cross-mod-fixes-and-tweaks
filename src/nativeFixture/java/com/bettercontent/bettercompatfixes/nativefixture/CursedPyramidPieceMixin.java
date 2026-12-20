@@ -1,4 +1,4 @@
-package com.bettercontent.bettercompatfixes.mixin.cataclysm;
+package com.bettercontent.bettercompatfixes.nativefixture;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.RandomSource;
@@ -10,6 +10,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /** Cataclysm's marker callback writes blocks outside the chunk currently placing the template. */
+@org.spongepowered.asm.mixin.Pseudo
 @Mixin(targets = "com.github.L_Ender.cataclysm.structures.Cursed_Pyramid_Structure$Piece", remap = false)
 public abstract class CursedPyramidPieceMixin {
     @Inject(method = {"handleDataMarker", "m_213704_"}, at = @At("HEAD"), cancellable = true, remap = false, require = 1)

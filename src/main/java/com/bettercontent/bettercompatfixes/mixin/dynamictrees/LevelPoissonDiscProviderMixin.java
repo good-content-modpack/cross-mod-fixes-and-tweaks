@@ -17,7 +17,7 @@ public abstract class LevelPoissonDiscProviderMixin {
             final int chunkZ,
             final Operation<byte[]> original
     ) {
-        return DynamicTreesPoissonDiscSerialization.call(
+        return DynamicTreesPoissonDiscSerialization.snapshot(
                 this,
                 () -> original.call(chunkX, chunkY, chunkZ)
         );

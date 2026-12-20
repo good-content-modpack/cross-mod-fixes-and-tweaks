@@ -86,8 +86,6 @@ public final class BetterContentMixinPlugin implements IMixinConfigPlugin {
             "com.bettercontent.bettercompatfixes.mixin.tacz.";
     private static final String FLESH_MIXIN_PREFIX =
             "com.bettercontent.bettercompatfixes.mixin.thefleshthathates.";
-    private static final String CATACLYSM_MIXIN_PREFIX =
-            "com.bettercontent.bettercompatfixes.mixin.cataclysm.";
     private static final String UNTAMED_MIXIN_PREFIX =
             "com.bettercontent.bettercompatfixes.mixin.untamedwilds.";
     private static final String TRASH_SLOT_MIXIN_PREFIX =
@@ -109,6 +107,9 @@ public final class BetterContentMixinPlugin implements IMixinConfigPlugin {
     @Override
     public boolean shouldApplyMixin(final String targetClassName, final String mixinClassName) {
         final LoadingModList mods = FMLLoader.getLoadingModList();
+        if (mixinClassName.endsWith(".c2me.StorageThreadPendingReadMixin")) {
+            return hasVersion(mods, "c2me_rewrites_chunkio", "0.2.0+alpha.13");
+        }
         if (mixinClassName.endsWith(".minecraft.ChunkMapRecipientLevelMixin")) {
             return hasMods(mods, "c2me");
         }
@@ -166,6 +167,12 @@ public final class BetterContentMixinPlugin implements IMixinConfigPlugin {
         if (mixinClassName.startsWith("com.bettercontent.bettercompatfixes.mixin.forgeendertech.")) {
             return hasVersion(mods, "forgeendertech", "11.1.12.0");
         }
+        if (mixinClassName.endsWith(".sereneseasons.RandomUpdateHandlerMixin")) {
+            return hasVersion(mods, "sereneseasons", "9.1.0.3");
+        }
+        if (mixinClassName.endsWith(".bettergrass.SnowNeighbourMixin")) {
+            return hasVersion(mods, "bettergrass", "1.4.4+forge.1.20.1");
+        }
         if (mixinClassName.equals("com.bettercontent.bettercompatfixes.mixin.weather2.CoroUtilCompatibilityMixin")) {
             return hasVersion(mods, "weather2", "1.20.1-2.8.3")
                     && hasVersion(mods, "coroutil", "1.20.1-1.3.7");
@@ -173,6 +180,7 @@ public final class BetterContentMixinPlugin implements IMixinConfigPlugin {
         if (mixinClassName.equals("com.bettercontent.bettercompatfixes.mixin.weather2.WeatherUtilBlockMixin")
                 || mixinClassName.equals("com.bettercontent.bettercompatfixes.mixin.weather2.CloudParticleRangeMixin")
                 || mixinClassName.equals("com.bettercontent.bettercompatfixes.mixin.weather2.CloudProjectionMixin")
+                || mixinClassName.equals("com.bettercontent.bettercompatfixes.mixin.weather2.CloudCullingMixin")
                 || mixinClassName.equals("com.bettercontent.bettercompatfixes.mixin.weather2.StormObjectMixin")) {
             return hasVersion(mods, "weather2", "1.20.1-2.8.3");
         }
@@ -195,9 +203,6 @@ public final class BetterContentMixinPlugin implements IMixinConfigPlugin {
         }
         if (mixinClassName.startsWith(FLESH_MIXIN_PREFIX)) {
             return hasVersion(mods, "the_flesh_that_hates", "0.4");
-        }
-        if (mixinClassName.startsWith(CATACLYSM_MIXIN_PREFIX)) {
-            return hasVersion(mods, "cataclysm", "3.31");
         }
         if (mixinClassName.startsWith(UNTAMED_MIXIN_PREFIX)) {
             return hasVersion(mods, "untamedwilds", "4.0.4");
@@ -307,6 +312,9 @@ public final class BetterContentMixinPlugin implements IMixinConfigPlugin {
         }
         if (mixinClassName.startsWith(DTAETHER_MIXIN_PREFIX)) {
             return hasVersion(mods, "dtaether", "1.20.1-1.3.3");
+        }
+        if (mixinClassName.equals(CREATE_MIXIN_PREFIX + "CouplingPhysicsMixin")) {
+            return hasVersion(mods, "create", "6.0.8");
         }
         if (mixinClassName.startsWith(CREATE_MIXIN_PREFIX)) {
             return mods != null && mods.getModFileById("create") != null;
