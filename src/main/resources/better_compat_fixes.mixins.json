@@ -5,6 +5,7 @@
   "plugin": "com.bettercontent.bettercompatfixes.compat.plugin.BetterContentMixinPlugin",
   "compatibilityLevel": "JAVA_17",
   "mixins": [
+    "dynamicwaters.LivingCurrentMixin",
     "malum.SpectatorNaturalSpiritCollectionMixin",
     "sophisticatedbackpacks.SpectatorWornMagnetMixin",
     "rbp.BlockOperationSchedulerMixin",
