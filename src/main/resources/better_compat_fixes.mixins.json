@@ -6,6 +6,11 @@
   "compatibilityLevel": "JAVA_17",
   "mixins": [
     "dynamicwaters.LivingCurrentMixin",
+    "dynamicwaters.RiverGenerationMixin",
+    "minecraft.WaterMaskMixin",
+    "minecraft.WaterStorageMixin",
+    "minecraft.WaterPromotionMixin",
+    "minecraft.WaterRenewalMixin",
     "malum.SpectatorNaturalSpiritCollectionMixin",
     "sophisticatedbackpacks.SpectatorWornMagnetMixin",
     "rbp.BlockOperationSchedulerMixin",
