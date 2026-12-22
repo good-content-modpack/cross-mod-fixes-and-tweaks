@@ -14,13 +14,14 @@ import yesman.epicfight.world.capabilities.EpicFightCapabilities;
 import yesman.epicfight.world.capabilities.entitypatch.player.ServerPlayerPatch;
 
 public final class StyleNetwork {
-    private static final String VERSION = "2";
+    private static final String VERSION = "3";
     private static final int MAX_PREVIEW_MOTIONS = 4096;
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(BetterContentFixes.MOD_ID, "fighting_styles"),
             () -> VERSION, VERSION::equals, VERSION::equals);
 
-    public record Row(String id, String name, List<ResourceLocation> sources, boolean learned) {}
+    public record Row(String id, String name, List<ResourceLocation> sources, boolean learned,
+                      List<StyleProgress> progress) {}
     public record Snapshot(List<Row> rows, String selected, List<ResourceLocation> motions) {
         static Snapshot empty() { return new Snapshot(List.of(), "", List.of()); }
     }
@@ -59,8 +60,9 @@ public final class StyleNetwork {
         StyleState.restoreEntries(player, patch);
         var rows = new ArrayList<Row>();
         for (var entry : StyleCatalogue.entries(patch)) {
-            rows.add(new Row(entry.id(), entry.name(), List.copyOf(entry.sources()),
-                    learned.contains(entry.id())));
+            boolean known = learned.contains(entry.id());
+            rows.add(new Row(entry.id(), entry.name(), List.copyOf(entry.sources()), known,
+                    known ? List.of() : StyleState.progress(player, entry)));
         }
         String selected = StyleState.selected(player, patch);
         var entry = selected.isEmpty() ? null : StyleCatalogue.get(patch, selected);
@@ -76,6 +78,11 @@ public final class StyleNetwork {
             buffer.writeVarInt(row.sources().size());
             for (var source : row.sources()) buffer.writeResourceLocation(source);
             buffer.writeBoolean(row.learned());
+            buffer.writeVarInt(row.progress().size());
+            for (var attack : row.progress()) {
+                buffer.writeVarInt(attack.slot());
+                buffer.writeBoolean(attack.landed());
+            }
         }
         buffer.writeUtf(snapshot.selected(), 64);
         buffer.writeCollection(snapshot.motions(), FriendlyByteBuf::writeResourceLocation);
@@ -92,7 +99,12 @@ public final class StyleNetwork {
             if (sourceCount < 0 || sourceCount > 512) throw new IllegalArgumentException("Invalid source count");
             var sources = new ArrayList<ResourceLocation>(sourceCount);
             for (int j = 0; j < sourceCount; j++) sources.add(buffer.readResourceLocation());
-            rows.add(new Row(id, name, List.copyOf(sources), buffer.readBoolean()));
+            boolean learned = buffer.readBoolean();
+            int attacks = buffer.readVarInt();
+            if (attacks < 0 || attacks > MAX_PREVIEW_MOTIONS) throw new IllegalArgumentException("Invalid attack count");
+            var progress = new ArrayList<StyleProgress>(attacks);
+            for (int j = 0; j < attacks; j++) progress.add(new StyleProgress(buffer.readVarInt(), buffer.readBoolean()));
+            rows.add(new Row(id, name, List.copyOf(sources), learned, List.copyOf(progress)));
         }
         String selected = buffer.readUtf(64);
         int count = buffer.readVarInt();

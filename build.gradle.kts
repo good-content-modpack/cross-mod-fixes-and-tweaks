@@ -338,6 +338,7 @@ dependencies {
     compileOnly(fg.deobf("curse.maven:jei-238222:9882487")) // Pinned JEMI slot-view ABI; no bundled JEI.
     compileOnly(fg.deobf("curse.maven:amendments-896746:7470401"))
     testImplementation(fg.deobf("curse.maven:emi-580555:8081375"))
+    testRuntimeOnly(fg.deobf("curse.maven:jei-238222:9882487"))
     if (withTooltipFixture && providers.gradleProperty("withTooltipPanels").map(String::toBooleanStrict).getOrElse(false)) {
         runtimeOnly(fg.deobf("curse.maven:emi-580555:8081375"))
         runtimeOnly(fg.deobf("curse.maven:quark-243121:6427817"))
@@ -479,7 +480,7 @@ dependencies {
     runtimeOnly(fg.deobf("curse.maven:sophisticated-core-618298:10158083"))
     runtimeOnly(fg.deobf("curse.maven:sophisticated-storage-619320:10219308"))
     runtimeOnly(fg.deobf("curse.maven:sophisticated-backpacks-422301:10219307"))
-    runtimeOnly(fg.deobf("curse.maven:farmers-delight-398521:8765179"))
+    implementation(fg.deobf("curse.maven:farmers-delight-398521:8765179"))
     runtimeOnly(fg.deobf("curse.maven:farmers-respite-551453:5543547"))
     runtimeOnly(fg.deobf("curse.maven:brewin-and-chewin-637808:6237884"))
     runtimeOnly(fg.deobf("curse.maven:patchouli-306770:7731017"))

@@ -2,6 +2,18 @@
   "type": "forge:conditional",
   "recipes": [
     {
+      "conditions": [{"type":"forge:mod_loaded","modid":"better_manufacturing"}],
+      "recipe": {
+        "type": "better_manufacturing:part_variant",
+        "category": "transportation", "group": "boat",
+        "pattern": ["H H", "PHP", "PPP"],
+        "key": {"H":{"item":"tconstruct:tool_handle"}, "P":{"item":"minecraft:jungle_planks"}},
+        "function": "better_manufacturing:minecraft/boat",
+        "parts": [{"role":"port","slot":0}, {"role":"starboard","slot":2}, {"role":"brace","slot":4}],
+        "result": {"item":"minecraft:jungle_boat"}
+      }
+    },
+    {
       "conditions": [
         {
           "type": "forge:mod_loaded",

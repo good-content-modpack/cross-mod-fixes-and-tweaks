@@ -2,6 +2,18 @@
   "type": "forge:conditional",
   "recipes": [
     {
+      "conditions": [{"type":"forge:mod_loaded","modid":"better_manufacturing"}],
+      "recipe": {
+        "type": "better_manufacturing:chest_boat",
+        "category": "transportation", "group": "chest_boat",
+        "ingredients": [
+          {"item":"minecraft:cherry_boat"}, {"item":"minecraft:chest"},
+          {"item":"tconstruct:tool_binding"}, {"item":"tconstruct:tool_binding"}
+        ],
+        "result": {"item":"minecraft:cherry_chest_boat"}
+      }
+    },
+    {
       "conditions": [
         {
           "type": "forge:mod_loaded",

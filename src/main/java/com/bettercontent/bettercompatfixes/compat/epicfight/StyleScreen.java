@@ -28,6 +28,7 @@ public final class StyleScreen extends Screen {
     private Button useDefault;
     private String focused = "";
     private int scroll;
+    private int attackScroll;
     private int left;
     private int top;
     private int panelWidth;
@@ -85,6 +86,7 @@ public final class StyleScreen extends Screen {
         String query = search == null ? "" : search.getValue().toLowerCase(java.util.Locale.ROOT);
         var rows = new ArrayList<>(StyleClientState.snapshot().rows());
         rows.sort(Comparator.comparing((StyleNetwork.Row row) -> !row.learned())
+                .thenComparing(row -> row.progress().isEmpty())
                 .thenComparing(StyleNetwork.Row::name));
         if (!query.isEmpty()) rows.removeIf(row -> !row.name().toLowerCase(java.util.Locale.ROOT).contains(query)
                 && row.sources().stream().noneMatch(source -> source.toString().contains(query)));
@@ -131,7 +133,9 @@ public final class StyleScreen extends Screen {
             graphics.fill(listX, y, listX + listWidth - 4, y + ROW_HEIGHT - 2,
                     selected ? BetterUiTheme.color(0xFFD9C79F, 0xFF405E4A) : BetterUiTheme.color(0xFFF9EFD7, 0xFF263A30));
             graphics.fill(listX, y, listX + 2, y + ROW_HEIGHT - 2, selected ? RED : BG);
-            String label = row.learned() ? row.name() : "◇  Undiscovered";
+            String label = row.learned() ? row.name() : row.progress().isEmpty() ? "◇  Undiscovered"
+                    : row.progress().stream().filter(StyleProgress::landed).count() + "/" + row.progress().size()
+                    + "  " + row.name();
             graphics.drawString(font, font.plainSubstrByWidth(label, listWidth - 17),
                     listX + 7, y + 6, row.learned() ? WHITE : MUTED, false);
         }
@@ -146,6 +150,8 @@ public final class StyleScreen extends Screen {
         if (selected == null) {
             graphics.drawString(font, Component.translatable("screen.better_compat_fixes.choose"),
                     detailX + 8, top + 45, MUTED, false);
+        } else if (!selected.progress().isEmpty()) {
+            renderProgress(graphics, selected, detailX + 8, detailW - 16);
         } else if (!selected.learned()) {
             graphics.drawString(font, Component.translatable("screen.better_compat_fixes.locked"),
                     detailX + 8, top + 45, MUTED, false);
@@ -185,6 +191,28 @@ public final class StyleScreen extends Screen {
         }
     }
 
+    private void renderProgress(GuiGraphics graphics, StyleNetwork.Row row, int x, int width) {
+        graphics.drawString(font, font.plainSubstrByWidth(row.name(), width), x, top + 39, WHITE, false);
+        graphics.drawWordWrap(font, Component.translatable("screen.better_compat_fixes.practice"),
+                x, top + 54, width, MUTED);
+        int visible = Math.max(1, (panelHeight - 123) / 12);
+        int max = Math.max(0, row.progress().size() - visible);
+        attackScroll = Math.max(0, Math.min(max, attackScroll));
+        for (int i = 0; i < Math.min(visible, row.progress().size()); i++) {
+            var attack = row.progress().get(i + attackScroll);
+            var label = switch (attack.slot()) {
+                case StyleProgress.DASH -> Component.translatable("screen.better_compat_fixes.dash");
+                case StyleProgress.AIR -> Component.translatable("screen.better_compat_fixes.aerial");
+                default -> Component.translatable("screen.better_compat_fixes.basic", attack.slot());
+            };
+            int y = top + 82 + i * 12;
+            graphics.drawString(font, Component.literal(attack.landed() ? "[x] " : "[ ] ").append(label),
+                    x, y, attack.landed() ? MUTED : WHITE, false);
+            if (i == 0 && attackScroll > 0) graphics.drawString(font, "↑", x + width - 6, y, WHITE, false);
+            if (i == visible - 1 && attackScroll < max) graphics.drawString(font, "↓", x + width - 6, y, WHITE, false);
+        }
+    }
+
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         int listX = left + 10;
@@ -195,6 +223,7 @@ public final class StyleScreen extends Screen {
             var rows = filtered();
             if (index >= 0 && index < rows.size()) {
                 focused = rows.get(index).id();
+                attackScroll = 0;
                 return true;
             }
         }
@@ -203,6 +232,11 @@ public final class StyleScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
+        if (mouseX >= left + listWidth + 15 && StyleClientState.snapshot().rows().stream()
+                .anyMatch(row -> row.id().equals(focused) && !row.progress().isEmpty())) {
+            attackScroll -= (int) Math.signum(delta);
+            return true;
+        }
         scroll = Math.max(0, Math.min(Math.max(0, filtered().size() - VISIBLE_ROWS),
                 scroll - (int) Math.signum(delta)));
         return true;

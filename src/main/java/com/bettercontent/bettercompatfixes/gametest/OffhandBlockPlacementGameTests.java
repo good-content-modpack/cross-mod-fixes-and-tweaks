@@ -26,6 +26,52 @@ public final class OffhandBlockPlacementGameTests {
     }
 
     @GameTest(templateNamespace = BetterContentFixes.MOD_ID, template = "empty")
+    public static void repeatedStandingUseCutsOneOffhandLogPerUse(final GameTestHelper helper) {
+        final var level = helper.getLevel();
+        final var player = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "offhand_cut"));
+        player.setGameMode(GameType.SURVIVAL);
+        final var logs = new ItemStack(Items.OAK_LOG, 2);
+        final var axe = new ItemStack(Items.IRON_AXE);
+        player.setItemInHand(InteractionHand.OFF_HAND, logs);
+        player.setShiftKeyDown(false);
+        final var sword = new ItemStack(Items.IRON_SWORD);
+        player.setItemInHand(InteractionHand.MAIN_HAND, sword);
+        player.gameMode.useItem(player, level, sword, InteractionHand.MAIN_HAND);
+        helper.assertTrue(logs.getCount() == 2 && sword.getDamageValue() == 0, "Wrong tool cut a log");
+        player.setItemInHand(InteractionHand.MAIN_HAND, axe);
+        final var result = player.gameMode.useItem(player, level, axe, InteractionHand.MAIN_HAND);
+        helper.assertTrue(result.consumesAction() && logs.getCount() == 1 && axe.getDamageValue() == 1,
+                "Expected one paid cut and one point of axe wear");
+        helper.assertTrue(player.getInventory().countItem(Items.STRIPPED_OAK_LOG) == 1
+                && player.getInventory().countItem(vectorwing.farmersdelight.common.registry.ModItems.TREE_BARK.get()) == 1,
+                "Missing or duplicated native cutting results");
+        player.gameMode.useItem(player, level, axe, InteractionHand.MAIN_HAND);
+        helper.assertTrue(logs.isEmpty() && axe.getDamageValue() == 2
+                && player.getInventory().countItem(Items.STRIPPED_OAK_LOG) == 2,
+                "Repeated standing use should cut the second log");
+        player.gameMode.useItem(player, level, axe, InteractionHand.MAIN_HAND);
+        helper.assertTrue(axe.getDamageValue() == 2 && player.getInventory().countItem(Items.STRIPPED_OAK_LOG) == 2,
+                "Continued use after running out of logs must not cut again");
+
+        if (net.minecraftforge.fml.ModList.get().isLoaded("kaleidoscope_cookery")) {
+            final var knife = new ItemStack(cookeryItem("iron_kitchen_knife"));
+            final var dough = new ItemStack(cookeryItem("raw_dough"), 2);
+            player.setItemInHand(InteractionHand.MAIN_HAND, knife);
+            player.setItemInHand(InteractionHand.OFF_HAND, dough);
+            final var chop = player.gameMode.useItem(player, level, knife, InteractionHand.MAIN_HAND);
+            helper.assertTrue(chop.consumesAction() && dough.getCount() == 1
+                    && player.getInventory().countItem(cookeryItem("raw_noodles")) == 3,
+                    "Cookery knife should cut one dough into three noodles");
+        }
+        helper.succeed();
+    }
+
+    private static net.minecraft.world.item.Item cookeryItem(String path) {
+        return net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(
+                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("kaleidoscope_cookery", path)).orElseThrow();
+    }
+
+    @GameTest(templateNamespace = BetterContentFixes.MOD_ID, template = "empty")
     public static void blocksPlaceAndConsumeFromEitherHand(final GameTestHelper helper) {
         final var player = FakePlayerFactory.get(helper.getLevel(), new GameProfile(UUID.randomUUID(), "offhand_blocks"));
         player.setGameMode(GameType.SURVIVAL);

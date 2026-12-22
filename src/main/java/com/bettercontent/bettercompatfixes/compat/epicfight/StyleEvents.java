@@ -11,6 +11,11 @@ import yesman.epicfight.world.capabilities.EpicFightCapabilities;
 public final class StyleEvents {
     private StyleEvents() {}
 
+    @SubscribeEvent(priority = net.minecraftforge.eventbus.api.EventPriority.LOWEST)
+    public static void damage(net.minecraftforge.event.entity.living.LivingDamageEvent event) {
+        StyleDiscovery.damage(event);
+    }
+
     @SubscribeEvent
     public static void login(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {

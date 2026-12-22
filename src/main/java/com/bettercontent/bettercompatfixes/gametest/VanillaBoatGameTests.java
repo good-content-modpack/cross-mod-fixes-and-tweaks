@@ -39,6 +39,27 @@ public final class VanillaBoatGameTests {
     }
 
     @GameTest(templateNamespace = BetterContentFixes.MOD_ID, template = "empty")
+    public static void configuredChestBoatUsesSavedRating(final GameTestHelper helper) {
+        final Vec3 pos = Vec3.atCenterOf(helper.absolutePos(new BlockPos(2, 2, 2)));
+        final ChestBoat original = new ChestBoat(helper.getLevel(), pos.x, pos.y, pos.z);
+        final var rating = new net.minecraft.nbt.CompoundTag();
+        original.getPersistentData().put("better_manufacturing:boat", rating);
+        for (double invalid : new double[]{Double.NaN, Double.POSITIVE_INFINITY, 0, 1.51}) {
+            rating.putDouble("durability", invalid);
+            helper.assertTrue(VanillaBoatPolicy.destructionThreshold(original, 40) == 400, "Bad rating changed baseline");
+        }
+        rating.putDouble("durability", 1.1);
+        final ChestBoat restored = new ChestBoat(helper.getLevel(), pos.x, pos.y, pos.z);
+        restored.load(original.saveWithoutId(new net.minecraft.nbt.CompoundTag()));
+        helper.getLevel().addFreshEntity(restored);
+        restored.hurt(helper.getLevel().damageSources().generic(), 43);
+        helper.assertTrue(restored.isAlive() && restored.getDamage() == 430, "Saved rating did not extend threshold");
+        restored.hurt(helper.getLevel().damageSources().generic(), 2);
+        helper.assertTrue(!restored.isAlive(), "Saved rating extended threshold too far");
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = BetterContentFixes.MOD_ID, template = "empty")
     public static void destroyedVanillaBoatDropsNoVesselItem(final GameTestHelper helper) {
         final AABB bounds = new AABB(
                 helper.absolutePos(new BlockPos(0, 0, 0)),

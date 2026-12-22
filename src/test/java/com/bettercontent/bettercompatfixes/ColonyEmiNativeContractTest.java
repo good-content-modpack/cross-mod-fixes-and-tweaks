@@ -112,6 +112,29 @@ class ColonyEmiNativeContractTest {
         }
     }
 
+    @Test void jemiClientHooksTargetThePinnedIngredientLoopAndNativeWidgetLayout() throws Exception {
+        try (var emi = pin("emi", "ea320200878e4a49196760234a22da763671520a");
+             var jei = pin("jei", "b937806f542099faf1b8df9b88ab425158a55183");
+             var config = new InputStreamReader(getClass().getClassLoader().getResourceAsStream("better_compat_fixes.mixins.json"),
+                     java.nio.charset.StandardCharsets.UTF_8)) {
+            var clients = JsonParser.parseReader(config).getAsJsonObject().getAsJsonArray("client");
+            for (String hook : List.of("IngredientsMixin", "ExtrasMixin", "LayoutAccessor")) {
+                assertTrue(clients.asList().stream().anyMatch(m -> m.getAsString().equals("emi.JemiRecipeSlot" + hook)), hook);
+            }
+            var acceptor = type(emi, "dev/emi/emi/jemi/impl/JemiIngredientAcceptor");
+            var list = acceptor.methods.stream().filter(m -> m.name.equals("addIngredients") &&
+                    m.desc.equals("(Lmezz/jei/api/ingredients/IIngredientType;Ljava/util/List;)L" + acceptor.name + ";"))
+                    .findFirst().orElseThrow();
+            assertTrue(calls(list, acceptor.name, "addIngredient"));
+            var addWidgets = method(type(emi, "dev/emi/emi/jemi/JemiRecipe"), "addWidgets");
+            assertTrue(calls(addWidgets, "mezz/jei/api/recipe/IRecipeManager", "createRecipeLayoutDrawable"));
+            assertTrue(calls(addWidgets, "mezz/jei/api/recipe/category/IRecipeCategory", "createRecipeExtras"));
+            var layout = type(jei, "mezz/jei/library/gui/recipes/RecipeLayout");
+            assertTrue(layout.fields.stream().anyMatch(f -> f.name.equals("allWidgets") && f.desc.equals("Ljava/util/List;")));
+            assertTrue(calls(method(layout, "ensureRecipeExtrasAreCreated"), "mezz/jei/api/recipe/category/IRecipeCategory", "createRecipeExtras"));
+        }
+    }
+
     private static boolean provides(ClassNode type, MethodNode required) {
         return type.methods.stream().anyMatch(m -> m.name.equals(required.name) && m.desc.equals(required.desc)
                 && (m.access & (Opcodes.ACC_PUBLIC | Opcodes.ACC_ABSTRACT | Opcodes.ACC_STATIC)) == Opcodes.ACC_PUBLIC);

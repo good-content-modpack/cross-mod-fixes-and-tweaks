@@ -16,6 +16,7 @@ import yesman.epicfight.world.capabilities.entitypatch.player.ServerPlayerPatch;
 
 /** Server-owned unlocks and one character-wide selection. */
 public final class StyleState {
+    private static final String HITS = "better_compat_fixes.epicfight_moveset_hits";
     private static final String LEARNED = "better_compat_fixes.epicfight_learned_movesets";
     private static final String SELECTED = "better_compat_fixes.epicfight_selected_moveset";
     private static final String KNOWN_ENTRIES = "better_compat_fixes.epicfight_known_moveset_entries";
@@ -53,6 +54,23 @@ public final class StyleState {
         saveEntry(player, entry);
         if (!known.add(entry.id())) return false;
         writeLearned(player, known);
+        return true;
+    }
+
+    static java.util.List<StyleProgress> progress(ServerPlayer player, StyleCatalogue.Entry entry) {
+        var hits = persisted(player).getCompound(HITS).getCompound(entry.id());
+        return hits.isEmpty() ? java.util.List.of() : StyleProgress.checklist(entry.animations(), hits);
+    }
+
+    static boolean recordHit(ServerPlayer player, StyleCatalogue.Entry entry, ResourceLocation motion) {
+        var data = persisted(player);
+        var styles = data.getCompound(HITS);
+        var hits = styles.getCompound(entry.id());
+        if (!StyleProgress.record(hits, entry.animations(), motion)) return false;
+        styles.put(entry.id(), hits);
+        data.put(HITS, styles);
+        save(player, data);
+        saveEntry(player, entry);
         return true;
     }
 

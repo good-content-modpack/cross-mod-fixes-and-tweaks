@@ -25,6 +25,7 @@ class VanillaBoatRecipeResourcesTest {
             final String chestBoat = wood.equals("bamboo") ? "bamboo_chest_raft" : wood + "_chest_boat";
             assertBoatRecipe(wood, boat);
             assertChestBoatRecipe(boat, chestBoat);
+            assertManufacturingRecipes(wood, boat, chestBoat);
         }
     }
 
@@ -53,12 +54,38 @@ class VanillaBoatRecipeResourcesTest {
                 .count());
     }
 
+    private static void assertManufacturingRecipes(String wood, String boat, String chestBoat) throws IOException {
+        var hull = branch(boat, 0, "better_manufacturing");
+        assertEquals("better_manufacturing:part_variant", hull.get("type").getAsString());
+        assertEquals("better_manufacturing:minecraft/boat", hull.get("function").getAsString());
+        assertEquals("minecraft:" + boat, hull.getAsJsonObject("result").get("item").getAsString());
+        assertEquals("minecraft:" + wood + "_planks", hull.getAsJsonObject("key").getAsJsonObject("P").get("item").getAsString());
+        assertEquals(JsonParser.parseString("{\"item\":\"tconstruct:tool_handle\"}"), hull.getAsJsonObject("key").get("H"));
+        assertEquals(JsonParser.parseString("[\"H H\",\"PHP\",\"PPP\"]"), hull.get("pattern"));
+        assertEquals(JsonParser.parseString("""
+            [{"role":"port","slot":0},{"role":"starboard","slot":2},{"role":"brace","slot":4}]
+            """), hull.get("parts"));
+        var upgrade = branch(chestBoat, 0, "better_manufacturing");
+        assertEquals("better_manufacturing:chest_boat", upgrade.get("type").getAsString());
+        assertEquals("minecraft:" + chestBoat, upgrade.getAsJsonObject("result").get("item").getAsString());
+        assertEquals(JsonParser.parseString("""
+            [{"item":"minecraft:%s"},{"item":"minecraft:chest"},
+             {"item":"tconstruct:tool_binding"},{"item":"tconstruct:tool_binding"}]
+            """.formatted(boat)), upgrade.get("ingredients"));
+    }
+
     private static JsonObject activeRecipe(final String id) throws IOException {
+        return branch(id, 1, "tconstruct"); // Original TCon-only fallback.
+    }
+
+    private static JsonObject branch(String id, int index, String mod) throws IOException {
         final JsonObject root = JsonParser.parseString(Files.readString(RECIPES.resolve(id + ".json"))).getAsJsonObject();
         assertEquals("forge:conditional", root.get("type").getAsString());
-        final JsonObject entry = root.getAsJsonArray("recipes").get(0).getAsJsonObject();
+        assertEquals(2, root.getAsJsonArray("recipes").size());
+        final JsonObject entry = root.getAsJsonArray("recipes").get(index).getAsJsonObject();
+        assertEquals(1, entry.getAsJsonArray("conditions").size());
         assertEquals("forge:mod_loaded", entry.getAsJsonArray("conditions").get(0).getAsJsonObject().get("type").getAsString());
-        assertEquals("tconstruct", entry.getAsJsonArray("conditions").get(0).getAsJsonObject().get("modid").getAsString());
+        assertEquals(mod, entry.getAsJsonArray("conditions").get(0).getAsJsonObject().get("modid").getAsString());
         return entry.getAsJsonObject("recipe");
     }
 }

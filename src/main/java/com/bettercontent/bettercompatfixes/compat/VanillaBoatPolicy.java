@@ -26,7 +26,11 @@ public final class VanillaBoatPolicy {
         if (!appliesTo(boat)) {
             return vanillaThreshold;
         }
-        return (float) (vanillaThreshold * BcFixesConfig.vanillaBoatDurabilityMultiplier());
+        // Manufacturing writes a bounded, wood-relative rating at placement. Old and
+        // unconfigured vessels have no record and retain the configured threshold.
+        final double rating = boat.getPersistentData().getCompound("better_manufacturing:boat").getDouble("durability");
+        final double multiplier = rating >= 0.75 && rating <= 1.5 ? rating : 1.0;
+        return (float) (vanillaThreshold * BcFixesConfig.vanillaBoatDurabilityMultiplier() * multiplier);
     }
 
     public static boolean suppressVesselDrop(final Boat boat) {
