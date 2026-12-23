@@ -13,7 +13,7 @@
   "better_compat_fixes.backpack.misplaced": "Move your equipped backpack to the Backpack slot. Existing bags can still be removed.",
   "gui.better_compat_fixes.pressurizer.minimum": "Minimum 2 bar",
   "gui.better_compat_fixes.pressurizer.consumption": "10 mL/item",
-  "key.categories.better_compat_fixes": "Better Content",
+  "key.categories.better_compat_fixes": "Good Content",
   "key.togglePerspective": "Toggle Rear Third Person",
   "key.better_compat_fixes.front_perspective": "Toggle Front Third Person",
   "options.better_compat_fixes.mod_settings": "Mod Settings",

@@ -7,7 +7,7 @@ modId="${mod_id}"
 version="${mod_version}"
 displayName="${mod_name}"
 authors="gerald"
-description='''Isolated, config-toggleable compatibility fixes for the Better Content modpack.'''
+description='''Isolated, config-toggleable compatibility fixes for the Good Content modpack.'''
 
 [[dependencies.${mod_id}]]
     modId="better_gameplay_notices"
