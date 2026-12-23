@@ -1,6 +1,6 @@
 # Original upstream interface-mod compatibility (source candidate, unqualified)
 
-The native movement candidate resolves the pinned **unmodified** ParCool 4.0.2.0 and Valkyrien Skies 2.4.11 JARs on both physical sides. Epic ParCool is absent. Only Valkyrien Skies needs the cancellations below. `UpstreamMixinCanceller` is a Better Compat Fixes-owned MixinSquared `MixinCanceller` service, registered in `META-INF/services`; Forge's unmodified MixinSquared 0.3.7 library is included through JarJar. `stageRuntimeJar` must ship the reobfuscated JarJar output rather than the plain mod JAR. Both the foreign resource digest and Forge mod version are checked before cancellation. Unknown registered inputs throw rather than silently applying an unreviewed workaround.
+The native movement candidate resolves the pinned **unmodified** ParCool 4.0.2.0 and Valkyrien Skies 2.4.11 JARs on both physical sides. Epic ParCool is absent. Only Valkyrien Skies needs the cancellations below. `UpstreamMixinCanceller` is a Cross-Mod Fixes & Tweaks MixinSquared `MixinCanceller` service, registered in `META-INF/services`; Forge's unmodified MixinSquared 0.3.7 library is included through JarJar. `stageRuntimeJar` must ship the reobfuscated JarJar output rather than the plain mod JAR. Both the foreign resource digest and Forge mod version are checked before cancellation. Unknown registered inputs throw rather than silently applying an unreviewed workaround.
 
 | Upstream registration | Server | Client |
 | --- | --- | --- |

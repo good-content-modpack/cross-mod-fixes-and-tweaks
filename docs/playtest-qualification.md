@@ -1,4 +1,4 @@
-# Better Compat Fixes — Lineage playtest qualification inventory
+# Cross-Mod Fixes & Tweaks — Lineage playtest qualification inventory
 
 **Status: source inventory only; no tests were run for this authoring pass.** Build 69 is a selected candidate *reference*, not authorization to execute or evidence that this checkout's source is in its staged JAR. Compare the candidate artifact's digest and contents against the pack manifest before attributing any result to it. The friends' shared-world playtest has not started. Do not promote this document or a passing isolated test to a release decision.
 
