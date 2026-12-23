@@ -230,7 +230,7 @@ fun betterContentJar(repository: String, artifact: String): java.io.File {
     require(directory == null || directory.isNotBlank()) { "BC_CUSTOM_MOD_JAR_DIR must not be blank" }
     val jar = if (directory == null) file("../$repository/build/libs/$artifact") else file(directory).resolve(artifact)
     require(jar.isFile) {
-        "Missing Better Content provider $artifact at $jar; prepare BC_CUSTOM_MOD_JAR_DIR or build $repository first"
+        "Missing Good Content provider $artifact at $jar; prepare BC_CUSTOM_MOD_JAR_DIR or build $repository first"
     }
     return jar
 }
@@ -1485,7 +1485,7 @@ val verifyRuntimeColonyEmi by tasks.registering {
             check(zip.entries().asSequence().none { it.name.startsWith(root + "compat/bees/") ||
                 it.name.startsWith(root + "client/bees/") || it.name.contains("/colony_bee") ||
                 it.name.endsWith("/ColonyActivityMixin.class") || it.name.endsWith("/DecodedChromosomeColorMixin.class") ||
-                it.name.endsWith("/QueenColorInvalidationMixin.class") }) { "Duplicate Better Bee Swarms implementation" }
+                it.name.endsWith("/QueenColorInvalidationMixin.class") }) { "Duplicate Complicated Bees: Visible Foraging implementation" }
             val screen = bytes(root + "mixin/emi/RecipeScreenMixin.class")
             check(screen.contains("m_7856_") && screen.contains("canCraft") && screen.contains("bakePages").not()
                 && screen.contains("Ljava/util/stream/Stream;sorted") && screen.contains("<init>")) {
