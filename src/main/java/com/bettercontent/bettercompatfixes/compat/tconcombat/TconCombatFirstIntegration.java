@@ -9,6 +9,10 @@ import yesman.epicfight.world.capabilities.EpicFightCapabilities;
 public final class TconCombatFirstIntegration {
     private TconCombatFirstIntegration() {}
 
+    public static boolean isModifiable(ItemStack stack) {
+        return stack.getItem() instanceof IModifiable;
+    }
+
     public static boolean deniesBlockAttack(ItemStack stack) {
         if (stack.isEmpty() || !(stack.getItem() instanceof IModifiable tool)) return false;
         var definition = tool.getToolDefinition();

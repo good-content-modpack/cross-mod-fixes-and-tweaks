@@ -28,13 +28,19 @@ final class EpicFightBattleModeResourceTest {
     }
 
     @Test
-    void everyVanillaModeTransitionIsRedirectedToBattleMode() throws IOException {
+    void manualModeChangesCannotDisableCombatButEquipmentCanSuspendTheClient() throws IOException {
         for (String sourceName : new String[]{"PlayerPatchMixin.java", "ServerPlayerPatchMixin.java",
                 "LocalPlayerPatchMixin.java"}) {
             String source = Files.readString(MIXIN_ROOT.resolve(sourceName));
             assertTrue(source.contains("method = \"toVanillaMode\""), sourceName);
             assertTrue(source.contains("toEpicFightMode(synchronize)"), sourceName);
             assertTrue(source.contains("ci.cancel()"), sourceName);
+            if (sourceName.equals("PlayerPatchMixin.java"))
+                assertTrue(source.contains("if (!synchronize && patch.isLogicalClient()) return;"));
+            if (sourceName.equals("LocalPlayerPatchMixin.java"))
+                assertTrue(source.contains("if (!synchronize) return;"));
+            if (sourceName.equals("ServerPlayerPatchMixin.java"))
+                assertTrue(!source.contains("if (!synchronize)"), "Mode packets must not disable server combat");
         }
     }
 

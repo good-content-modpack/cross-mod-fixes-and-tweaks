@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Set;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.fml.loading.FMLEnvironment;
+import net.minecraftforge.fml.loading.FMLLoader;
 import org.objectweb.asm.tree.ClassNode;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
@@ -18,7 +19,15 @@ public final class EpicFightServerAbiPlugin implements IMixinConfigPlugin {
         // Do not validate resources here: Mixin 0.8.5 can merely log generic preparation
         // exceptions. @Pseudo handles absence; all present-input checks run in preApply,
         // whose failures are wrapped as InvalidMixinException and are fatal for this config.
-        return FMLEnvironment.dist == Dist.DEDICATED_SERVER;
+        if (FMLEnvironment.dist != Dist.DEDICATED_SERVER) return false;
+        // 20.15.5 marks getLocalPlayerPatch @OnlyIn(CLIENT); Forge owns side stripping.
+        var mods = FMLLoader.getLoadingModList();
+        var epic = mods == null ? null : mods.getModFileById("epicfight");
+        return epic != null && epic.getMods().stream().anyMatch(mod ->
+                "epicfight".equals(mod.getModId()) && needsLegacyFix(mod.getVersion().toString()));
+    }
+    static boolean needsLegacyFix(String version) {
+        return "20.14.17".equals(version);
     }
     public void preApply(String target, ClassNode node, String mixin, IMixinInfo info) {
         if (!dedicatedServer()) return;

@@ -65,14 +65,13 @@ public final class TypedKnapping {
         var pos = event.getPos();
         if (!level.getBlockState(pos).is(SURFACES) || !level.mayInteract(player, pos)) return;
 
-        // Consume the interaction on both sides, including misses, before SubWild can place or throw a pebble.
+        // Consume the interaction on both sides before SubWild can place or throw a pebble.
         event.setCancellationResult(InteractionResult.sidedSuccess(level.isClientSide));
         event.setCanceled(true);
         if (!(player instanceof ServerPlayer)) return;
         level.playSound(null, pos, STRIKE.get(), SoundSource.BLOCKS, 1F, 1F);
-        if (!level.random.nextBoolean()) return;
         var point = pos.getCenter().relative(event.getHitVec().getDirection(), 0.75);
-        var drop = new ItemEntity(level, point.x, point.y, point.z, new ItemStack(shard.get(), 2));
+        var drop = new ItemEntity(level, point.x, point.y, point.z, new ItemStack(shard.get()));
         drop.setDefaultPickUpDelay();
         if (level.addFreshEntity(drop) && !player.getAbilities().instabuild) held.shrink(1);
     }

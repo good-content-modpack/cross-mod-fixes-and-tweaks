@@ -42,16 +42,18 @@ public final class TypedKnappingGameTests {
             player.setItemInHand(hand, stack);
             level.setBlockAndUpdate(pos, Blocks.DIRT.defaultBlockState());
             helper.assertFalse(MinecraftForge.EVENT_BUS.post(new PlayerInteractEvent.RightClickBlock(player, hand, pos, hit)), "Intercepted dirt");
-            level.setBlockAndUpdate(pos, Blocks.COBBLESTONE.defaultBlockState());
-            for (int attempt = 0; attempt < 64 && stack.getCount() == 2; ++attempt) {
-                helper.assertTrue(MinecraftForge.EVENT_BUS.post(new PlayerInteractEvent.RightClickBlock(player, hand, pos, hit)), "Strike fell through to placement");
-            }
-            helper.assertTrue(stack.getCount() == 1, "Expected one input consumed");
+            helper.assertTrue(stack.getCount() == 2, "Invalid surface consumed input: " + input);
             var material = input.startsWith("minecraft:") ? input.substring(10) : "stone";
             var shard = ForgeRegistries.ITEMS.getValue(new ResourceLocation(BetterContentFixes.MOD_ID, material + "_shard"));
-            var drops = level.getEntitiesOfClass(ItemEntity.class, new AABB(pos.above()));
-            helper.assertTrue(drops.size() == 1 && drops.get(0).getItem().is(shard) && drops.get(0).getItem().getCount() == 2, "Wrong shard pair: " + input);
-            drops.get(0).discard();
+            for (var surface : new Block[]{Blocks.COBBLESTONE, Blocks.STONE}) {
+                level.setBlockAndUpdate(pos, surface.defaultBlockState());
+                int before = stack.getCount();
+                helper.assertTrue(MinecraftForge.EVENT_BUS.post(new PlayerInteractEvent.RightClickBlock(player, hand, pos, hit)), "Strike fell through to placement");
+                helper.assertTrue(stack.getCount() == before - 1, "Expected one input consumed: " + input);
+                var drops = level.getEntitiesOfClass(ItemEntity.class, new AABB(pos.above()));
+                helper.assertTrue(drops.size() == 1 && drops.get(0).getItem().is(shard) && drops.get(0).getItem().getCount() == 1, "Expected one matching shard per strike: " + input);
+                drops.get(0).discard();
+            }
         }
         if (net.minecraftforge.fml.ModList.get().isLoaded("projectvibrantjourneys")) {
             for (var cover : new String[]{"rocks", "mossy_rocks", "sandstone_rocks", "red_sandstone_rocks",

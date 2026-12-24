@@ -11,6 +11,7 @@ import yesman.epicfight.api.animation.AnimationManager;
 import yesman.epicfight.api.animation.Joint;
 import yesman.epicfight.api.animation.JointTransform;
 import yesman.epicfight.api.animation.Pose;
+import yesman.epicfight.api.animation.PoseMirror;
 import yesman.epicfight.api.animation.property.AnimationProperty.AttackAnimationProperty;
 import yesman.epicfight.api.animation.types.AttackAnimation;
 import yesman.epicfight.api.collider.Collider;
@@ -65,6 +66,8 @@ final class EpicMeleePreview {
                 var live = patch.getColliderMatching(heldOverride ? InteractionHand.MAIN_HAND : phase.hand);
                 if (shape == null || (heldOverride && live != null)) shape = live;
                 if (shape == null) continue;
+                // Native MultiCollider applies its own length, not that of each sample.
+                var reach = (PreviewColliderAccess) shape;
                 boolean multi = shape instanceof MultiCollider<?>;
                 var shapes = multi ? ((PreviewMultiAccess)shape).betterContent$samples() : List.of(shape);
                 int n = shapes.size();
@@ -76,6 +79,8 @@ final class EpicMeleePreview {
                     Collider copy = original.deepCopy();
                     if (copy == null || copy == original) return false;
                     var transform = jointPose(patch, animation, pair.getFirst(), time);
+                    reach.betterContent$applyReach(patch, pair.getFirst(), transform);
+                    if (patch.isMirrorMode()) PoseMirror.mirror(transform);
                     ((PreviewColliderAccess)copy).betterContent$transformCopy(transform.mulFront(model));
                     return copy.isCollide(target);
                 })) return true;

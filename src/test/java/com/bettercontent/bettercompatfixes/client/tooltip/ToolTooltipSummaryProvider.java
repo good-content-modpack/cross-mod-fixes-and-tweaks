@@ -150,7 +150,7 @@ public final class ToolTooltipSummaryProvider {
                             + number(value) + (percent ? "%" : "")));
                 });
         if (!additional.isEmpty()) stats.add(row(additional.toArray(Component[]::new)));
-        if (ToolTooltipOwner.supported("epicfight", "20.14.17")) {
+        if (ToolTooltipOwner.supported("epicfight", "20.15.5")) {
             try {
                 // Stage optional output: a failing capability must not leave half-written rows.
                 var epicStats = new ArrayList<Component>();

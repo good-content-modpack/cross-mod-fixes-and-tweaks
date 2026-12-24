@@ -112,9 +112,15 @@ public final class TconCombatFirstInputTest {
             assertTrue(config.substring(config.indexOf("\"client\"")).contains(s));
         var plugin = Files.readString(root.resolve("compat/tconcombat/TconCombatFirstMixinPlugin.java"));
         assertFalse(plugin.contains("getModFileById(\"tconstruct\")"));
-        assertTrue(plugin.contains("\"20.14.17\".equals(mod.getVersion().toString())"));
+        assertTrue(plugin.contains("\"20.15.5\".equals(mod.getVersion().toString())"));
         var facade = Files.readString(root.resolve("compat/TconCombatFirstPolicy.java"));
-        assertTrue(facade.contains("isLoaded(\"tconstruct\") && mods.isLoaded(\"epicfight\")"));
+        assertTrue(facade.contains("boolean epic = mods.isLoaded(\"epicfight\")"));
+        assertTrue(facade.contains("if (!epic) return false;"));
+        assertTrue(facade.contains("mods.isLoaded(\"tconstruct\") && TconCombatFirstIntegration.isModifiable(stack)"));
+        assertTrue(facade.indexOf("if (!epic) return false;") < facade.indexOf("TconCombatFirstIntegration.isModifiable(stack)"));
+        assertTrue(facade.contains("stack.is(ADAPTIVE_TOOLS)"));
+        assertTrue(facade.contains("stack.is(COMBAT_FIRST)"));
+        assertTrue(facade.indexOf("stack.is(COMBAT_FIRST)") < facade.indexOf("TconCombatFirstIntegration.isModifiable(stack)"));
         var serverEvents = Files.readString(root.resolve("compat/TconCombatFirstEvents.java"));
         assertTrue(serverEvents.contains("Action.ABORT"));
         assertFalse(serverEvents.contains("CombatMiningRouting"), "No client linkage on dedicated servers");
@@ -147,8 +153,7 @@ public final class TconCombatFirstInputTest {
         nativeInteraction.getMethod("evaluate", Event.class).invoke(null, e);
     }
     private static ClassNode nativeClass(String name) throws Exception {
-        var jar = Path.of(System.getProperty("tconCombat.epicJar", System.getProperty("user.home")
-                + "/.cache/bc/packwiz-downloads/mods/epic-fight-20.14.17-mc1.20.1-forge.jar"));
+        var jar = Path.of(System.getProperty("tconCombat.epicJar", System.getProperty("bc.markerRender.10509594")));
         var type = new ClassNode();
         try (var zip = new ZipFile(jar.toFile())) { new ClassReader(zip.getInputStream(zip.getEntry(name + ".class"))).accept(type, 0); }
         return type;

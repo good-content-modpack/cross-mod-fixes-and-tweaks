@@ -15,7 +15,7 @@ public final class TconCombatFirstMixinPlugin implements IMixinConfigPlugin {
         // Tinkers classification stays optional inside TconCombatFirstPolicy.
         if (mods == null || mods.getModFileById("epicfight") == null) return false;
         return mods.getModFileById("epicfight").getMods().stream().anyMatch(mod ->
-                "epicfight".equals(mod.getModId()) && "20.14.17".equals(mod.getVersion().toString()));
+                "epicfight".equals(mod.getModId()) && "20.15.5".equals(mod.getVersion().toString()));
     }
     @Override public void onLoad(String mixinPackage) {}
     @Override public String getRefMapperConfig() { return null; }

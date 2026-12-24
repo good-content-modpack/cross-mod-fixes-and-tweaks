@@ -35,7 +35,7 @@ public class CombatMiningBoundaryTest {
     }
 
     @Test void upstreamAndProductionTargetsArePinnedAndClientOnly() throws Exception {
-        var nativeJar = Path.of(System.getProperty("user.home"), ".cache/bc/packwiz-downloads/mods/epic-fight-20.14.17-mc1.20.1-forge.jar");
+        var nativeJar = Path.of(System.getProperty("bc.markerRender.10509594"));
         try (var z = new ZipFile(nativeJar.toFile())) {
             var local = read(z, "yesman/epicfight/client/world/capabilites/entitypatch/player/LocalPlayerPatch.class");
             assertEquals(1, local.methods.stream().filter(m -> m.name.equals("canPlayAttackAnimation") && m.desc.equals("()Z")).count());

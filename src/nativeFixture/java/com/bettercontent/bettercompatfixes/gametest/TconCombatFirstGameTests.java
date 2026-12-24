@@ -3,6 +3,9 @@ package com.bettercontent.bettercompatfixes.gametest;
 import com.bettercontent.bettercompatfixes.BetterContentFixes;
 import com.bettercontent.bettercompatfixes.compat.TconCombatFirstEvents;
 import com.bettercontent.bettercompatfixes.compat.TconCombatFirstPolicy;
+import com.bettercontent.bettercompatfixes.compat.epicfight.StyleCatalogue;
+import com.bettercontent.bettercompatfixes.compat.epicfight.StyleCombat;
+import com.bettercontent.bettercompatfixes.compat.epicfight.StyleState;
 import com.bettercontent.bettercompatfixes.compat.tconcombat.TconCombatFirstIntegration;
 import com.mojang.authlib.GameProfile;
 import java.util.List;
@@ -29,10 +32,14 @@ import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
 import net.minecraftforge.registries.ForgeRegistries;
+import slimeknights.tconstruct.library.modifiers.ModifierId;
+import slimeknights.tconstruct.library.modifiers.ModifierManager;
+import slimeknights.tconstruct.library.recipe.modifiers.ModifierRecipeLookup;
 import slimeknights.tconstruct.library.tools.definition.ToolDefinitionData;
 import slimeknights.tconstruct.library.tools.definition.module.ToolHooks;
 import slimeknights.tconstruct.library.tools.helper.ToolBuildHandler;
 import slimeknights.tconstruct.library.tools.item.IModifiable;
+import slimeknights.tconstruct.library.tools.nbt.ToolStack;
 import yesman.epicfight.world.capabilities.EpicFightCapabilities;
 
 /** Nonshipping server behavior only. This is NOT client input/animation acceptance. */
@@ -78,7 +85,81 @@ public final class TconCombatFirstGameTests {
         helper.assertTrue(!TconCombatFirstIntegration.deniesBlockAttack(ItemStack.EMPTY), "Empty hand denied");
         helper.assertTrue(!TconCombatFirstIntegration.deniesBlockAttack(new ItemStack(Items.DIAMOND_SWORD)),
                 "Non-TCon weapon denied");
+        var player = FakePlayerFactory.get(helper.getLevel(), new GameProfile(UUID.randomUUID(), "weapon_input"));
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_SWORD));
+        helper.assertTrue(TconCombatFirstPolicy.deniesBlockAttack(player), "EF sword missed by shared policy");
+        for (var item : List.of(Items.DIAMOND_AXE, Items.DIAMOND_PICKAXE, Items.DIAMOND_SHOVEL, Items.DIAMOND_HOE)) {
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(item));
+            helper.assertTrue(!TconCombatFirstPolicy.deniesBlockAttack(player), "EF tool denied: " + item);
+        }
+        checkMovesetRecipes(helper);
+        checkStyleTeachers(helper, player);
         helper.succeed();
+    }
+
+    private static void checkMovesetRecipes(GameTestHelper helper) {
+        var recipes = helper.getLevel().getRecipeManager();
+        for (String recipe : List.of("enhanced_spear", "hf_murasama"))
+            helper.assertTrue(recipes.byKey(ResourceLocation.parse("epicfighttinkercompat:tools/modifiers/slotless/" + recipe)).isEmpty(),
+                    "Missing-addon recipe loaded: " + recipe);
+        var eagleEye = ResourceLocation.parse("epicfighttinkercompat:tools/modifiers/slotless/eagle_eye_level_1");
+        helper.assertTrue(recipes.byKey(eagleEye).isPresent() == ModList.get().isLoaded("p1nero_bow"),
+                "Eagle Eye must follow its native mod_loaded condition");
+        for (String recipe : List.of("arrow_tempest_level_1", "arrow_tempest_level_2"))
+            helper.assertTrue(recipes.byKey(ResourceLocation.parse("epicfighttinkercompat:tools/modifiers/slotless/" + recipe)).isPresent(),
+                    "Ordinary modifier lost: " + recipe);
+        helper.assertTrue(recipes.byKey(ResourceLocation.parse("epicfighttinkercompat:wom_extractions")).isPresent(),
+                "Extraction lost for previously modified weapons");
+        boolean control = Boolean.getBoolean("better_compat_fixes.nativeMovesetControl");
+        for (String recipe : List.of("axe", "dagger", "greatsword", "longsword", "shortsword", "speary", "tachi", "uchigatana",
+                "agony_spear", "ruine_blade", "torment_blade", "moonless", "solar", "orbit", "herrscher", "antitheus", "napoleon")) {
+            var id = new ModifierId("epicfighttinkercompat", recipe);
+            helper.assertTrue(ModifierManager.getValue(id).getId().equals(id), "Saved modifier no longer resolves: " + id);
+            var key = ResourceLocation.parse("epicfighttinkercompat:tools/modifiers/slotless/" + recipe);
+            helper.assertTrue(recipes.byKey(key).isPresent() == control, "Unexpected moveset recipe: " + key);
+            helper.assertTrue(ModifierRecipeLookup.isRecipeModifier(id) == control, "Unexpected crystal recipe: " + id);
+        }
+    }
+
+    private static void checkStyleTeachers(GameTestHelper helper, net.minecraft.server.level.ServerPlayer player) {
+        var patch = EpicFightCapabilities.getServerPlayerPatch(player);
+        helper.assertTrue(patch != null, "Missing teacher's Epic Fight patch");
+        for (String teacher : List.of("minecraft:diamond_axe", "minecraft:diamond_sword", "epicfight:diamond_dagger",
+                "epicfight:diamond_greatsword", "epicfight:diamond_longsword", "epicfight:diamond_spear",
+                "epicfight:diamond_tachi", "epicfight:uchigatana", "wom:agony", "wom:ruine", "wom:tormented_mind",
+                "wom:moonless", "wom:solar", "wom:orbit", "wom:herrscher", "wom:antitheus", "wom:napoleon")) {
+            var stack = new ItemStack(ForgeRegistries.ITEMS.getValue(ResourceLocation.parse(teacher)));
+            player.setItemInHand(InteractionHand.MAIN_HAND, stack);
+            var capability = patch.getHoldingItemCapability(InteractionHand.MAIN_HAND);
+            var entry = StyleCatalogue.observe(patch, stack, capability);
+            helper.assertTrue(entry != null && entry.sources().contains(ResourceLocation.parse(teacher)),
+                    "Native weapon has no discoverable combo: " + teacher);
+        }
+
+        // Simulate an already-learned style and a pre-policy tool loaded from a save.
+        var learned = StyleCatalogue.observe(patch, player.getMainHandItem(),
+                patch.getHoldingItemCapability(InteractionHand.MAIN_HAND));
+        helper.assertTrue(!StyleState.select(player, patch, learned.id()), "Unlearned style selectable");
+        StyleState.learn(player, patch, learned);
+        var existing = ToolStack.copyFrom(tool("tconstruct:battlesign"));
+        var axe = new ModifierId("epicfighttinkercompat", "axe");
+        existing.addModifier(axe, 1);
+        var saved = existing.createStack().save(new net.minecraft.nbt.CompoundTag());
+        var loaded = ItemStack.of(saved.copy());
+        player.setItemInHand(InteractionHand.MAIN_HAND, loaded);
+        helper.assertTrue(ToolStack.from(loaded).getModifierList().stream().anyMatch(mod -> mod.getId().equals(axe)),
+                "Existing axe modifier lost on load");
+        // Tinkers rebuilds derived stats on load. Compare the equipped stack across style changes,
+        // separately from checking that the saved modifier survived deserialization above.
+        var held = patch.getHoldingItemCapability(InteractionHand.MAIN_HAND);
+        var beforeSelection = loaded.save(new net.minecraft.nbt.CompoundTag()).copy();
+        helper.assertTrue(StyleState.select(player, patch, learned.id()), "Cannot equip learned style on another weapon");
+        var combo = StyleCombat.combo(held, patch).stream().map(motion -> motion.registryName()).toList();
+        helper.assertTrue(combo.equals(learned.animations()), "Learned combo did not follow the player");
+        helper.assertTrue(StyleState.select(player, patch, ""), "Cannot return to native style");
+        helper.assertTrue(StyleCombat.combo(held, patch).equals(held.getAutoAttackMotion(patch)), "Native combo not restored");
+        helper.assertTrue(loaded.save(new net.minecraft.nbt.CompoundTag()).equals(beforeSelection),
+                "Style selection changed equipped weapon NBT: " + beforeSelection + " -> " + loaded.getTag());
     }
 
     @GameTest(templateNamespace = BetterContentFixes.MOD_ID, template = "empty")

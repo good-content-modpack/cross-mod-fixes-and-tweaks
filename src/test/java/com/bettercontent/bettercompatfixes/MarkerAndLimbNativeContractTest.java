@@ -80,7 +80,7 @@ final class MarkerAndLimbNativeContractTest {
 
     @Test
     void nativeSharedMeshesReinitializeBeforeThirdPersonBodyAndArmorDraws() throws Exception {
-        Path epic = pinned("8049910", "faa8eddad9d80adb9c4ba81fd0a8a21c81989d3d");
+        Path epic = pinned("10509594", "01d4f40239c14e2ca612991fa6d65ae6fe02d4c5");
         ClassNode meshPart = type(epic, EPIC + "api/client/model/MeshPart");
         assertNotNull(method(meshPart, "isHidden", "()Z"));
         assertNotNull(method(meshPart, "setHidden", "(Z)V"));
@@ -92,7 +92,12 @@ final class MarkerAndLimbNativeContractTest {
         ClassNode thirdPerson = type(epic, EPIC + "client/renderer/patched/entity/PatchedLivingEntityRenderer");
         assertEquals(1, calls(method(thirdPerson, "prepareModel", null), EPIC + "api/client/model/SkinnedMesh", "initialize", "()V"));
         ClassNode armor = type(epic, EPIC + "client/renderer/patched/layer/WearableItemLayer");
-        assertEquals(1, calls(method(armor, "renderLayer", "(Lyesman/epicfight/world/capabilities/entitypatch/LivingEntityPatch;Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/client/renderer/entity/layers/HumanoidArmorLayer;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I[Lyesman/epicfight/api/utils/math/OpenMatrix4f;FFFF)V"), EPIC + "api/client/model/SkinnedMesh", "initialize", "()V"));
+        MethodNode render = method(armor, "renderLayer", "(Lyesman/epicfight/world/capabilities/entitypatch/LivingEntityPatch;Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/client/renderer/entity/layers/HumanoidArmorLayer;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I[Lyesman/epicfight/api/utils/math/OpenMatrix4f;FFFF)V");
+        assertEquals(1, calls(render, armor.name, "renderPiece", null));
+        assertEquals(2, calls(render, armor.name, "renderArmor", null));
+        MethodNode piece = method(armor, "renderPiece", null);
+        assertEquals(1, calls(piece, EPIC + "api/client/model/SkinnedMesh", "initialize", "()V"));
+        assertEquals(1, calls(piece, armor.name, "hideAllButArms", null));
         ClassNode firstPerson = type(epic, EPIC + "client/renderer/FirstPersonRenderer");
         assertEquals(2, calls(method(firstPerson, "render", null), EPIC + "client/mesh/HumanoidMesh", "draw", null));
         assertEquals(1, calls(method(firstPerson, "<init>", null), EPIC + "client/renderer/patched/layer/PatchedItemInHandLayer", "<init>", null));

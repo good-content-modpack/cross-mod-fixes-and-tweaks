@@ -1,10 +1,12 @@
 package com.bettercontent.bettercompatfixes.mixin.starcatcher;
 
 import com.bettercontent.bettercompatfixes.client.starcatcher.RodTips;
+import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.wdiscute.starcatcher.SCTags;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -22,11 +24,14 @@ public abstract class RodPoseMixin {
             target = "Lyesman/epicfight/client/renderer/patched/item/RenderItemBase;itemInHandRenderer:Lnet/minecraft/client/renderer/ItemInHandRenderer;"),
             require = 1, allow = 1)
     private void bettercompat$captureRod(ItemStack item, LivingEntityPatch<?> patch, InteractionHand hand,
-            OpenMatrix4f[] joints, MultiBufferSource buffers, PoseStack pose, int light, float partial, CallbackInfo ci) {
+            OpenMatrix4f[] joints, MultiBufferSource buffers, PoseStack pose, int light, float partial, CallbackInfo ci,
+            @Local ItemDisplayContext display) {
         if (!(patch instanceof PlayerPatch<?> playerPatch) || !playerPatch.isEpicFightMode() || !item.is(SCTags.RODS)) return;
         var player = playerPatch.getOriginal();
-        // Starcatcher prefers the main hand when both hold rods.
-        if (hand == InteractionHand.OFF_HAND && player.getMainHandItem().is(SCTags.RODS)) return;
-        RodTips.capture(player, item, hand, pose);
+        // Starcatcher uses physical hands; EF's layer supplies animation hands.
+        var physical = patch.mirrorHand(hand);
+        if (physical == InteractionHand.OFF_HAND && player.getMainHandItem().is(SCTags.RODS)) return;
+        // A mirrored flat item keeps its animation-side display transform; 3-D items may switch.
+        RodTips.capture(player, item, display, pose);
     }
 }

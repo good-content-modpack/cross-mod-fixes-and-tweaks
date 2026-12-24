@@ -57,10 +57,11 @@ public final class MeleeRangeCrosshair {
                 || living.isSpectator() || player.isAlliedTo(living) || living.isInvisibleTo(player)
                 || (living instanceof Player other && !player.canHarmPlayer(other))) return;
         if (epic) {
-            if (lastTarget != target || lastTick != player.tickCount || lastStack != player.getMainHandItem()) {
+            var weapon = Epic.leadingStack();
+            if (lastTarget != target || lastTick != player.tickCount || lastStack != weapon) {
                 lastTarget = target;
                 lastTick = player.tickCount;
-                lastStack = player.getMainHandItem();
+                lastStack = weapon;
                 lastResult = false;
                 // TPS camera may be around a corner even when the player's attack is obstructed.
                 if (mc.level.clip(new ClipContext(player.getEyePosition(), hit.getLocation(), ClipContext.Block.COLLIDER,
@@ -89,6 +90,10 @@ public final class MeleeRangeCrosshair {
         static boolean battle() {
             var patch = EpicFightCapabilities.getLocalPlayerPatch(Minecraft.getInstance().player);
             return patch != null && patch.isEpicFightMode();
+        }
+        static ItemStack leadingStack() {
+            var player = Minecraft.getInstance().player;
+            return player.getItemInHand(EpicFightCapabilities.getLocalPlayerPatch(player).getPrimaryHand());
         }
         static boolean tps() { return EpicFightCameraAPI.getInstance().isTPSMode(); }
         static HitResult pick() { return EpicFightCameraAPI.getInstance().getCrosshairHitResult(); }

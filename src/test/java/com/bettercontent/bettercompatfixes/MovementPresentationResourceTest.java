@@ -34,7 +34,7 @@ final class MovementPresentationResourceTest {
 
         assertFalse(plugin.toLowerCase(java.util.Locale.ROOT).contains("parcool"));
         assertTrue(metadata.contains("modId=\"parcool\"\n    mandatory=false\n    versionRange=\"[4.0.2.0]\""));
-        assertTrue(plugin.contains("hasVersion(mods, \"epicfight\", \"20.14.17\")"));
+        assertTrue(plugin.contains("hasVersion(mods, \"epicfight\", \"20.15.5\")"));
         assertTrue(metadata.contains("modId=\"parcool\""));
         assertTrue(metadata.contains("modId=\"pingwheel\""));
         assertFalse(plugin.contains("epicfight_first_person_model"));
@@ -95,16 +95,19 @@ final class MovementPresentationResourceTest {
 
         assertTrue(visibility.contains("mesh.getAllParts().forEach(part -> part.setHidden(true))"));
         assertTrue(config.contains("Arms, sleeves and armor limbs stay hidden while swimming or submerged; held items remain visible."));
-        assertTrue(visibility.contains("hideArmorLimbs"));
+        assertTrue(armorRenderer.contains("firstPersonModel && BcFixesClientConfig.hideFirstPersonLimbs()"));
         assertFalse(visibility.contains("showSwimArms"));
         assertFalse(visibility.contains("isInWaterOrBubble"));
         assertFalse(visibility.contains("isSwimming"));
         assertFalse(visibility.contains("setHidden(false)"));
         assertTrue(renderer.contains("withHiddenPlayerModel(mesh, draw)"));
-        assertTrue(armorRenderer.contains("withHiddenArmorLimbs(mesh, slot, draw)"));
+        // The first-person armor layer now only draws arms. Skip it before any pass or mesh mutation.
+        assertTrue(armorRenderer.contains("@At(\"HEAD\"), cancellable = true, require = 1, allow = 1"));
+        assertTrue(armorRenderer.contains("ci.cancel()"));
+        assertFalse(armorRenderer.contains("setHidden("));
         assertTrue(visibility.contains("MeshPart::isHidden, MeshPart::setHidden"));
         assertTrue(visibility.contains("() -> hidePlayerModel(mesh), originalDraw"));
-        assertTrue(visibility.contains("() -> hideArmorLimbs(mesh, slot), originalDraw"));
+        assertFalse(armorRenderer.contains("SkinnedMesh"));
         final String scope = Files.readString(SOURCE_ROOT.resolve("client/MeshVisibilityScope.java"));
         assertTrue(scope.contains("finally"));
         assertTrue(scope.contains("hidden[i] = isHidden.test(snapshot.get(i))"));
@@ -115,7 +118,8 @@ final class MovementPresentationResourceTest {
         assertFalse(renderer.contains("prepareModel"));
         assertTrue(armorRenderer.contains("WearableItemLayer.class"));
         assertTrue(armorRenderer.contains("firstPersonModel"));
-        assertTrue(armorRenderer.contains("WearableItemLayer;renderArmor"));
+        assertTrue(armorRenderer.contains("renderLayer(Lyesman/epicfight/world/capabilities/entitypatch/LivingEntityPatch;"));
+        assertTrue(armorRenderer.contains("Lnet/minecraft/client/renderer/entity/layers/HumanoidArmorLayer;"));
         assertTrue(armorRenderer.contains("hideFirstPersonArmorLimbsBeforeDraw"));
         assertTrue(!visibility.contains("PatchedItemInHandLayer"));
         assertTrue(!renderer.contains("PatchedItemInHandLayer"));

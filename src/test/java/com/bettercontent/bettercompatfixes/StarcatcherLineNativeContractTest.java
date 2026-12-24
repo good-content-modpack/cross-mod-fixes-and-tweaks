@@ -30,7 +30,7 @@ class StarcatcherLineNativeContractTest {
 
     @Test void pinnedBobberUsesThePlayerEndpointAndEpicFightAppliesTheJointBeforeCapture() throws IOException {
         try (var star = new ZipFile(System.getProperty("bc.starcatcher.native"));
-             var epic = new ZipFile(System.getProperty("bc.markerRender.8049910"))) {
+             var epic = new ZipFile(System.getProperty("bc.markerRender.10509594"))) {
             var bob = type(star, BOB);
             String endpoint = "(Lnet/minecraft/world/entity/player/Player;FF)Lnet/minecraft/world/phys/Vec3;";
             assertTrue(bob.methods.stream().anyMatch(m -> m.name.equals("getPlayerHandPos") && m.desc.equals(endpoint)));
@@ -43,14 +43,20 @@ class StarcatcherLineNativeContractTest {
             }
             assertEquals(1, calls);
             var draw = type(epic, ITEM).methods.stream().filter(m -> m.name.equals("renderItemInHand")).findFirst().orElseThrow();
-            boolean posed = false;
+            boolean posed = false, mirrored = false;
             int reads = 0;
             for (var insn : draw.instructions) {
                 if (insn instanceof MethodInsnNode c && c.owner.equals("yesman/epicfight/api/utils/math/MathUtils")
                         && c.name.equals("mulStack")) posed = true;
+                if (insn instanceof MethodInsnNode c && c.owner.equals(ITEM) && c.name.equals("mirrorDisplay")) {
+                    assertTrue(posed);
+                    assertTrue(c.desc.endsWith(")Lnet/minecraft/world/item/ItemDisplayContext;"));
+                    mirrored = true;
+                }
                 if (insn instanceof FieldInsnNode f && f.getOpcode() == Opcodes.GETSTATIC && f.owner.equals(ITEM)
                         && f.name.equals("itemInHandRenderer") && f.desc.equals("Lnet/minecraft/client/renderer/ItemInHandRenderer;")) {
                     assertTrue(posed);
+                    assertTrue(mirrored);
                     reads++;
                 }
             }

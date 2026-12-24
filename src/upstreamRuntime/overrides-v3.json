@@ -2,5 +2,5 @@
   "schema": "bc.upstream_runtime_overrides.v3",
   "revision": "bc-runtime.3",
   "parent_sha256": "866290e292ad194f523cce0e66b7087d9ddb91216dc5180cc85e84bc11a7dc34",
-  "plugin_sha256": "ae1d92bc75f4f2c6c1945fdc37927dfe88f1aca2cc372a70bb190949d92d57d2"
+  "plugin_sha256": "933472f6638e97ff23b5523c8def0d9ac51531e3c0a516e13c749ce19fb6fa65"
 }

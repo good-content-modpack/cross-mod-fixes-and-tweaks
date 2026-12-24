@@ -10,7 +10,10 @@ import yesman.epicfight.world.capabilities.entitypatch.player.PlayerPatch;
 public abstract class PlayerPatchMixin {
     @Inject(method = "toVanillaMode", at = @At("HEAD"), cancellable = true, require = 1)
     private void betterContentFixes$keepBattleMode(final boolean synchronize, final CallbackInfo ci) {
-        ((PlayerPatch<?>) (Object) this).toEpicFightMode(synchronize);
+        // LocalPlayerPatch calls super after EF's temporary client-side suspension.
+        var patch = (PlayerPatch<?>) (Object) this;
+        if (!synchronize && patch.isLogicalClient()) return;
+        patch.toEpicFightMode(synchronize);
         ci.cancel();
     }
 }

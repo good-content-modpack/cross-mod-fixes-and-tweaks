@@ -10,6 +10,8 @@ import yesman.epicfight.client.world.capabilites.entitypatch.player.LocalPlayerP
 public abstract class LocalPlayerPatchMixin {
     @Inject(method = "toVanillaMode", at = @At("HEAD"), cancellable = true, require = 1)
     private void betterContentFixes$keepBattleMode(final boolean synchronize, final CallbackInfo ci) {
+        // BattleModeSustainableEvent (including TaCZ) suppresses locally without a mode packet.
+        if (!synchronize) return;
         ((LocalPlayerPatch) (Object) this).toEpicFightMode(synchronize);
         ci.cancel();
     }

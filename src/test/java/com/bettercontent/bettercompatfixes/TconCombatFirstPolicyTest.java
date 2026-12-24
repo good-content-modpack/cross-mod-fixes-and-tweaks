@@ -66,6 +66,9 @@ public final class TconCombatFirstPolicyTest {
                 "net/minecraft/world/entity/player/Player", Player.class,
                 "net/minecraft/world/item/ItemStack", Stack.class,
                 "net/minecraftforge/fml/ModList", Mods.class,
+                "net/minecraft/tags/TagKey", Tag.class,
+                ROOT + "TconCombatFirstPolicy", Tags.class,
+                ROOT + "TconCombatFirstPolicy$Epic", Epic.class,
                 ROOT + "tconcombat/TconCombatFirstIntegration", Bridge.class), Player.class);
         var player = new Player();
         var definition = new Definition(); definition.loaded = true;
@@ -87,7 +90,15 @@ public final class TconCombatFirstPolicyTest {
         var nonMining = new Definition(); nonMining.loaded = true;
         player.offhand.item = new Tool(nonMining);
         assertFalse((boolean) facade.invoke(null, player), "Non-mining offhand must not suppress main-hand mining");
+        player.mirrored = true;
+        assertTrue((boolean) facade.invoke(null, player), "EF offhand leadership selects the striking weapon");
+        player.mirrored = false;
+        player.main.tag = Tags.COMBAT_FIRST;
+        assertTrue((boolean) facade.invoke(null, player), "Pack weapon classification beats a mining hook");
         player.main = player.offhand;
+        player.main.tag = Tags.ADAPTIVE_TOOLS;
+        assertFalse((boolean) facade.invoke(null, player), "Pack tool classification beats a missing mining hook");
+        player.main.tag = null;
         assertTrue((boolean) facade.invoke(null, player));
         player.main.empty = true;
         assertFalse((boolean) facade.invoke(null, player));
@@ -149,7 +160,18 @@ public final class TconCombatFirstPolicyTest {
     public static class Hook {}
     public static class ToolHooks { public static Hook IS_EFFECTIVE = new Hook(); }
     public static class Hooks { public boolean mining; public boolean hasHook(Hook hook) { return mining; } }
+    public enum Tag { WEAPON, TOOL }
+    public static class Tags {
+        public static final Tag COMBAT_FIRST = Tag.WEAPON;
+        public static final Tag ADAPTIVE_TOOLS = Tag.TOOL;
+    }
+    public static class Epic {
+        public static Stack leadingStack(Player player, Stack main) { return player.mirrored ? player.offhand : main; }
+        public static boolean meleeWeapon(Stack stack) { return false; }
+    }
     public static class Stack {
+        public Tag tag;
+        public boolean is(Tag key) { return tag == key; }
         public boolean empty, broken, variant; public String material = "initial"; public Item item = new Item(); public Cap capability;
         public boolean isEmpty() { return empty; } public Item getItem() { return item; }
     }
@@ -161,13 +183,18 @@ public final class TconCombatFirstPolicyTest {
     public static class ShieldCap extends Cap { public ShieldCap() { super(false); } }
     public static class TinkerCap extends Cap { public TinkerCap() { super(false); } }
     public static class Caps { public static Cap getItemStackCapability(Stack stack) { return stack.capability; } }
-    public static class Player { public Stack main = new Stack(), offhand = new Stack(); public Stack getMainHandItem() { return main; } }
+    public static class Player {
+        public boolean mirrored;
+        public Stack main = new Stack(), offhand = new Stack();
+        public Stack getMainHandItem() { return main; }
+    }
     public static class Mods {
         public static Mods current; public boolean tcon, epic;
         public static Mods get() { return current; } public boolean isLoaded(String id) { return id.equals("tconstruct") ? tcon : epic; }
     }
     public static class Bridge {
         public static Method policy; public static int calls;
+        public static boolean isModifiable(Stack stack) { return stack.item instanceof Modifiable; }
         public static boolean deniesBlockAttack(Stack stack) {
             calls++; try { return deny(policy, stack); } catch (Exception e) { throw new AssertionError(e); }
         }

@@ -143,12 +143,12 @@ public final class BetterContentMixinPlugin implements IMixinConfigPlugin {
         }
         if (mixinClassName.startsWith("com.bettercontent.bettercompatfixes.mixin.starcatcher.")) {
             return hasVersion(mods, "starcatcher", "5.0-FORGE-1.20.1")
-                    && hasVersion(mods, "epicfight", "20.14.17");
+                    && hasVersion(mods, "epicfight", "20.15.5");
         }
         if (mixinClassName.startsWith("com.bettercontent.bettercompatfixes.mixin.aetherepicfight.")) {
             return hasVersion(mods, "aether", "1.20.1-1.5.2-neoforge")
                     && hasVersion(mods, "curios", "5.14.1+1.20.1")
-                    && hasVersion(mods, "epicfight", "20.14.17");
+                    && hasVersion(mods, "epicfight", "20.15.5");
         }
         if (mixinClassName.startsWith("com.bettercontent.bettercompatfixes.mixin.quark.")) {
             return hasVersion(mods, "quark", "4.0-462")
@@ -238,7 +238,7 @@ public final class BetterContentMixinPlugin implements IMixinConfigPlugin {
                 || EPIC_FIGHT_FIRST_PERSON_ARMOR_MIXIN.equals(mixinClassName)
                 || EPIC_FIGHT_ATTACK_POV_MIXIN.equals(mixinClassName)
                 || (EPIC_FIGHT_MIXIN_PREFIX + "EpicFightClimbCameraMixin").equals(mixinClassName)) {
-            return hasVersion(mods, "epicfight", "20.14.17");
+            return hasVersion(mods, "epicfight", "20.15.5");
         }
         if (mixinClassName.startsWith(FALLOUT_WASTELANDS_MIXIN_PREFIX)) {
             return hasVersion(mods, "fallout_wastelands_", "1.0.0");

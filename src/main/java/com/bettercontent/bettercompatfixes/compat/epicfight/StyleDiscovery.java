@@ -28,11 +28,11 @@ public final class StyleDiscovery {
         if (player == null || player.level().isClientSide) return;
         ATTACKS.remove(patch);
         if (player.isPassenger() || !StyleState.selected(player, patch).isEmpty()) return;
-        // BasicAttack chooses the combo from main hand even for dual-wield phases.
-        InteractionHand hand = InteractionHand.MAIN_HAND;
+        // The physical leading hand may be the offhand. EF capability lookups use animation hands.
+        InteractionHand hand = patch.getPrimaryHand();
         ItemStack held = player.getItemInHand(hand).copy();
         if (held.isEmpty()) return;
-        var capability = patch.getHoldingItemCapability(hand);
+        var capability = patch.getHoldingItemCapability(InteractionHand.MAIN_HAND);
         if (capability == null || capability.isEmpty()) return;
         var entry = StyleCatalogue.observe(patch, held, capability);
         if (entry != null && !StyleState.learned(player, patch).contains(entry.id())) {
@@ -53,7 +53,8 @@ public final class StyleDiscovery {
         var attack = ATTACKS.get(patch);
         if (attack == null || player.level().getGameTime() - attack.started() > 100
                 || !StyleState.selected(player, patch).isEmpty()) return;
-        // Epic Fight temporarily swaps the two stacks during offhand damage.
+        // During damage EF places the striking stack in the physical main hand, even
+        // for mirrored attacks. A secondary strike leaves the leader in the other hand.
         var weapon = patch.getAttackingHand() == InteractionHand.OFF_HAND
                 ? player.getOffhandItem() : player.getMainHandItem();
         if (weapon != attack.weapon()) return;

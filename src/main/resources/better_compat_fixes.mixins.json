@@ -159,6 +159,7 @@
     "epicfight.PreviewMultiAccess",
     "epicfight.EpicFightKeyMappingsMixin",
     "epicfight.FirstPersonRendererMixin",
+    "epicfight.ConcurrentLinkAccess",
     "epicfight.EpicFightClimbCameraMixin",
     "epicfight.LocalPlayerPatchMixin",
     "epicfight.LocalPlayerAttackPovMixin",

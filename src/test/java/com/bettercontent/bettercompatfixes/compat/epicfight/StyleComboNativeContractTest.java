@@ -26,8 +26,8 @@ final class StyleComboNativeContractTest {
     }
 
     @Test void nativeCounterInvokesCapabilityValidationBeforeSelectedListClamp() throws Exception {
-        Path path = Path.of(System.getProperty("bc.markerRender.8049910"));
-        assertEquals("faa8eddad9d80adb9c4ba81fd0a8a21c81989d3d", HexFormat.of().formatHex(
+        Path path = Path.of(System.getProperty("bc.markerRender.10509594"));
+        assertEquals("01d4f40239c14e2ca612991fa6d65ae6fe02d4c5", HexFormat.of().formatHex(
                 MessageDigest.getInstance("SHA-1").digest(Files.readAllBytes(path))));
         try (var zip = new ZipFile(path.toFile())) {
             var basic = type(zip, E + "skill/BasicAttack");

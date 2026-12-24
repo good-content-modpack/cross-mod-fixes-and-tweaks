@@ -17,33 +17,44 @@ import static org.junit.jupiter.api.Assertions.*;
 class FirstPersonToolPoseTest {
     @Test
     void ironPickaxeHeadIsVisibleThroughBothEndsOfTheIdleBreath() throws Exception {
-        try (var epic = new ZipFile(System.getProperty("bc.markerRender.8049910"));
+        try (var epic = new ZipFile(System.getProperty("bc.markerRender.10509594"));
              var tcon = new ZipFile(System.getProperty("bc.tcon.native"))) {
-            var clip = epic.getEntry("assets/epicfight/animmodels/animations/biped/living/idle.json");
-            var animation = JsonParser.parseReader(new InputStreamReader(epic.getInputStream(clip),
-                    StandardCharsets.UTF_8)).getAsJsonObject().getAsJsonArray("animation");
-            var head = ImageIO.read(tcon.getInputStream(tcon.getEntry(
-                    "assets/tconstruct/textures/item/tool/pickaxe/head_tconstruct_iron.png")));
             for (int frame : List.of(0, 1)) {
-                // Blender-to-Minecraft correction followed by the native right-hand joint chain.
-                var hand = new Matrix4f().rotateX((float) -Math.PI / 2);
-                for (String bone : List.of("Root", "Torso", "Chest", "Shoulder_R", "Arm_R", "Hand_R", "Tool_R")) {
-                    JsonObject joint = animation.asList().stream().map(e -> e.getAsJsonObject())
-                            .filter(j -> bone.equals(j.get("name").getAsString())).findFirst().orElseThrow();
-                    var values = joint.getAsJsonArray("transform").get(frame).getAsJsonArray();
-                    float[] matrix = new float[16];
-                    for (int i = 0; i < matrix.length; i++) matrix[i] = values.get(i).getAsFloat();
-                    hand.mul(new Matrix4f().set(matrix).transpose());
+                var hand = handAt(epic, "idle", frame);
+                for (String clip : List.of("hold_liechtenauer", "walk_liechtenauer")) {
+                    var original = OpenMatrix4f.importFromMojangMatrix(hand);
+                    var poses = new OpenMatrix4f[] {original, original};
+                    var grip = handAt(epic, clip, frame);
+                    FirstPersonToolPose.apply(poses, 1, OpenMatrix4f.importFromMojangMatrix(grip));
+                    assertSame(original, poses[0]);
+                    assertEquals(hand, OpenMatrix4f.exportToMojangMatrix(original));
+                    assertEquals(grip, OpenMatrix4f.exportToMojangMatrix(poses[1]));
+                    for (String tool : List.of("pickaxe", "hand_axe")) {
+                        var head = ImageIO.read(tcon.getInputStream(tcon.getEntry(
+                                "assets/tconstruct/textures/item/tool/" + tool + "/head_tconstruct_iron.png")));
+                        assertEquals(0, visiblePixels(head, hand));
+                        assertTrue(visiblePixels(head, OpenMatrix4f.exportToMojangMatrix(poses[1])) > 10, tool + " " + clip);
+                    }
                 }
-                var original = OpenMatrix4f.importFromMojangMatrix(hand);
-                var poses = new OpenMatrix4f[] {original, original};
-                FirstPersonToolPose.lift(poses, 1);
-                assertSame(original, poses[0]);
-                assertEquals(hand, OpenMatrix4f.exportToMojangMatrix(original));
-                assertEquals(0, visiblePixels(head, hand));
-                assertTrue(visiblePixels(head, OpenMatrix4f.exportToMojangMatrix(poses[1])) > 10);
             }
         }
+    }
+
+    private static Matrix4f handAt(ZipFile epic, String name, int frame) throws Exception {
+        var clip = epic.getEntry("assets/epicfight/animmodels/animations/biped/living/" + name + ".json");
+        var animation = JsonParser.parseReader(new InputStreamReader(epic.getInputStream(clip),
+                StandardCharsets.UTF_8)).getAsJsonObject().getAsJsonArray("animation");
+        // Blender-to-Minecraft correction followed by the native right-hand joint chain.
+        var hand = new Matrix4f().rotateX((float) -Math.PI / 2);
+        for (String bone : List.of("Root", "Torso", "Chest", "Shoulder_R", "Arm_R", "Hand_R", "Tool_R")) {
+            JsonObject joint = animation.asList().stream().map(e -> e.getAsJsonObject())
+                    .filter(j -> bone.equals(j.get("name").getAsString())).findFirst().orElseThrow();
+            var values = joint.getAsJsonArray("transform").get(frame).getAsJsonArray();
+            float[] matrix = new float[16];
+            for (int i = 0; i < matrix.length; i++) matrix[i] = values.get(i).getAsFloat();
+            hand.mul(new Matrix4f().set(matrix).transpose());
+        }
+        return hand;
     }
 
     private static int visiblePixels(java.awt.image.BufferedImage head, Matrix4f hand) {

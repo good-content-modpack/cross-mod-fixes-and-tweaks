@@ -22,8 +22,8 @@ final class SwimmingAttackPovNativeContractTest {
     private static final Path SOURCE = Path.of("src/main/java/com/bettercontent/bettercompatfixes");
 
     private static Path pinned() throws Exception {
-        Path path = Path.of(System.getProperty("bc.markerRender.8049910"));
-        assertEquals("faa8eddad9d80adb9c4ba81fd0a8a21c81989d3d", HexFormat.of().formatHex(
+        Path path = Path.of(System.getProperty("bc.markerRender.10509594"));
+        assertEquals("01d4f40239c14e2ca612991fa6d65ae6fe02d4c5", HexFormat.of().formatHex(
                 MessageDigest.getInstance("SHA-1").digest(Files.readAllBytes(path))));
         return path;
     }
@@ -138,7 +138,7 @@ final class SwimmingAttackPovNativeContractTest {
         assertFalse(config.getAsJsonArray("mixins").toString().contains("LocalPlayerAttackPovMixin"));
         String plugin = Files.readString(SOURCE.resolve("compat/plugin/BetterContentMixinPlugin.java"));
         assertTrue(plugin.contains("EPIC_FIGHT_ATTACK_POV_MIXIN.equals(mixinClassName)"));
-        assertTrue(plugin.contains("hasVersion(mods, \"epicfight\", \"20.14.17\")"));
+        assertTrue(plugin.contains("hasVersion(mods, \"epicfight\", \"20.15.5\")"));
         String hook = Files.readString(SOURCE.resolve("mixin/epicfight/LocalPlayerAttackPovMixin.java"));
         assertTrue(hook.contains("motion == LivingMotions.SWIM || motion == LivingMotions.FLOAT"));
         assertTrue(hook.contains("!layer.isOff()") && hook.contains("getRealAnimation().get() instanceof AttackAnimation"));

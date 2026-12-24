@@ -68,10 +68,13 @@ final class AetherCuriosNativeContractTest {
     }
 
     @Test void nativeEpicDispatchRecognizesCustomInterfaceAndOwnsReloadBoundary() throws Exception {
-        Path epic = pinned("bc.markerRender.8049910", "faa8eddad9d80adb9c4ba81fd0a8a21c81989d3d");
+        Path epic = pinned("bc.markerRender.10509594", "01d4f40239c14e2ca612991fa6d65ae6fe02d4c5");
         ClassNode layer = type(epic, E + "compat/CuriosCompat$PatchedCuriosLayerRenderer");
-        assertEquals(1, calls(layer, "lambda$renderLayer$0", E + "compat/CuriosCompat$EpicFightCurioRenderer", "draw", null));
-        assertEquals(1, calls(type(epic, E + "compat/CuriosCompat"), "lambda$onModEventBusClient$1", "java/util/Map", "clear", null));
+        assertEquals(1, calls(layer, "lambda$renderLayer$0", layer.name, "renderOne", null));
+        assertEquals(1, calls(layer, "renderOne", E + "compat/CuriosCompat$EpicFightCurioRenderer", "draw", null));
+        assertEquals(1, calls(type(epic, E + "compat/CuriosCompat"), "lambda$onModEventBusClient$1", layer.name, "clearCache", "()V"));
+        for (String cache : List.of("ModelRebaker", "LayerAttachment", "WornRebaker"))
+            assertEquals(1, calls(layer, "clearCache", E + "api/client/model/rebake/" + cache, "clear", "()V"));
         // The native transformer considers all humanoid fields, not only Aether's overridden bodyParts.
         ClassNode baker = type(epic, E + "api/client/model/transformer/VanillaModelTransformer");
         assertEquals(8, calls(baker, "transformArmorModel", E + "api/client/model/transformer/VanillaModelTransformer$VanillaModelPartition", "<init>", null));
@@ -104,6 +107,6 @@ final class AetherCuriosNativeContractTest {
         String gate = plugin.substring(start, plugin.indexOf("\n        }", start));
         assertTrue(gate.contains("hasVersion(mods, \"aether\", \"1.20.1-1.5.2-neoforge\")"));
         assertTrue(gate.contains("hasVersion(mods, \"curios\", \"5.14.1+1.20.1\")"));
-        assertTrue(gate.contains("hasVersion(mods, \"epicfight\", \"20.14.17\")"));
+        assertTrue(gate.contains("hasVersion(mods, \"epicfight\", \"20.15.5\")"));
     }
 }

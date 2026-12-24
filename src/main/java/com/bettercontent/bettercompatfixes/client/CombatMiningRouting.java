@@ -25,7 +25,7 @@ public final class CombatMiningRouting {
         HitResult selected = minecraft.hitResult;
         var cameraHit = camera.getCrosshairHitResult();
         double reach = player.getBlockReach();
-        // Exact EF 20.14.17 selection: strict near-camera test, otherwise vanilla fallback.
+        // EF 20.15.5 selection: strict near-camera test, otherwise vanilla fallback.
         if (camera.isTPSMode() && cameraHit != null
                 && cameraHit.getLocation().distanceToSqr(player.getEyePosition()) < reach * reach)
             selected = cameraHit;

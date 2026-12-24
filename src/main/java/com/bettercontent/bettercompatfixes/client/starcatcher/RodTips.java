@@ -5,7 +5,6 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.IdentityHashMap;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
@@ -56,12 +55,11 @@ public final class RodTips {
         return mc.options.getCameraType().isFirstPerson() && (player == mc.player || player == mc.getCameraEntity());
     }
 
-    public static void capture(Player player, ItemStack rod, InteractionHand hand, PoseStack pose) {
+    public static void capture(Player player, ItemStack rod, ItemDisplayContext context, PoseStack pose) {
         boolean first = firstPerson(player);
         if (first ? !awaitingHand || player != Minecraft.getInstance().player : pose != worldStack) return;
         // Match RenderItemBase's display context and ItemInHandRenderer's model seed.
-        boolean left = hand == InteractionHand.OFF_HAND;
-        var context = left ? ItemDisplayContext.THIRD_PERSON_LEFT_HAND : ItemDisplayContext.THIRD_PERSON_RIGHT_HAND;
+        boolean left = context == ItemDisplayContext.THIRD_PERSON_LEFT_HAND;
         var model = Minecraft.getInstance().getItemRenderer().getModel(rod, player.level(), player, player.getId() + context.ordinal());
         pose.pushPose();
         try {

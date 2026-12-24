@@ -18,8 +18,8 @@ import org.objectweb.asm.tree.ClassNode;
 final class ClimbCameraNativeContractTest {
     @Test
     void pinnedNativeClimbHasTheLimitsAndDeserializerTargetWeOverride() throws Exception {
-        Path jar = Path.of(System.getProperty("bc.markerRender.8049910"));
-        assertEquals("faa8eddad9d80adb9c4ba81fd0a8a21c81989d3d", HexFormat.of().formatHex(
+        Path jar = Path.of(System.getProperty("bc.markerRender.10509594"));
+        assertEquals("01d4f40239c14e2ca612991fa6d65ae6fe02d4c5", HexFormat.of().formatHex(
                 MessageDigest.getInstance("SHA-1").digest(Files.readAllBytes(jar))));
         try (ZipFile zip = new ZipFile(jar.toFile())) {
             var entry = zip.getEntry("assets/epicfight/animmodels/animations/biped/living/pov/climb.json");

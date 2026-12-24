@@ -41,6 +41,16 @@ public final class EpicFightServerAbiTest {
     private static String hash(byte[] bytes, String algorithm) throws Exception {
         return HexFormat.of().formatHex(MessageDigest.getInstance(algorithm).digest(bytes));
     }
+    @Test public void currentEpicFightAlreadyMarksTheClientOnlyDescriptorForForgeStripping() throws Exception {
+        String raw = System.getProperty("bc.markerRender.10509594");
+        assertEquals("01d4f40239c14e2ca612991fa6d65ae6fe02d4c5", hash(Files.readAllBytes(Path.of(raw)), "SHA-1"));
+        MethodNode method = selected(node(resource(raw)));
+        assertTrue(method.visibleAnnotations.stream().anyMatch(a ->
+                a.desc.equals("Lnet/minecraftforge/api/distmarker/OnlyIn;")
+                        && Arrays.equals((String[]) a.values.get(1), new String[]{"Lnet/minecraftforge/api/distmarker/Dist;", "CLIENT"})));
+        assertTrue(EpicFightServerAbiPlugin.needsLegacyFix("20.14.17"));
+        assertFalse(EpicFightServerAbiPlugin.needsLegacyFix("20.15.5"));
+    }
     @Test public void exactRawAndOfficialMappedResourcesAreIndependentlyPinned() throws Exception {
         List<byte[]> inputs = originals();
         assertEquals("1bf1464d8d139f6998d5987e2934bae7737199b73231efc9dff622c2539d32d4", hash(inputs.get(0), "SHA-256"));

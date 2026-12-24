@@ -30,6 +30,8 @@ val colonyWithoutBees = providers.gradleProperty("colonyWithoutBees").map(String
 val withMigratedRegressionFixture = providers.gradleProperty("withMigratedRegressionFixture").map(String::toBooleanStrict).getOrElse(false)
 // Nonshipping capability profile; normal production/runtime dependencies remain unchanged.
 val withTconCombatFirstFixture = providers.gradleProperty("withTconCombatFirstFixture").map(String::toBooleanStrict).getOrElse(false)
+// Positive control: the integration without the pack's Fighting Styles recipe policy.
+val nativeMovesetControl = providers.gradleProperty("nativeMovesetControl").map(String::toBooleanStrict).getOrElse(false)
 val withTooltipFixture = providers.gradleProperty("withTooltipFixture").map(String::toBooleanStrict).getOrElse(false)
 // Explicit diagnostic opt-in, forwarded ONLY to gameTestServer; ordinary/visual/data runs are untouched.
 val nativeRootySoilWitness = providers.gradleProperty("nativeRootySoilWitness").map(String::toBooleanStrict).getOrElse(false)
@@ -203,6 +205,7 @@ minecraft {
             property("forge.gameTestServer", "true")
             property("better_compat_fixes.migratedRegressionFixture", withMigratedRegressionFixture.toString())
             property("better_compat_fixes.tconCombatFirstFixture", withTconCombatFirstFixture.toString())
+            property("better_compat_fixes.nativeMovesetControl", nativeMovesetControl.toString())
             property("better_compat_fixes.nativeRootySoilWitness", nativeRootySoilWitness.toString())
             property("forge.enabledGameTestNamespaces", property("mod_id") as String)
             property("better_compat_fixes.expectCuriosAbsent", backpackWithoutCurios.toString())
@@ -278,6 +281,8 @@ val pneumaticNativePins = configurations.create("pneumaticNativePins") { isTrans
 val dhDepthNativePins = configurations.create("dhDepthNativePins") { isTransitive = false }
 val clientReloadNativePins = configurations.create("clientReloadNativePins") { isTransitive = false }
 val markerRenderNativePins = configurations.create("markerRenderNativePins") { isTransitive = false }
+val epicFightFile = "10509594"
+val epicFight = "curse.maven:epic-fight-mod-405076:$epicFightFile"
 val sgiNativePins = configurations.create("sgiNativePins") { isTransitive = false }
 val tconNativePins = configurations.create("tconNativePins") { isTransitive = false }
 val parCoolNativePins = configurations.create("parCoolNativePins") { isTransitive = false }
@@ -357,7 +362,7 @@ dependencies {
     add(quarkSortNativePins.name, "curse.maven:curios-api-309927:6418456")
     add(markerRenderNativePins.name, "curse.maven:realistic-block-physics-375616:6393411")
     add(markerRenderNativePins.name, "curse.maven:realistic-physics-1030082:6026115")
-    add(markerRenderNativePins.name, "curse.maven:epic-fight-mod-405076:8049910")
+    add(markerRenderNativePins.name, epicFight)
     compileOnly(fg.deobf("curse.maven:realistic-block-physics-375616:6393411"))
     compileOnly(fg.deobf("curse.maven:realistic-physics-1030082:6026115"))
     // Only Embeddium's own render-list types are used (no mapped Minecraft members).
@@ -439,9 +444,9 @@ dependencies {
     compileOnly(fg.deobf(tcon))
     compileOnly(fg.deobf("curse.maven:polymorph-388800:6450982"))
     compileOnly(fg.deobf("curse.maven:architectury-api-419699:5137938"))
-    compileOnly(fg.deobf("curse.maven:epic-fight-mod-405076:8049910"))
-    runtimeOnly(fg.deobf("curse.maven:epic-fight-mod-405076:8049910"))
-    if (withTconCombatFirstFixture) runtimeOnly(fg.deobf("curse.maven:epic-fight-tinker-compat-1491531:8684759"))
+    compileOnly(fg.deobf(epicFight))
+    runtimeOnly(fg.deobf(epicFight))
+    if (withTconCombatFirstFixture) runtimeOnly(fg.deobf("curse.maven:epic-fight-tinker-compat-1491531:9112111"))
     // Exact pack pin: compile/native fixture only, never bundled into our runtime artifact.
     compileOnly(fg.deobf("maven.modrinth:weapons-of-miracles:nf0AyjKh"))
     runtimeOnly(fg.deobf("maven.modrinth:weapons-of-miracles:nf0AyjKh"))
@@ -645,6 +650,18 @@ tasks.matching { it.name.startsWith("prepareRunGameTestServer") }.configureEach 
 // gate must actually execute its pinned native regression rather than silently skip registration.
 tasks.matching { it.name == "runGameTestServer" }.configureEach {
     doFirst {
+        if (withTconCombatFirstFixture) {
+            // Load the real pack policy above TiC Integration's built-in override. The source fixture
+            // has no Global Packs or KubeJS. Do not ship this test copy or rewrite upstream JARs.
+            val packs = (project.extra["bcNativeGameTestDirectory"] as java.io.File).resolve("world/datapacks")
+            val pack = file("../../better-content-modpack")
+            val movesets = "data/epicfighttinkercompat/tinkering/tags/modifiers/moveset.json"
+            pack.resolve("datapacks/tinker_missing_addons/pack.mcmeta").copyTo(packs.resolve("tinker_missing_addons/pack.mcmeta"))
+            pack.resolve("kubejs/$movesets").copyTo(packs.resolve("tinker_missing_addons/$movesets"))
+            if (!nativeMovesetControl) {
+                pack.resolve("datapacks/fighting_styles/pack.mcmeta").copyTo(packs.resolve("fighting_styles/pack.mcmeta"))
+            }
+        }
         val beesPresent = configurations.runtimeClasspath.get().files.any { file ->
             file.isFile && file.extension == "jar" && ZipFile(file).use { zip ->
                 zip.getEntry("com/accbdd/complicated_bees/block/entity/BaseBeeHousing.class") != null
@@ -1205,7 +1222,7 @@ tasks.test {
             systemProperty("bc.quarkSort.$id", quarkNatives.single { it.name.contains(id) }.absolutePath)
         }
         val markerNatives = markerRenderNativePins.resolve()
-        for (id in listOf("6393411", "6026115", "8049910")) {
+        for (id in listOf("6393411", "6026115", epicFightFile)) {
             systemProperty("bc.markerRender.$id", markerNatives.single { it.name.contains(id) }.absolutePath)
         }
         val reloadNatives = clientReloadNativePins.resolve()
@@ -1499,12 +1516,22 @@ val verifyRuntimeColonyEmi by tasks.registering {
 }
 tasks.named("verifyFast") { dependsOn(verifyRuntimeColonyEmi) }
 
-// Independent raw/official-mapped Epic Fight proof; no upstream binary recipe changes.
+// The pre-20.15 side-stripping transformer has separate historical controls, never runtime inputs.
+val epicStartupLegacy = configurations.create("epicStartupLegacy") { isTransitive = false }
 val epicStartupMappedPins = configurations.create("epicStartupMappedPins") { isTransitive = false }
-dependencies { add(epicStartupMappedPins.name, fg.deobf("curse.maven:epic-fight-mod-405076:8049910")) }
+dependencies {
+    // Separate module coordinates keep ForgeGradle's shared __obfuscated configuration
+    // from resolving the historical class fixture to the current gameplay dependency.
+    val legacyEpic = "maven.modrinth:epic-fight:KEBfkBat"
+    add(epicStartupLegacy.name, legacyEpic)
+    add(epicStartupMappedPins.name, fg.deobf(legacyEpic))
+}
 tasks.test {
-    inputs.files(epicStartupMappedPins)
-    doFirst { systemProperty("bc.startupabi.epic.mapped", epicStartupMappedPins.singleFile.absolutePath) }
+    inputs.files(epicStartupLegacy, epicStartupMappedPins)
+    doFirst {
+        systemProperty("bc.markerRender.8049910", epicStartupLegacy.singleFile.absolutePath)
+        systemProperty("bc.startupabi.epic.mapped", epicStartupMappedPins.singleFile.absolutePath)
+    }
 }
 val verifyRuntimeStartupAbi by tasks.registering {
     group = "verification"
