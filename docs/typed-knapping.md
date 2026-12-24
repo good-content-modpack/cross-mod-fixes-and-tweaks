@@ -1,0 +1,11 @@
+# Typed knapping
+
+`TypedKnapping` is a scoped MIT fork of [No Tree Punching 1.20.x](https://github.com/alcatrazEscapee/no-tree-punching/tree/05c46ca24a69302f0b1fe86b48a54e5704cf4928), `Common/src/main`. The interaction adapts `EventHandler` for Forge, typed outputs, a non-destructive miss and block tags. The gravel recipe, flint shard texture and four strike samples are upstream assets; the other textures are recolors. See `src/main/resources/LICENSE-NoTreePunching.txt`. Do not install the upstream JAR alongside it.
+
+The pack augments `better_compat_fixes:knapping_surfaces` and supplies the six TCon recipes. Raw inputs stay distinct from `knapped_shards`, which is only a discovery signal. Back up before adding the three item IDs; roll back with the previous pack and its matching save, not a downgrade in place.
+
+Ground cover: the pack’s `better_compat_fixes:break_only_groundcover` block tag suppresses PVJ’s empty-hand collection on the eight blocks with matching pack loot tables. Nonempty hands retain normal item use. The three SubWild pebble items, vanilla bone and flint are the only knapping inputs. Registered PVJ decorations, including Silk Touch recoveries, are not inputs. Placed SubWild pebbles retain their native single-item drops.
+
+The source GameTest always checks flint and bone. For the extended fixture, include pack-pinned Project Vibrant Journeys 6.3.0 and SubWild 1.0.5 on the test runtime classpath and load the pack’s `data/projectvibrantjourneys/loot_tables/blocks/` overrides and `data/better_compat_fixes/tags/blocks/break_only_groundcover.json` in the native fixture. This exercises the additional material routes, both empty hands, the seashell exclusion and ordinary vs. Silk Touch drops. Do not include the pack data in the shipped JAR.
+
+Runtime checks: use two players in a disposable world; split each input on placed cobblestone and natural lining, verify a single pair and one input consumed, no cost on a miss, no placement, no double processing and no neighbour discovery. Check dirt still allows placement. Check one surface start via grass and one cave start via roots. Verify the tool material after save/rejoin. No per-tick scans or terrain generation are added by knapping.

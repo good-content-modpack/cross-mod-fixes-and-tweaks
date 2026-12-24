@@ -1,0 +1,4 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {"layer0": "better_compat_fixes:item/flint_shard"}
+}

@@ -73,6 +73,7 @@ public final class BetterContentFixes {
         if (ModList.get().isLoaded("born_in_chaos_v1")) {
             com.bettercontent.bettercompatfixes.compat.caravan.CaravanProcessors.register(modEventBus);
         }
+        com.bettercontent.bettercompatfixes.tconstruct.TypedKnapping.register(modEventBus);
         VoidWormSpawnRemoval.SERIALIZERS.register(modEventBus);
         com.bettercontent.bettercompatfixes.deepvoid.DeepVoidStructures.register(modEventBus);
         com.bettercontent.bettercompatfixes.deepvoid.DeepVoidCompassNetwork.register();
@@ -140,6 +141,7 @@ public final class BetterContentFixes {
         event.register(FarmlandTrampleProtectionGameTests.class);
         event.register(FluidMixBlockerGameTests.class);
         event.register(com.bettercontent.bettercompatfixes.gametest.OffhandBlockPlacementGameTests.class);
+        event.register(com.bettercontent.bettercompatfixes.gametest.TypedKnappingGameTests.class);
         if (ModList.get().isLoaded("quark") && ModList.get().isLoaded("rbp") && ModList.get().isLoaded("unearthed")) {
             event.register(com.bettercontent.bettercompatfixes.gametest.LadderRunGameTests.class);
         }

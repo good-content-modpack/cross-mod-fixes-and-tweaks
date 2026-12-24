@@ -1,4 +1,8 @@
 {
+  "item.better_compat_fixes.stone_shard": "Stone Shard",
+  "item.better_compat_fixes.bone_shard": "Bone Shard",
+  "item.better_compat_fixes.flint_shard": "Flint Shard",
+  "subtitles.better_compat_fixes.knapping": "Stone struck",
   "emi.category.better_compat_fixes.cauldron_crafting": "Cauldron Crafting",
   "better_compat_fixes.emi.cauldron.fluid": "%s native cauldron fluid units (not mB)",
   "better_compat_fixes.emi.cauldron.icon": "Fluid inside the cauldron. The vessel icon is only a preview, not a bottle ingredient or output.",

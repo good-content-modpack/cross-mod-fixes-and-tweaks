@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "values": [
+    {"id": "subwild:pebble", "required": false},
+    {"id": "subwild:sandstone_pebble", "required": false},
+    {"id": "subwild:red_sandstone_pebble", "required": false}
+  ]
+}
