@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "minVersion": "0.8.5",
+  "package": "com.goodcontent.crossmodfixes.mixin",
+  "plugin": "com.goodcontent.crossmodfixes.compat.plugin.BetterContentMixinPlugin",
+  "compatibilityLevel": "JAVA_17",
+  "mixins": [
+    "thefleshthathates.TFTHIncubatorSpawnMixin",
+    "thefleshthathates.TFTHIncubatorHabitatMixin"
+  ],
+  "injectors": { "defaultRequire": 1 }
+}

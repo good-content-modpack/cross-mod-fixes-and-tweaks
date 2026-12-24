@@ -37,7 +37,7 @@ new ZipFile(args[0]).withCloseable { zip ->
     def manifest = new Manifest(zip.getInputStream(zip.getEntry('META-INF/MANIFEST.MF')))
     assert manifest.mainAttributes.getValue('FMLAT') == 'accesstransformer.cfg'
     assert zip.entries().iterator().every { !it.name.contains('VillageAnimalPoolGameTests') }
-    byte[] bytes = zip.getInputStream(zip.getEntry('com/bettercontent/bettercompatfixes/compat/eanimod/VillageAnimalPoolMutability.class')).bytes
+    byte[] bytes = zip.getInputStream(zip.getEntry('com/goodcontent/crossmodfixes/compat/eanimod/VillageAnimalPoolMutability.class')).bytes
     def valid = { node ->
         def method = node.methods.find { it.name == 'beforeAnimalRegistration' && it.desc == '(Lnet/minecraftforge/event/server/ServerAboutToStartEvent;)V' }
         if (method == null) return false

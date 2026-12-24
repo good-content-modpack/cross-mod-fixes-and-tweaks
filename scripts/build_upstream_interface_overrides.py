@@ -74,15 +74,15 @@ def method_access_offsets(data):
 
 
 TRANSFER_MIXIN = 'feature.sculk.MixinVibrationSystemTicker'
-PROVIDER = 'better-compat-fixes-0.1.9.jar'
-PROVIDER_CONFIG = 'better_compat_fixes.vibration_interface.mixins.json'
-PROVIDER_PREFIX = 'com/bettercontent/bettercompatfixes/'
+PROVIDER = 'cross-mod-fixes-and-tweaks-0.1.9.jar'
+PROVIDER_CONFIG = 'cross_mod_fixes.vibration_interface.mixins.json'
+PROVIDER_PREFIX = 'com/goodcontent/crossmodfixes/'
 PROVIDER_ENTRIES = {PROVIDER_CONFIG, *(PROVIDER_PREFIX + 'compat/vibration/' + name + '.class' for name in
                     ('VibrationInterfaceMixinPlugin', 'VibrationInterfaceTransform', 'VibrationWorldCoordinates')),
                     PROVIDER_PREFIX + 'mixin/vibration/VibrationTickerMixin.class'}
-PROVIDER_CONFIG_VALUE = {'required': True, 'minVersion': '0.8', 'package': 'com.bettercontent.bettercompatfixes.mixin.vibration',
-                         'compatibilityLevel': 'JAVA_17', 'refmap': 'better_compat_fixes.refmap.json',
-                         'plugin': 'com.bettercontent.bettercompatfixes.compat.vibration.VibrationInterfaceMixinPlugin',
+PROVIDER_CONFIG_VALUE = {'required': True, 'minVersion': '0.8', 'package': 'com.goodcontent.crossmodfixes.mixin.vibration',
+                         'compatibilityLevel': 'JAVA_17', 'refmap': 'cross_mod_fixes.refmap.json',
+                         'plugin': 'com.goodcontent.crossmodfixes.compat.vibration.VibrationInterfaceMixinPlugin',
                          'mixins': ['VibrationTickerMixin'], 'injectors': {'defaultRequire': 1}}
 
 

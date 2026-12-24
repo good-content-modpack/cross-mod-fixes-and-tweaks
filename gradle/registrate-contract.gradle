@@ -14,8 +14,8 @@ minecraft.runs.all { run ->
             if (start < 0) throw new GradleException('Missing actual latest-launch boundary: ' + run.name)
             def session = lines.drop(start)
             def expectedFixture = run.name == 'gameTestServer' && present ? 1 : 0
-            ['better_compat_fixes.registrate.mixins.json': 1,
-             'better_compat_fixes.registrate_fixture.mixins.json': expectedFixture].each { config, count ->
+            ['cross_mod_fixes.registrate.mixins.json': 1,
+             'cross_mod_fixes.registrate_fixture.mixins.json': expectedFixture].each { config, count ->
                 if (session.count { it.contains('Selecting config ' + config) } != count ||
                     session.count { it.contains('Preparing ' + config + ' (') } != count)
                     throw new GradleException('Actual source Mixin selection/preparation scope/count differs: ' + run.name + '/' + config)

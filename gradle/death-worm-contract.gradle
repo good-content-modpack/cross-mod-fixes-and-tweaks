@@ -15,7 +15,7 @@ tasks.register('verifyDeathWormTerrainAbi', JavaExec) {
     mainClass.set('groovy.ui.GroovyMain')
     doFirst {
         def roots = sourceSets.main.output.classesDirs.files.findAll {
-            new File(it, 'com/bettercontent/bettercompatfixes/mixin/iceandfire/DeathWormTerrainMixin.class').isFile()
+            new File(it, 'com/goodcontent/crossmodfixes/mixin/iceandfire/DeathWormTerrainMixin.class').isFile()
         }
         if (roots.size() != 1) throw new GradleException('Missing/ambiguous compiled DeathWorm role')
         setArgs([file('scripts/verify-death-worm-abi.groovy').absolutePath,

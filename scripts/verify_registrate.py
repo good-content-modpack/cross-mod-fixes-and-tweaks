@@ -54,7 +54,7 @@ def validate(args):
         append = method(registration, 'addRegisterCallback')
         require(append.count('Preconditions.checkNotNull:') == 1 and append.count('List.add:') == 1 and append.count('invoke') == 2, 'Native callback appender gained callout')
         require('NonNullFunction.apply:' in registration and 'NonNullSupplier.get:' in registration, 'Native arbitrary constructor/creator calls drift')
-    compiled = javap(args.classes, 'com/bettercontent/bettercompatfixes/mixin/registrate/RegistrateTransactionMixin', True)
+    compiled = javap(args.classes, 'com/goodcontent/crossmodfixes/mixin/registrate/RegistrateTransactionMixin', True)
     compiled_contract(compiled)
     for broken in [compiled.replace('require=1', 'require=0', 1), compiled.replace('// InterfaceMethod com/llamalad7/mixinextras/injector/wrapoperation/Operation.call:', '// InterfaceMethod com/llamalad7/mixinextras/injector/wrapoperation/Operation.changed:', 1)]:
         try: compiled_contract(broken)
@@ -74,7 +74,7 @@ def compiled_contract(compiled):
 
 def check_archive(path):
     with zipfile.ZipFile(path) as archive:
-        require(not any('/registratefixture/' in name or '/urnfixture/' in name or name.startswith('urn-oracle/') or name == 'better_compat_fixes.registrate_fixture.mixins.json'
+        require(not any('/registratefixture/' in name or '/urnfixture/' in name or name.startswith('urn-oracle/') or name == 'cross_mod_fixes.registrate_fixture.mixins.json'
             for name in archive.namelist()), 'Nonshipping Registrate fixture leaked into archive')
 
 def source_and_archive_controls(evidence):
@@ -83,24 +83,24 @@ def source_and_archive_controls(evidence):
     require(build.count('source(registrateFixture)') == 1 and 'if (withRegistrateFixture) source(registrateFixture)' in build, 'Fixture source-set scope drift')
     require('if (withRegistrateFixture) add(registrateFixture.runtimeOnlyConfigurationName' in build, 'Optional runtime library not conditional')
     require('val mixinExtrasVersion = "0.5.4"' in build, 'Required MixinExtras API floor drift')
-    require(build.count('config("better_compat_fixes.registrate.mixins.json")') == 1, 'Production source launcher config missing/duplicate')
-    config = (repo / 'src/main/resources/better_compat_fixes.registrate.mixins.json').read_text()
+    require(build.count('config("cross_mod_fixes.registrate.mixins.json")') == 1, 'Production source launcher config missing/duplicate')
+    config = (repo / 'src/main/resources/cross_mod_fixes.registrate.mixins.json').read_text()
     require('compat.registrate.RegistrateMixinPlugin' in config and 'mixin.registrate.RegistrateMixinPlugin' not in config, 'Plugin inside reserved mixin prefix')
     root = Path(evidence) / str(uuid.uuid4()); root.mkdir(parents=True)
-    entries = ['better_compat_fixes.registrate_fixture.mixins.json',
-        'com/bettercontent/bettercompatfixes/registratefixture/TransferGate.class',
-        'com/bettercontent/bettercompatfixes/registratefixture/RegistrateGameTests.class',
-        'com/bettercontent/bettercompatfixes/registratefixture/mixin/RegistrateStateAccessor.class',
-        'com/bettercontent/bettercompatfixes/registratefixture/mixin/RegistrationCallbacksAccessor.class',
-        'com/bettercontent/bettercompatfixes/registratefixture/mixin/RegistrateTransferGateMixin.class',
-        'com/bettercontent/bettercompatfixes/urnfixture/UrnRandomScope.class',
-        'com/bettercontent/bettercompatfixes/urnfixture/UrnOracleRegistration.class',
-        'com/bettercontent/bettercompatfixes/urnfixture/oracle/PinnedUrnOracle.class',
+    entries = ['cross_mod_fixes.registrate_fixture.mixins.json',
+        'com/goodcontent/crossmodfixes/registratefixture/TransferGate.class',
+        'com/goodcontent/crossmodfixes/registratefixture/RegistrateGameTests.class',
+        'com/goodcontent/crossmodfixes/registratefixture/mixin/RegistrateStateAccessor.class',
+        'com/goodcontent/crossmodfixes/registratefixture/mixin/RegistrationCallbacksAccessor.class',
+        'com/goodcontent/crossmodfixes/registratefixture/mixin/RegistrateTransferGateMixin.class',
+        'com/goodcontent/crossmodfixes/urnfixture/UrnRandomScope.class',
+        'com/goodcontent/crossmodfixes/urnfixture/UrnOracleRegistration.class',
+        'com/goodcontent/crossmodfixes/urnfixture/oracle/PinnedUrnOracle.class',
         'urn-oracle/data/supplementaries/loot_tables/blocks/urn.json']
     for role in ['runtime', 'sources']:
         positive = root / f'{role}-positive.zip'
         with zipfile.ZipFile(positive, 'x') as archive:
-            archive.writestr('better_compat_fixes.registrate.mixins.json', b'positive guard control only')
+            archive.writestr('cross_mod_fixes.registrate.mixins.json', b'positive guard control only')
         check_archive(positive)
         for i, name in enumerate(entries):
             path = root / f'{role}-{i}.zip'

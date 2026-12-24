@@ -408,13 +408,13 @@
         "mixin": "feature.sculk.MixinVibrationSystemTicker",
         "original_class": "org/valkyrienskies/mod/mixin/feature/sculk/MixinVibrationSystemTicker.class",
         "original_class_sha256": "399ca37359fbbf851eb54f5e3524c59a25751998cae0c9f534bb68a45f56659f",
-        "provider_artifact": "better-compat-fixes-0.1.9.jar",
+        "provider_artifact": "cross-mod-fixes-and-tweaks-0.1.9.jar",
         "provider_entries": {
-          "better_compat_fixes.vibration_interface.mixins.json": "2ee0f55055923c4aa73f945c10d7d2450fedf554cc89deceaadbf2dff40e7e5c",
-          "com/bettercontent/bettercompatfixes/compat/vibration/VibrationInterfaceMixinPlugin.class": "36ea8636bd057dd42478a41a4236b5a3400c617c2611252dfed8c28793b9fa01",
-          "com/bettercontent/bettercompatfixes/compat/vibration/VibrationInterfaceTransform.class": "53512a4c7ee18fa88dec40cf61c7507fbc6cda2413bf140c750712398449f279",
-          "com/bettercontent/bettercompatfixes/compat/vibration/VibrationWorldCoordinates.class": "9123f647cb74e9259c99d47894c4d038c9861f8cee4f044ff8278d400da5b167",
-          "com/bettercontent/bettercompatfixes/mixin/vibration/VibrationTickerMixin.class": "649011c82ba4f4fe4c7c3a3a8614cd341946b08eb02adeb6905b9c640e9cbbc2"
+          "cross_mod_fixes.vibration_interface.mixins.json": "2ee0f55055923c4aa73f945c10d7d2450fedf554cc89deceaadbf2dff40e7e5c",
+          "com/goodcontent/crossmodfixes/compat/vibration/VibrationInterfaceMixinPlugin.class": "36ea8636bd057dd42478a41a4236b5a3400c617c2611252dfed8c28793b9fa01",
+          "com/goodcontent/crossmodfixes/compat/vibration/VibrationInterfaceTransform.class": "53512a4c7ee18fa88dec40cf61c7507fbc6cda2413bf140c750712398449f279",
+          "com/goodcontent/crossmodfixes/compat/vibration/VibrationWorldCoordinates.class": "9123f647cb74e9259c99d47894c4d038c9861f8cee4f044ff8278d400da5b167",
+          "com/goodcontent/crossmodfixes/mixin/vibration/VibrationTickerMixin.class": "649011c82ba4f4fe4c7c3a3a8614cd341946b08eb02adeb6905b9c640e9cbbc2"
         }
       }
     }

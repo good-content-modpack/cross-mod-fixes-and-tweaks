@@ -1,0 +1,26 @@
+package com.goodcontent.crossmodfixes.compat.tconcombat;
+
+import net.minecraft.world.item.ItemStack;
+import slimeknights.tconstruct.library.tools.item.IModifiable;
+import com.goodcontent.crossmodfixes.compat.tconstruct.ToolCapabilities;
+import yesman.epicfight.world.capabilities.EpicFightCapabilities;
+
+/** Loaded only after both optional mods are present. No melee-class or material assumptions. */
+public final class TconCombatFirstIntegration {
+    private TconCombatFirstIntegration() {}
+
+    public static boolean isModifiable(ItemStack stack) {
+        return stack.getItem() instanceof IModifiable;
+    }
+
+    public static boolean deniesBlockAttack(ItemStack stack) {
+        if (stack.isEmpty() || !(stack.getItem() instanceof IModifiable tool)) return false;
+        var definition = tool.getToolDefinition();
+        if (definition == null || !definition.isDataLoaded()
+                || ToolCapabilities.hasMiningDefinition(definition)) return false;
+        var capability = EpicFightCapabilities.getItemStackCapability(stack);
+        // Resolve conditional variants against this stack, not the registry's item default.
+        if (capability != null) capability = capability.getResult(stack);
+        return capability != null && !capability.isEmpty();
+    }
+}

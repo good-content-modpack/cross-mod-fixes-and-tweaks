@@ -2,9 +2,9 @@
   "type": "forge:conditional",
   "recipes": [
     {
-      "conditions": [{"type":"forge:mod_loaded","modid":"better_manufacturing"}],
+      "conditions": [{"type":"forge:mod_loaded","modid":"machine_parts"}],
       "recipe": {
-        "type": "better_manufacturing:chest_boat",
+        "type": "machine_parts:chest_boat",
         "category": "transportation", "group": "chest_boat",
         "ingredients": [
           {"item":"minecraft:birch_boat"}, {"item":"minecraft:chest"},

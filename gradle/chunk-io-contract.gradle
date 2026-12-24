@@ -26,26 +26,26 @@ def gate = tasks.register('verifyChunkIoOwnershipArtifact') {
                 zip.getInputStream(entry).withCloseable { it.readAllBytes() }
             }
             def json = { String path -> new JsonSlurper().parse(bytes(path)) }
-            def config = json('better_compat_fixes.chunk_io.mixins.json')
+            def config = json('cross_mod_fixes.chunk_io.mixins.json')
             if (config.required != true || config.injectors.defaultRequire != 1 ||
                     config.mixins != ['IOWorkerPendingReadMixin'] ||
-                    config.refmap != 'better_compat_fixes.chunk_io.refmap.json')
+                    config.refmap != 'cross_mod_fixes.chunk_io.refmap.json')
                 throw new GradleException('Chunk I/O config must require exactly the pending-read hook/refmap')
             def owner = 'net/minecraft/world/level/chunk/storage/IOWorker'
             def chunk = 'Lnet/minecraft/world/level/ChunkPos;'
             def either = 'Lcom/mojang/datafixers/util/Either;'
             def tag = 'Lnet/minecraft/nbt/CompoundTag;'
-            def mixin = 'com/bettercontent/bettercompatfixes/mixin/minecraft/IOWorkerPendingReadMixin'
+            def mixin = 'com/goodcontent/crossmodfixes/mixin/minecraft/IOWorkerPendingReadMixin'
             def expected = [
                     ('lambda$loadAsync$4(' + chunk + ')' + either): ('L' + owner + ';m_223494_(' + chunk + ')' + either),
                     ('L' + owner + '$PendingStore;data:' + tag): ('L' + owner + '$PendingStore;f_63565_:' + tag)
             ]
-            def refmap = json('better_compat_fixes.chunk_io.refmap.json')
+            def refmap = json('cross_mod_fixes.chunk_io.refmap.json')
             if (refmap.mappings[mixin] != expected || refmap.data.searge[mixin] != expected)
                 throw new GradleException("Chunk I/O AP must map the exact pending-read method AND data field: ${refmap}")
             bytes(mixin + '.class')
             def helper = new ClassNode()
-            new ClassReader(bytes('com/bettercontent/bettercompatfixes/compat/PendingChunkReadSnapshots.class'))
+            new ClassReader(bytes('com/goodcontent/crossmodfixes/compat/PendingChunkReadSnapshots.class'))
                     .accept(helper, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES)
             def detach = helper.methods.find { it.name == 'detach' && it.desc == '(' + tag + ')' + tag }
             def calls = detach?.instructions?.toArray()?.findAll { it instanceof MethodInsnNode }
@@ -58,7 +58,7 @@ def gate = tasks.register('verifyChunkIoOwnershipArtifact') {
             }
             if (leaked) throw new GradleException("Nonshipping chunk I/O actor fixture leaked: ${leaked}")
             def manifest = new java.util.jar.Manifest(new ByteArrayInputStream(bytes('META-INF/MANIFEST.MF')))
-            if (!manifest.mainAttributes.getValue('MixinConfigs').split(',').contains('better_compat_fixes.chunk_io.mixins.json'))
+            if (!manifest.mainAttributes.getValue('MixinConfigs').split(',').contains('cross_mod_fixes.chunk_io.mixins.json'))
                 throw new GradleException('Required chunk I/O config is absent from production manifest')
         }
         logger.lifecycle('Verified required chunk I/O archive, exact method/field AP mappings and native copy binding')

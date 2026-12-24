@@ -1,0 +1,14 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.goodcontent.crossmodfixes.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "cross_mod_fixes.chopping.refmap.json",
+  "client": [
+    "minecraft.ChoppingProgressMixin",
+    "minecraft.ChoppingHitEffectsMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

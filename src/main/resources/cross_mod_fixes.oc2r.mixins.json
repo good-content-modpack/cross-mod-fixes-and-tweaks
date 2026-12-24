@@ -1,0 +1,9 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.goodcontent.crossmodfixes.mixin.oc2r",
+  "plugin": "com.goodcontent.crossmodfixes.compat.plugin.Oc2rMixinPlugin",
+  "compatibilityLevel": "JAVA_17",
+  "mixins": ["EchoPayloadMixin"],
+  "injectors": {"defaultRequire": 1}
+}

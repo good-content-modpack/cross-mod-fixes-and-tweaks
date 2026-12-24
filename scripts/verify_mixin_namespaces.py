@@ -8,19 +8,19 @@ from pathlib import Path
 
 MIXIN = 'Lorg/spongepowered/asm/mixin/Mixin;'
 ROLES = ('main', 'choppingMixins', 'caravanMixins', 'urnMixins', 'chunkIoMixins', 'tooltipFixture', 'nativeFixture', 'registrateFixture', 'nativeForgeApiFixture', 'test')
-CHUNK_IO_CONFIG = 'better_compat_fixes.chunk_io.mixins.json'
-CHUNK_IO_CLASS = 'com.bettercontent.bettercompatfixes.mixin.minecraft.IOWorkerPendingReadMixin'
+CHUNK_IO_CONFIG = 'cross_mod_fixes.chunk_io.mixins.json'
+CHUNK_IO_CLASS = 'com.goodcontent.crossmodfixes.mixin.minecraft.IOWorkerPendingReadMixin'
 # Explicit roles as well as names: adding reviewed configs must not turn
 # this guard into a count-only wildcard or permit moving a test config to main.
 EXPECTED_CONFIGS = {
-    'main/resources/better_compat_fixes' + suffix + '.mixins.json'
+    'main/resources/cross_mod_fixes' + suffix + '.mixins.json'
     for suffix in ('', '.bumblezone_config', '.caravan', '.chopping', '.chunk_io', '.deepvoid_metadata', '.incubator', '.moonlight_platform', '.oc2r', '.optional_tinker_skins', '.registrate', '.startup_abi', '.tcon_combat_first', '.urn', '.vibration_interface')
 } | {
-    'test/resources/better_compat_fixes.tooltip_fixture.mixins.json',
-    'nativeFixture/resources/better_compat_fixes.native_fixture.mixins.json',
-    'nativeFixture/resources/better_compat_fixes.fuel_fixture.mixins.json',
-    'registrateFixture/resources/better_compat_fixes.registrate_fixture.mixins.json',
-    'nativeForgeApiFixture/resources/better_compat_fixes.native_forge_api_fixture.mixins.json',
+    'test/resources/cross_mod_fixes.tooltip_fixture.mixins.json',
+    'nativeFixture/resources/cross_mod_fixes.native_fixture.mixins.json',
+    'nativeFixture/resources/cross_mod_fixes.fuel_fixture.mixins.json',
+    'registrateFixture/resources/cross_mod_fixes.registrate_fixture.mixins.json',
+    'nativeForgeApiFixture/resources/cross_mod_fixes.native_forge_api_fixture.mixins.json',
 }
 def need(ok, message):
     if not ok: raise AssertionError(message)
@@ -28,19 +28,19 @@ def need(ok, message):
 def optional_skin_config(data):
     need(data.get('required') is True and data.get('injectors', {}).get('defaultRequire') == 1,
          'Optional skin config must fail closed')
-    need(data.get('package') == 'com.bettercontent.bettercompatfixes.mixin.epicfight'
+    need(data.get('package') == 'com.goodcontent.crossmodfixes.mixin.epicfight'
          and data.get('client') == ['OptionalTinkerItemSkinsMixin'] and data.get('mixins') == []
          and data.get('server', []) == []
-         and data.get('plugin') == 'com.bettercontent.bettercompatfixes.compat.epicfight.OptionalTinkerSkinsMixinPlugin',
+         and data.get('plugin') == 'com.goodcontent.crossmodfixes.compat.epicfight.OptionalTinkerSkinsMixinPlugin',
          'Optional skin config must contain only its exact client hook and version gate')
 
 def tcon_combat_config(data):
     need(data.get('required') is True and data.get('injectors', {}).get('defaultRequire') == 1,
          'TCon combat config must fail closed')
-    need(data.get('package') == 'com.bettercontent.bettercompatfixes.mixin.tconcombat'
+    need(data.get('package') == 'com.goodcontent.crossmodfixes.mixin.tconcombat'
          and data.get('client') == ['CombatFirstLocalPlayerMixin', 'CombatFirstMinecraftMixin']
          and data.get('mixins', []) == [] and data.get('server', []) == []
-         and data.get('plugin') == 'com.bettercontent.bettercompatfixes.compat.tconcombat.TconCombatFirstMixinPlugin',
+         and data.get('plugin') == 'com.goodcontent.crossmodfixes.compat.tconcombat.TconCombatFirstMixinPlugin',
          'TCon combat config must contain only its exact client hooks and optional version gate')
 
 class Reader:
@@ -97,23 +97,23 @@ def configuration(repo):
     need(actual_configs == EXPECTED_CONFIGS,
          'Explicit config population drift: ' + str(actual_configs ^ EXPECTED_CONFIGS))
     for name, prefix, entries, server in (
-        ('better_compat_fixes.vibration_interface.mixins.json',
-         'com.bettercontent.bettercompatfixes.mixin.vibration', ['VibrationTickerMixin'], []),
-        ('better_compat_fixes.bumblezone_config.mixins.json',
-         'com.bettercontent.bettercompatfixes.mixin.bumblezone', ['BzConfigHandlerMixin'], []),
-        ('better_compat_fixes.deepvoid_metadata.mixins.json',
-         'com.bettercontent.bettercompatfixes.mixin.deepvoid',
+        ('cross_mod_fixes.vibration_interface.mixins.json',
+         'com.goodcontent.crossmodfixes.mixin.vibration', ['VibrationTickerMixin'], []),
+        ('cross_mod_fixes.bumblezone_config.mixins.json',
+         'com.goodcontent.crossmodfixes.mixin.bumblezone', ['BzConfigHandlerMixin'], []),
+        ('cross_mod_fixes.deepvoid_metadata.mixins.json',
+         'com.goodcontent.crossmodfixes.mixin.deepvoid',
          ['TemplateMetadataAccessor', 'TemplateMetadataSrgAccessor', 'IgnoreMetadataAccessor',
           'IgnoreMetadataSrgAccessor', 'RegionWriteRadiusAccessor', 'RegionWriteRadiusSrgAccessor'], []),
-        ('better_compat_fixes.startup_abi.mixins.json',
-         'com.bettercontent.bettercompatfixes.mixin.startupabi', [], ['EpicFightCapabilitiesServerAbiMixin']),
-        ('better_compat_fixes.fuel_fixture.mixins.json',
-         'com.bettercontent.bettercompatfixes.fuelfixture.mixin',
+        ('cross_mod_fixes.startup_abi.mixins.json',
+         'com.goodcontent.crossmodfixes.mixin.startupabi', [], ['EpicFightCapabilitiesServerAbiMixin']),
+        ('cross_mod_fixes.fuel_fixture.mixins.json',
+         'com.goodcontent.crossmodfixes.fuelfixture.mixin',
          ['HearthFuelAccess', 'SteamLocomotiveFuelAccess', 'SteamTugFuelAccess', 'ChunkPollutionWitnessMixin'], []),
-        ('better_compat_fixes.moonlight_platform.mixins.json',
-         'com.bettercontent.bettercompatfixes.mixin.moonlightplatform', ['MoonlightForgePlatformMixin'], []),
-        ('better_compat_fixes.native_forge_api_fixture.mixins.json',
-         'com.bettercontent.bettercompatfixes.nativeforgeapifixture.mixin',
+        ('cross_mod_fixes.moonlight_platform.mixins.json',
+         'com.goodcontent.crossmodfixes.mixin.moonlightplatform', ['MoonlightForgePlatformMixin'], []),
+        ('cross_mod_fixes.native_forge_api_fixture.mixins.json',
+         'com.goodcontent.crossmodfixes.nativeforgeapifixture.mixin',
          ['FFAPIInteractionWitnessMixin', 'FFAPIPackFinderWitnessMixin',
           'FFAPIResourcePackFinderWitnessMixin', 'MoonlightGeneratedBytesWitnessMixin'], []),
     ):
@@ -123,10 +123,10 @@ def configuration(repo):
         need(data.get('package') == prefix and data.get('mixins') == entries
              and data.get('server', []) == server and not data.get('client'),
              'Exact dedicated config namespace/population drift: ' + name)
-    skins = json.loads(next(file for file in configs if file.name == 'better_compat_fixes.optional_tinker_skins.mixins.json').read_text())
+    skins = json.loads(next(file for file in configs if file.name == 'cross_mod_fixes.optional_tinker_skins.mixins.json').read_text())
     optional_skin_config(skins)
     tcon_combat_config(json.loads(next(file for file in configs
-        if file.name == 'better_compat_fixes.tcon_combat_first.mixins.json').read_text()))
+        if file.name == 'cross_mod_fixes.tcon_combat_first.mixins.json').read_text()))
     chunk_io_files = [file for file in configs if file.name == CHUNK_IO_CONFIG]
     need(len(chunk_io_files) == 1, 'Exactly one dedicated chunk I/O config required')
     chunk_io = json.loads(chunk_io_files[0].read_text())
@@ -135,7 +135,7 @@ def configuration(repo):
     need(chunk_io.get('package') == CHUNK_IO_CLASS.rsplit('.', 1)[0]
          and chunk_io.get('mixins') == [CHUNK_IO_CLASS.rsplit('.', 1)[1]]
          and not chunk_io.get('client') and not chunk_io.get('server'), 'Chunk I/O config must contain only its exact vanilla hook')
-    need(chunk_io.get('refmap') == 'better_compat_fixes.chunk_io.refmap.json', 'Chunk I/O dedicated refmap required')
+    need(chunk_io.get('refmap') == 'cross_mod_fixes.chunk_io.refmap.json', 'Chunk I/O dedicated refmap required')
     prefixes, configured = set(), set()
     for file in configs:
         data = json.loads(file.read_text()); prefix = data['package'] + '.'; prefixes.add(prefix)
@@ -194,7 +194,7 @@ if __name__ == '__main__':
     if not a.source_only:
         need(a.classes, 'Explicit compiled output roles required'); compiled_check(a.classes, prefixes, configured)
     # The newly reviewed config is admitted exactly, not through a count/wildcard exemption.
-    skins = json.loads((a.repo/'src/main/resources/better_compat_fixes.optional_tinker_skins.mixins.json').read_text())
+    skins = json.loads((a.repo/'src/main/resources/cross_mod_fixes.optional_tinker_skins.mixins.json').read_text())
     for change in ({'required': False}, {'injectors': {'defaultRequire': 0}}, {'package': 'unreviewed.mixin'},
                    {'client': []}, {'client': ['OptionalTinkerItemSkinsMixin', 'ExtraMixin']},
                    {'mixins': ['OptionalTinkerItemSkinsMixin']}, {'server': ['OptionalTinkerItemSkinsMixin']},
@@ -202,7 +202,7 @@ if __name__ == '__main__':
         try: optional_skin_config(dict(skins, **change))
         except AssertionError: pass
         else: raise AssertionError('Optional skin namespace mutation accepted: ' + str(change))
-    combat = json.loads((a.repo/'src/main/resources/better_compat_fixes.tcon_combat_first.mixins.json').read_text())
+    combat = json.loads((a.repo/'src/main/resources/cross_mod_fixes.tcon_combat_first.mixins.json').read_text())
     for change in ({'required': False}, {'injectors': {'defaultRequire': 0}}, {'package': 'unreviewed.mixin'},
                    {'client': []}, {'client': ['CombatFirstMinecraftMixin']},
                    {'client': combat['client'] + ['ExtraMixin']}, {'mixins': ['CombatFirstMinecraftMixin']},

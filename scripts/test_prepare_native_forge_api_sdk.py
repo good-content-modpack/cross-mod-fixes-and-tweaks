@@ -100,8 +100,8 @@ class Controls(unittest.TestCase):
         self.assertIn('if (withNativeForgeApiFixture) source(nativeForgeApiFixture)', build)
         self.assertIn('if (!withNativeForgeApiFixture) runtimeOnly(fg.deobf("curse.maven:selene-499980:9493250"))', build)
         self.assertIn('"**/nativeforgeapifixture/**"', build)
-        self.assertIn('it.name == "better_compat_fixes.native_forge_api_fixture.mixins.json"', build)
-        self.assertIn('if (withNativeForgeApiFixture) args("--mixin.config", "better_compat_fixes.native_forge_api_fixture.mixins.json")', build)
+        self.assertIn('it.name == "cross_mod_fixes.native_forge_api_fixture.mixins.json"', build)
+        self.assertIn('if (withNativeForgeApiFixture) args("--mixin.config", "cross_mod_fixes.native_forge_api_fixture.mixins.json")', build)
 
 
 if __name__ == '__main__':

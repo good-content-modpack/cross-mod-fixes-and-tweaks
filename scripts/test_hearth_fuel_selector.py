@@ -25,7 +25,7 @@ import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.tree.*;
 import org.spongepowered.asm.mixin.injection.struct.MemberInfo;
 import org.spongepowered.asm.mixin.injection.selectors.ITargetSelector;
-import com.bettercontent.bettercompatfixes.nativewitness.fuel.FuelEmissionWitness;
+import com.goodcontent.crossmodfixes.nativewitness.fuel.FuelEmissionWitness;
 
 public class HearthSelectorProof {
     static final String OWNER = "com/momosoftworks/coldsweat/common/blockentity/HearthBlockEntity";
@@ -144,7 +144,7 @@ def main() -> None:
         if hashlib.sha256(jar.read(HEARTH_CLASS)).hexdigest() != HEARTH_SHA256:
             raise SystemExit("Exact pinned ColdSweat2.4 Hearth class required")
     source = Path(__file__).resolve().parents[1] / (
-        "src/main/java/com/bettercontent/bettercompatfixes/mixin/adpother/coldsweat/HearthBlockEntityMixin.java")
+        "src/main/java/com/goodcontent/crossmodfixes/mixin/adpother/coldsweat/HearthBlockEntityMixin.java")
     text = source.read_text()
     if text.count('@Inject(method = "drainFuel()V"') != 2 or '@Inject(method = "drainFuel"' in text:
         raise SystemExit("Both production injection selectors must be exact drainFuel()V")
@@ -155,7 +155,7 @@ def main() -> None:
     java.write_text(JAVA)
     cp = ":".join(str(p) for p in jars)
     witness = Path(__file__).resolve().parents[1] / (
-        "src/nativeFixture/java/com/bettercontent/bettercompatfixes/nativewitness/fuel/FuelEmissionWitness.java")
+        "src/nativeFixture/java/com/goodcontent/crossmodfixes/nativewitness/fuel/FuelEmissionWitness.java")
     commands = [
         ["javac", "-proc:none", "-cp", cp, "-d", str(out), str(java), str(witness)],
         ["java", "-Djava.io.tmpdir=" + str(out), "-cp", str(out) + ":" + cp,

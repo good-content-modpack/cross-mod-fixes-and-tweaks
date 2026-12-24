@@ -27,7 +27,7 @@ def abiCheck = tasks.register('verifyDeepVoidPlacementAbi', JavaExec) {
     mainClass.set('groovy.ui.GroovyMain')
     doFirst {
         def roots = sourceSets.main.output.classesDirs.files.findAll {
-            new File(it, 'com/bettercontent/bettercompatfixes/mixin/deepvoid/FleshStructureFeatureMixin.class').isFile()
+            new File(it, 'com/goodcontent/crossmodfixes/mixin/deepvoid/FleshStructureFeatureMixin.class').isFile()
         }
         def forgeVersion = project.property('forge_version')
         def minecraftVersion = project.property('minecraft_version')
@@ -51,11 +51,11 @@ tasks.named('jar', org.gradle.api.tasks.bundling.Jar).configure {
         new java.util.zip.ZipFile(archiveFile.get().asFile).withCloseable { archive ->
             def ids = ['FleshStructureFeatureMixin', 'TemplateMetadataAccessor', 'TemplateMetadataSrgAccessor',
                        'IgnoreMetadataAccessor', 'IgnoreMetadataSrgAccessor', 'RegionWriteRadiusAccessor', 'RegionWriteRadiusSrgAccessor']
-            def json = new groovy.json.JsonSlurper().parse(archive.getInputStream(archive.getEntry('better_compat_fixes.mixins.json')))
-            def metadataName = 'better_compat_fixes.deepvoid_metadata.mixins.json'
+            def json = new groovy.json.JsonSlurper().parse(archive.getInputStream(archive.getEntry('cross_mod_fixes.mixins.json')))
+            def metadataName = 'cross_mod_fixes.deepvoid_metadata.mixins.json'
             def metadata = new groovy.json.JsonSlurper().parse(archive.getInputStream(archive.getEntry(metadataName)))
-            if (metadata.required != true || metadata.injectors?.defaultRequire != 1 || metadata.plugin != 'com.bettercontent.bettercompatfixes.compat.deepvoid.DeepVoidMetadataMixinPlugin' ||
-                    metadata.package != 'com.bettercontent.bettercompatfixes.mixin.deepvoid')
+            if (metadata.required != true || metadata.injectors?.defaultRequire != 1 || metadata.plugin != 'com.goodcontent.crossmodfixes.compat.deepvoid.DeepVoidMetadataMixinPlugin' ||
+                    metadata.package != 'com.goodcontent.crossmodfixes.mixin.deepvoid')
                 throw new GradleException('DeepVoid namespace/provider admission changed')
             def manifest = new java.util.jar.Manifest(archive.getInputStream(archive.getEntry('META-INF/MANIFEST.MF')))
             if (manifest.mainAttributes.getValue('MixinConfigs').split(',').count { it == metadataName } != 1)
@@ -63,7 +63,7 @@ tasks.named('jar', org.gradle.api.tasks.bundling.Jar).configure {
             ids.each { id ->
                 def count = id == 'FleshStructureFeatureMixin' ? json.mixins.count { it == 'deepvoid.' + id } : metadata.mixins.count { it == id }
                 if (count != 1 || (id != 'FleshStructureFeatureMixin' && json.mixins.contains('deepvoid.' + id)) ||
-                        archive.getEntry('com/bettercontent/bettercompatfixes/mixin/deepvoid/' + id + '.class') == null)
+                        archive.getEntry('com/goodcontent/crossmodfixes/mixin/deepvoid/' + id + '.class') == null)
                     throw new GradleException('Missing/duplicate production DeepVoid metadata/placement Mixin: ' + id)
             }
             if (archive.entries().toList().any { it.name.contains('DeepVoidPlacementControl') || it.name.contains('NativeGeometryControl') })

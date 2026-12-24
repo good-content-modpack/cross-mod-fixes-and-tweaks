@@ -1,0 +1,11 @@
+{
+  "knapping": {
+    "subtitle": "subtitles.cross_mod_fixes.knapping",
+    "sounds": [
+      "cross_mod_fixes:knapping/1",
+      "cross_mod_fixes:knapping/2",
+      "cross_mod_fixes:knapping/3",
+      "cross_mod_fixes:knapping/4"
+    ]
+  }
+}

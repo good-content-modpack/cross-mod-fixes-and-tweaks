@@ -18,4 +18,4 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "better-compat-fixes"
+rootProject.name = "cross-mod-fixes-and-tweaks"

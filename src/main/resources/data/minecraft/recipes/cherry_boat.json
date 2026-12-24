@@ -2,13 +2,13 @@
   "type": "forge:conditional",
   "recipes": [
     {
-      "conditions": [{"type":"forge:mod_loaded","modid":"better_manufacturing"}],
+      "conditions": [{"type":"forge:mod_loaded","modid":"machine_parts"}],
       "recipe": {
-        "type": "better_manufacturing:part_variant",
+        "type": "machine_parts:part_variant",
         "category": "transportation", "group": "boat",
         "pattern": ["H H", "PHP", "PPP"],
         "key": {"H":{"item":"tconstruct:tool_handle"}, "P":{"item":"minecraft:cherry_planks"}},
-        "function": "better_manufacturing:minecraft/boat",
+        "function": "machine_parts:minecraft/boat",
         "parts": [{"role":"port","slot":0}, {"role":"starboard","slot":2}, {"role":"brace","slot":4}],
         "result": {"item":"minecraft:cherry_boat"}
       }

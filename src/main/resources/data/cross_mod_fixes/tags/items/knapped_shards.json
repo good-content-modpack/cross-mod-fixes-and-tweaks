@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "values": [
+    "cross_mod_fixes:flint_shard",
+    "cross_mod_fixes:stone_shard",
+    "cross_mod_fixes:bone_shard"
+  ]
+}

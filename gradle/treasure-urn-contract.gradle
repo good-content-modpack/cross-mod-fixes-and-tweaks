@@ -40,7 +40,7 @@ def prepareOracle = tasks.register('prepareTreasureUrnNativeOracle') {
     outputs.dir(oracleDirectory)
     doLast {
         def oldName = 'net/mehvahdjukaar/supplementaries/common/block/blocks/UrnBlock'
-        def newName = 'com/bettercontent/bettercompatfixes/urnfixture/oracle/PinnedUrnOracle'
+        def newName = 'com/goodcontent/crossmodfixes/urnfixture/oracle/PinnedUrnOracle'
         new java.util.zip.ZipFile(configurations.urnMappedOracle.singleFile).withCloseable { zip ->
             def bytes = zip.getInputStream(zip.getEntry(oldName + '.class')).withCloseable { it.readAllBytes() }
             def writer = new org.objectweb.asm.ClassWriter(0)

@@ -3,7 +3,7 @@ import org.objectweb.asm.*
 import org.objectweb.asm.tree.*
 import java.security.MessageDigest
 import java.util.zip.ZipFile
-import com.bettercontent.bettercompatfixes.compat.dynamictrees.RootySoilPolicy
+import com.goodcontent.crossmodfixes.compat.dynamictrees.RootySoilPolicy
 
 def need={boolean b,String why->if(!b)throw new IllegalStateException(why)}
 def sha={byte[] b->MessageDigest.getInstance('SHA-256').digest(b).encodeHex().toString()}
@@ -41,21 +41,21 @@ def validate={ClassNode n->
  changed=node(original);changed.methods.find{it.name=='generate'&&it.desc==descriptor}.instructions.toArray().find{it instanceof MethodInsnNode&&it.name=='placeRootyDirtBlock'}.name='missing'
  rejected=false;try{validate(changed)}catch(IllegalStateException expected){rejected=true};need(rejected,'Missing invoke negative accepted');checks++
 }}
-def mixin=node(new File(root,'com/bettercontent/bettercompatfixes/mixin/dynamictrees/JoCodeRootySoilAdmissionMixin.class').bytes)
+def mixin=node(new File(root,'com/goodcontent/crossmodfixes/mixin/dynamictrees/JoCodeRootySoilAdmissionMixin.class').bytes)
 def target=values(annotations(mixin).find{it.desc.endsWith('/Mixin;')})
 need(target.remap==false&&target.value==[Type.getObjectType('com/ferreusveritas/dynamictrees/worldgen/JoCode')],'Wrong pinned target class')
-def handler=mixin.methods.find{it.name=='better_compat_fixes$admitFinalRoot'};def inject=values(annotations(handler).find{it.desc.endsWith('/Inject;')})
+def handler=mixin.methods.find{it.name=='cross_mod_fixes$admitFinalRoot'};def inject=values(annotations(handler).find{it.desc.endsWith('/Inject;')})
 need(inject.require==1&&inject.allow==1&&inject.cancellable==true&&inject.remap==false&&inject.method==['generate'+descriptor],'Required final-root injection weakened')
 def at=values(inject.at[0]);need(at.value=='INVOKE'&&at.remap==false&&at.target=='Lcom/ferreusveritas/dynamictrees/tree/species/Species;placeRootyDirtBlock'+conversion,'Wrong cancellation anchor')
 [2:5,3:7].each{parameter,slot->def a=(handler.visibleParameterAnnotations?[parameter]?:[])+(handler.invisibleParameterAnnotations?[parameter]?:[]);need(values(a.find{it.desc.endsWith('/Local;')}).index==slot,'Wrong existing-local capture')}
-def adapter=node(new File(root,'com/bettercontent/bettercompatfixes/compat/dynamictrees/RootySoilAdmission.class').bytes)
+def adapter=node(new File(root,'com/goodcontent/crossmodfixes/compat/dynamictrees/RootySoilAdmission.class').bytes)
 need(adapter.fields.isEmpty(),'Retained world/state')
 need(adapter.methods.collectMany{it.instructions.toArray().findAll{it.opcode==Opcodes.INSTANCEOF}}*.desc==['com/ferreusveritas/dynamictrees/block/rooty/RootyBlock'],'Wrong existing root classification')
 def calls=adapter.methods.collectMany{it.instructions.toArray().findAll{it instanceof MethodInsnNode}}
 need(calls.findAll{it.name!='<init>'}.collect{it.owner+'.'+it.name}.sort()==[
  'net/minecraft/world/level/block/state/BlockState.getBlock',
  'com/ferreusveritas/dynamictrees/block/rooty/SoilHelper.isSoilRegistered',
- 'com/bettercontent/bettercompatfixes/compat/dynamictrees/RootySoilPolicy.reject'].sort(),'Extra world/BE/RNG/getter/logger work')
+ 'com/goodcontent/crossmodfixes/compat/dynamictrees/RootySoilPolicy.reject'].sort(),'Extra world/BE/RNG/getter/logger work')
 need(handler.instructions.toArray().count{it instanceof MethodInsnNode&&it.name=='cancel'}==1,'Whole generation not cancelled')
 def opcodes={m->m.instructions.toArray().findAll{it.opcode>=0}.collect{it.opcode}}
 need(opcodes(adapter.methods.find{it.name=='reject'})==[

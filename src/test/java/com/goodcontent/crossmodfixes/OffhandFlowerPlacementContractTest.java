@@ -1,0 +1,35 @@
+package com.goodcontent.crossmodfixes;
+
+import com.google.gson.JsonParser;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.HashSet;
+import java.util.Set;
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+
+/** Source/fixture contracts only; the GameTests own actual native interaction observations. */
+class OffhandFlowerPlacementContractTest {
+    @Test void bonemealUsesExplicitDecorativeFlowerClassification() throws Exception {
+        Path compat = Path.of("src/main/java/com/goodcontent/crossmodfixes/compat");
+        String policy = Files.readString(compat.resolve("DecorativeFlowerPolicy.java"));
+        String bonemeal = Files.readString(compat.resolve("FlowerBonemealGuard.java"));
+        assertTrue(policy.contains("new ResourceLocation(\"seed_nurseries\", \"decorative_flowers\")"));
+        assertFalse(policy.contains("BlockTags.FLOWERS"));
+        assertTrue(bonemeal.contains("DecorativeFlowerPolicy.isDecorative(event.getBlock())"));
+    }
+
+    @Test void standaloneNativeFixtureContainsOnlyDeclaredRepresentativeFlowers() throws Exception {
+        var tag = JsonParser.parseString(Files.readString(Path.of(
+            "src/nativeFixture/resources/data/seed_nurseries/tags/blocks/decorative_flowers.json"))).getAsJsonObject();
+        Set<String> values = new HashSet<>();
+        tag.getAsJsonArray("values").forEach(v -> values.add(v.getAsString()));
+        assertEquals(Set.of("minecraft:dandelion", "minecraft:sunflower", "minecraft:pink_petals", "minecraft:spore_blossom"), values);
+        assertFalse(values.contains("minecraft:cobblestone"));
+        assertFalse(values.contains("minecraft:torch"));
+        assertFalse(values.contains("minecraft:wheat"));
+        assertFalse(values.contains("minecraft:flowering_azalea"));
+        assertFalse(Files.exists(Path.of("src/main/resources/data/seed_nurseries/tags/blocks/decorative_flowers.json")),
+            "Compat must not ship a duplicate of the Cultivars-owned flower classification");
+    }
+}

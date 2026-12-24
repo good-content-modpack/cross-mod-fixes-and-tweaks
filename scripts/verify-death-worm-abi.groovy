@@ -33,7 +33,7 @@ def check = { ClassNode target, ClassNode mixin, int expected ->
         need(data.require == 0 && data.remap == false && at.remap == false, 'Alias-local admission changed')
         def body = handler.instructions.toArray().findAll { it.opcode >= 0 }
         need(body.size() == 2 && body[0] instanceof FieldInsnNode && body[0].opcode == Opcodes.GETSTATIC &&
-            body[0].owner == 'com/bettercontent/bettercompatfixes/compat/DeathWormTerrain' && body[0].name == 'BURROWABLE' &&
+            body[0].owner == 'com/goodcontent/crossmodfixes/compat/DeathWormTerrain' && body[0].name == 'BURROWABLE' &&
             body[1].opcode == Opcodes.ARETURN, 'Original terrain replacement body changed')
     }
     need(total == expected, 'Missing/duplicate method/field aliases: expected=' + expected + ', actual=' + total)
@@ -48,7 +48,7 @@ int checks = 0
             byte[] targetBytes = zip.getInputStream(zip.getEntry(spec.target.replace('.','/')+'.class')).bytes
             requirePin(targetBytes, pins[role].classes[spec.target])
             def target = node(targetBytes)
-            File compiled = new File(args[3], 'com/bettercontent/bettercompatfixes/mixin/iceandfire/' + name + '.class')
+            File compiled = new File(args[3], 'com/goodcontent/crossmodfixes/mixin/iceandfire/' + name + '.class')
             def mixin = node(compiled.bytes)
             check(target, mixin, spec.sites as int); checks++
             // A missing mapped override used to be silently hidden by another method in the group.

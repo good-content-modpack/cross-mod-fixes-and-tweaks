@@ -1,4 +1,4 @@
-import com.bettercontent.bettercompatfixes.compat.deepvoid.*;
+import com.goodcontent.crossmodfixes.compat.deepvoid.*;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /** Nonshipping pure controls, no Minecraft engine or fake SDK classes. */

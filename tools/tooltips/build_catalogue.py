@@ -11,7 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 CACHE = Path('/home/dev/.cache/bc/packwiz-downloads/mods')
 AUDIT = Path('/tmp/tcon-tooltip-audit')
-PACK = Path('/home/dev/better-content-modpack')
+PACK = Path('/home/dev/good-content-modpack')
 modules, lang, evidence, descriptors = {}, {}, {}, {}
 # Only concrete data-driven definitions and actual modifier registrations are candidates.
 for path in sorted(CACHE.glob('*.jar')):
@@ -56,7 +56,7 @@ def fragment(key, text, requires=(), kind='behavior', scale=(), named=False):
 
 
 def describe(key, text, requires=(), kind='behavior', scale=(), suffix='effect'):
-    return fragment('tooltip.better_compat_fixes.'+key.replace(':', '.')+'.'+suffix,
+    return fragment('tooltip.cross_mod_fixes.'+key.replace(':', '.')+'.'+suffix,
                     text, requires, kind, scale)
 
 
@@ -75,7 +75,7 @@ for key in evidence:
 
 # Actual assembled affix contributions are cached stats + the native item attribute hook.
 # Behavioral grants appear once in the native modifier list, never from affix-name accounting.
-descriptors['better_tinkers_loot_affixes:affix_stats'] = []
+descriptors['part_affixes:affix_stats'] = []
 descriptors['epicfighttinkercompat:epic_part_stats_calculator'] = []
 descriptors['epicfighttinkercompat:epic_stats'] = []
 descriptors['tconstruct:empty'] = []
@@ -176,7 +176,7 @@ skills = {
 for key, text in skills.items(): actions['skill:epicfight:'+key] = [describe('epicfight:'+key, text)]
 
 # Historical regression fixture only. The runtime obtains rows from the owning providers.
-output = ROOT/'src/test/resources/assets/better_compat_fixes/tooltips/effects.json'
+output = ROOT/'src/test/resources/assets/cross_mod_fixes/tooltips/effects.json'
 output.parent.mkdir(parents=True, exist_ok=True)
 output.write_text(json.dumps({'schema': 1, 'modifiers': dict(sorted(descriptors.items())), 'actions': actions,
     'moduleTypes': {key: sorted(m.get('type', '') for m in value) for key, value in sorted(modules.items())}}, indent=2)+'\n')

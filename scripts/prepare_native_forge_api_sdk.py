@@ -121,7 +121,7 @@ def original(path, digest, url, attempt, name):
 
 def coordinate_path(root, name):
     version = 'official-1.20.1-' + OUTPUTS[name]
-    return v2.regular_path(root / 'maven/bettercontent/nativeforge/fixture' / name / version / (name + '-' + version + '.jar'))
+    return v2.regular_path(root / 'maven/goodcontent/nativeforge/fixture' / name / version / (name + '-' + version + '.jar'))
 
 
 def install(staged, destination, body):

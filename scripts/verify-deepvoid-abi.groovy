@@ -3,7 +3,7 @@ import org.objectweb.asm.*
 import org.objectweb.asm.tree.*
 import java.security.MessageDigest
 import java.util.zip.*
-import com.bettercontent.bettercompatfixes.compat.deepvoid.FleshTemplateSemantics
+import com.goodcontent.crossmodfixes.compat.deepvoid.FleshTemplateSemantics
 
 def need={boolean b,String why->if(!b)throw new IllegalStateException(why)}
 def sha={byte[] b->MessageDigest.getInstance('SHA-256').digest(b).encodeHex().toString()}
@@ -13,7 +13,7 @@ def anns={m->(m.visibleAnnotations?:[])+(m.invisibleAnnotations?:[])}
 def pin={byte[] b,String expected->need(sha(b)==expected,'Unknown actual class/resource pin')}
 need(args.size()==6,'pins raw mapped sdk sdk-srg classes required')
 def p=new JsonSlurper().parse(new File(args[0]));def root=new File(args[5]);int checks=0
-def compiled={String name->node(new File(root,'com/bettercontent/bettercompatfixes/'+name+'.class').bytes)}
+def compiled={String name->node(new File(root,'com/goodcontent/crossmodfixes/'+name+'.class').bytes)}
 def sites={ClassNode target,ClassNode mixin->
  int total=0
  mixin.methods.each{m->def a=anns(m).find{it.desc.endsWith('/WrapOperation;')};if(a==null)return
@@ -60,7 +60,7 @@ def sites={ClassNode target,ClassNode mixin->
     resolve([fieldName]);actual.access=access
     boolean aliasRejected=false;try{shadowRule(a+[aliases:['futureAlias']])}catch(IllegalStateException expected){aliasRejected=true}
     need(aliasRejected,'Former non-private alias regression admitted')
-    def getters=mixin.methods.findAll{it.name.startsWith('better_compat_fixes$')&&it.instructions.toArray().any{it instanceof FieldInsnNode&&it.name==fieldName}}
+    def getters=mixin.methods.findAll{it.name.startsWith('cross_mod_fixes$')&&it.instructions.toArray().any{it instanceof FieldInsnNode&&it.name==fieldName}}
     need(getters.size()==1,'Missing readonly getter')
     def body=getters[0].instructions.toArray().findAll{it.opcode>=0}
     need(body.collect{it.opcode}==[Opcodes.ALOAD,Opcodes.GETFIELD,pair[1]=='I'?Opcodes.IRETURN:Opcodes.ARETURN],'Metadata getter mutates/queries')

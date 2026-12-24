@@ -1,0 +1,4 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {"layer0": "cross_mod_fixes:item/flint_shard"}
+}

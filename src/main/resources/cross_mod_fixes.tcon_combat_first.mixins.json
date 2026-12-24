@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.goodcontent.crossmodfixes.mixin.tconcombat",
+  "plugin": "com.goodcontent.crossmodfixes.compat.tconcombat.TconCombatFirstMixinPlugin",
+  "compatibilityLevel": "JAVA_17",
+  "client": [
+    "CombatFirstLocalPlayerMixin",
+    "CombatFirstMinecraftMixin"
+  ],
+  "injectors": { "defaultRequire": 1 }
+}

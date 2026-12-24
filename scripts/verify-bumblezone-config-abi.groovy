@@ -78,13 +78,13 @@ new ZipFile(args[3]).withCloseable { night ->
     assert calls(add).count { it.owner == 'java/util/Map' && it.name == 'computeIfAbsent' } == 2
 }
 new ZipFile(args[0]).withCloseable { runtime ->
-    byte[] bytes = entry(runtime, 'com/bettercontent/bettercompatfixes/compat/bumblezone/AtomicConfigWriter.class')
+    byte[] bytes = entry(runtime, 'com/goodcontent/crossmodfixes/compat/bumblezone/AtomicConfigWriter.class')
     writerContract(node(bytes))
     for (String removed : ['move','setLastModifiedTime','force']) {
         def mutant = node(bytes); def write = mutant.methods.find { it.name == 'write' && it.desc.contains('Ljava/nio/file/Path;') }
         calls(write).find { it.name == removed }.name = 'unreviewed'; rejected { writerContract(mutant) }
     }
-    String prefix = 'com/bettercontent/bettercompatfixes/compat/bumblezone/'
+    String prefix = 'com/goodcontent/crossmodfixes/compat/bumblezone/'
     def bridge = node(entry(runtime, prefix + 'BumblezoneAtomicConfig.class'))
     def all = bridge.methods.collectMany { calls(it) }
     assert all.any { it.owner == 'net/minecraftforge/fml/ModContainer' && it.name == 'addConfig' }
@@ -95,7 +95,7 @@ new ZipFile(args[0]).withCloseable { runtime ->
     def handler = node(entry(runtime, prefix + 'BumblezoneAtomicConfig$AtomicModConfig$AtomicHandler.class'))
     assert calls(method(handler, 'reader')).count { it.opcode == Opcodes.INVOKESPECIAL && it.owner == 'net/minecraftforge/fml/config/ConfigFileTypeHandler' && it.name == 'reader' } == 1
     assert !handler.methods.any { it.name == 'unload' }
-    def mixin = node(entry(runtime, 'com/bettercontent/bettercompatfixes/mixin/bumblezone/BzConfigHandlerMixin.class'))
+    def mixin = node(entry(runtime, 'com/goodcontent/crossmodfixes/mixin/bumblezone/BzConfigHandlerMixin.class'))
     def hook = method(mixin, 'betterContent$atomicConfig')
     assert calls(hook).count { it.owner == prefix + 'BumblezoneAtomicConfig' && it.name == 'register' } == 1
     def redirect = (hook.visibleAnnotations + (hook.invisibleAnnotations ?: [])).find { it.desc == 'Lorg/spongepowered/asm/mixin/injection/Redirect;' }; assert redirect != null
@@ -119,12 +119,12 @@ new ZipFile(args[0]).withCloseable { runtime ->
     byte[] manualBytes = entry(runtime, prefix + 'BumblezoneManualReload.class'); manualContract(node(manualBytes))
     def noWatch = node(manualBytes); noWatch.methods.collectMany { calls(it) }.find { it.name == 'addWatch' }.name = 'unreviewed'
     rejected { manualContract(noWatch) }
-    String jsonName = 'better_compat_fixes.bumblezone_config.mixins.json'
+    String jsonName = 'cross_mod_fixes.bumblezone_config.mixins.json'
     def json = new groovy.json.JsonSlurper().parseText(new String(entry(runtime, jsonName), 'UTF-8'))
     assert json.required && json.injectors.defaultRequire == 1 && json.mixins == ['BzConfigHandlerMixin']
-    assert json.plugin == 'com.bettercontent.bettercompatfixes.compat.bumblezone.BumblezoneConfigMixinPlugin'
+    assert json.plugin == 'com.goodcontent.crossmodfixes.compat.bumblezone.BumblezoneConfigMixinPlugin'
     def manifest = new java.util.jar.Manifest(new ByteArrayInputStream(entry(runtime, 'META-INF/MANIFEST.MF')))
     assert jsonName in manifest.mainAttributes.getValue('MixinConfigs').split(',')
-    assert !runtime.entries().toList().any { it.name.startsWith('com/bettercontent/bettercompatfixes/nativefixture/') }
+    assert !runtime.entries().toList().any { it.name.startsWith('com/goodcontent/crossmodfixes/nativefixture/') }
 }
 println 'Bumblezone pinned dual-loader ABI, atomic writer/publication+watch notification, registration and negative controls PASS'

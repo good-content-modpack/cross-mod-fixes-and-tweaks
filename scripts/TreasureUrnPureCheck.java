@@ -28,7 +28,7 @@ class TreasureUrnPureCheck {
             };
             List<JavaFileObject> sources = new ArrayList<>();
             for (String type : List.of("TreasureUrnPredicate", "TreasureUrnCompatibility")) {
-                Path source = Path.of(args[0], "src/main/java/com/bettercontent/bettercompatfixes/compat", type + ".java");
+                Path source = Path.of(args[0], "src/main/java/com/goodcontent/crossmodfixes/compat", type + ".java");
                 String text = Files.readString(source);
                 sources.add(new SimpleJavaFileObject(source.toUri(), JavaFileObject.Kind.SOURCE) {
                     @Override public CharSequence getCharContent(boolean ignoreEncodingErrors) { return text; }
@@ -42,12 +42,12 @@ class TreasureUrnPureCheck {
                 byte[] bytes = stream.toByteArray(); return defineClass(name, bytes, 0, bytes.length);
             }
         };
-        var predicate = loader.loadClass("com.bettercontent.bettercompatfixes.compat.TreasureUrnPredicate").getMethod("skipLookup", boolean.class, boolean.class, boolean.class);
+        var predicate = loader.loadClass("com.goodcontent.crossmodfixes.compat.TreasureUrnPredicate").getMethod("skipLookup", boolean.class, boolean.class, boolean.class);
         require((boolean) predicate.invoke(null, true, false, true));
         for (boolean[] declined : new boolean[][]{{true,false,false}, {true,true,true}, {true,true,false},
                 {false,false,true}, {false,false,false}, {false,true,true}, {false,true,false}})
             require(!(boolean) predicate.invoke(null, declined[0], declined[1], declined[2]));
-        var policy = loader.loadClass("com.bettercontent.bettercompatfixes.compat.TreasureUrnCompatibility");
+        var policy = loader.loadClass("com.goodcontent.crossmodfixes.compat.TreasureUrnCompatibility");
         var version = policy.getMethod("checkVersion", boolean.class, String.class);
         require(!(boolean) version.invoke(null, false, null)); require((boolean) version.invoke(null, true, "1.20-3.1.45"));
         for (String unsupported : new String[]{null, "", "1.20-3.1.42", "1.20-3.1.44"}) rejects(version, true, unsupported);

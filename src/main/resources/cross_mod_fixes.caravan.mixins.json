@@ -1,0 +1,10 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.goodcontent.crossmodfixes.mixin",
+  "plugin": "com.goodcontent.crossmodfixes.compat.plugin.BetterContentMixinPlugin",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "cross_mod_fixes.caravan.refmap.json",
+  "mixins": ["caravan.SinglePoolElementMixin"],
+  "injectors": { "defaultRequire": 1 }
+}

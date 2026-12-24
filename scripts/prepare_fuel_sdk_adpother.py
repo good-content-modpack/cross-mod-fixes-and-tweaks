@@ -18,8 +18,8 @@ loader.loader.exec_module(v2)
 # The current fuel SDK follows the pack; the v3 builder still verifies its immutable v2 parent.
 FUEL_SPEC = v2.SPEC.with_name('fuel-sdk-adpother-v2.json')
 
-COORDINATE = 'bettercontent.fuel.fixture:adpother:8.1.54.0-bc-runtime.2'
-RELATIVE = Path('bettercontent/fuel/fixture/adpother/8.1.54.0-bc-runtime.2/adpother-8.1.54.0-bc-runtime.2.jar')
+COORDINATE = 'goodcontent.fuel.fixture:adpother:8.1.54.0-bc-runtime.2'
+RELATIVE = Path('goodcontent/fuel/fixture/adpother/8.1.54.0-bc-runtime.2/adpother-8.1.54.0-bc-runtime.2.jar')
 INPUT = 'AdPother-1.20.1-8.1.54.0-build.2396.jar'
 INPUT_SHA256 = 'ded945437a2cfd62607dcd64803b5f24af9ad6f49b1638ad33b0096f558986b1'
 INPUT_SHA1 = '7b846a19a7edd5de7168c4d5b6b16cde6dc7f37b'

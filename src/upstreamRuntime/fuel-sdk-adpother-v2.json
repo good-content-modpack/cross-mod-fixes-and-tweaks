@@ -4,9 +4,9 @@
   "scope": "Only seven minVersion fields, three client-list relocations, and four obsolete AdPother registrations; no class, script, logger or license edits.",
   "required_compat": {
     "condition": "AdPother correction requires these existing Compat replacement mixins registered under its production plugin, AdPother 8.1.54.0, Cold Sweat 2.4.5 and Little Logistics 1.20.1.2. Do not also repair/re-enable the superseded coremods: that double-counts emissions. Runtime behavior must be qualified separately.",
-    "config": "better_compat_fixes.mixins.json",
+    "config": "cross_mod_fixes.mixins.json",
     "config_required": false,
-    "plugin": "com.bettercontent.bettercompatfixes.compat.plugin.BetterContentMixinPlugin",
+    "plugin": "com.goodcontent.crossmodfixes.compat.plugin.BetterContentMixinPlugin",
     "plugin_sha256": "eec012bd9e1a6ec1a3f3590081819232fd6b057eb9c3a5f3f43987363a147f80",
     "classes": {
       "adpother.coldsweat.HearthBlockEntityMixin": "efd764d6ac2728e429a8788b09e744e0a5c54f18c86ccfda1ff9ea64940823ce",

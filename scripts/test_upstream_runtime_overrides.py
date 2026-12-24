@@ -298,7 +298,7 @@ class PureControls(unittest.TestCase):
     def test_required_compat_provider_and_plugin_controls(self):
         spec = m.load_spec()
         contract = copy.deepcopy(spec['required_compat'])
-        package = 'com.bettercontent.bettercompatfixes.mixin'
+        package = 'com.goodcontent.crossmodfixes.mixin'
         entries = [(contract['config'], m.encode_json({'package': package, 'plugin': contract['plugin'],
                     'required': contract['config_required'], 'mixins': list(contract['classes'])}))]
         for name in list(contract['classes']):

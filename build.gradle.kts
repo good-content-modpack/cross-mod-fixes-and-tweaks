@@ -15,7 +15,7 @@ plugins {
     id("org.spongepowered.mixin") version "0.7.38"
 }
 
-group = "com.bettercontent"
+group = "com.goodcontent"
 version = property("mod_version") as String
 val mixinExtrasVersion = "0.5.4"
 val mixinSquaredVersion = "0.3.7"
@@ -47,8 +47,8 @@ java {
 // Process only the two chopping hooks with Mixin AP; all other production hooks retain
 // their existing compilation/remapping path and bytecode.
 val choppingPaths = listOf(
-    "com/bettercontent/bettercompatfixes/mixin/minecraft/ChoppingProgressMixin.java",
-    "com/bettercontent/bettercompatfixes/mixin/minecraft/ChoppingHitEffectsMixin.java"
+    "com/goodcontent/crossmodfixes/mixin/minecraft/ChoppingProgressMixin.java",
+    "com/goodcontent/crossmodfixes/mixin/minecraft/ChoppingHitEffectsMixin.java"
 )
 val choppingMixins by sourceSets.creating {
     java.setSrcDirs(listOf("src/main/java"))
@@ -68,7 +68,7 @@ tasks.named<JavaCompile>(choppingMixins.compileJavaTaskName) {
 }
 
 // Isolate the new vanilla caravan hook's AP/refmap from all historical unprocessed hooks.
-val caravanPaths = listOf("com/bettercontent/bettercompatfixes/mixin/caravan/SinglePoolElementMixin.java")
+val caravanPaths = listOf("com/goodcontent/crossmodfixes/mixin/caravan/SinglePoolElementMixin.java")
 val caravanMixins by sourceSets.creating {
     java.setSrcDirs(listOf("src/main/java"))
     java.setIncludes(caravanPaths)
@@ -85,8 +85,8 @@ tasks.named<JavaCompile>(caravanMixins.compileJavaTaskName) {
 
 // Typed vanilla urn hooks have their own AP/refmap, independent of historical no-refmap hooks.
 val urnPaths = listOf(
-    "com/bettercontent/bettercompatfixes/mixin/supplementaries/TreasureUrnWorldGenLookupMixin.java",
-    "com/bettercontent/bettercompatfixes/mixin/supplementaries/TreasureUrnLookupMixin.java"
+    "com/goodcontent/crossmodfixes/mixin/supplementaries/TreasureUrnWorldGenLookupMixin.java",
+    "com/goodcontent/crossmodfixes/mixin/supplementaries/TreasureUrnLookupMixin.java"
 )
 val urnMixins by sourceSets.creating {
     java.setSrcDirs(listOf("src/main/java"))
@@ -103,7 +103,7 @@ tasks.named<JavaCompile>(urnMixins.compileJavaTaskName) {
 }
 
 // Mandatory vanilla pending-read hook: isolate its AP/refmap from historical hooks.
-val chunkIoPaths = listOf("com/bettercontent/bettercompatfixes/mixin/minecraft/IOWorkerPendingReadMixin.java")
+val chunkIoPaths = listOf("com/goodcontent/crossmodfixes/mixin/minecraft/IOWorkerPendingReadMixin.java")
 val chunkIoMixins by sourceSets.creating {
     java.setSrcDirs(listOf("src/main/java"))
     java.setIncludes(chunkIoPaths)
@@ -143,16 +143,16 @@ val registrateFixture by sourceSets.creating {
 // Defense in depth for production, jarJar and any current/future sources archives.
 // The fixture is attached only as gameTestServer source directories, never an archive.
 tasks.withType<Jar>().configureEach {
-    exclude("**/tooltipfixture/**", "**/nativefixture/**", "**/nativeFixture/**", "**/nativewitness/**", "**/registratefixture/**", "**/fuelfixture/**", "**/nativeforgeapifixture/**", "**/nativeForgeApiFixture/**", "**/gametest/MoonlightNativeForgeGameTests*", "**/gametest/VillageAnimalPoolGameTests*", "better_compat_fixes.native_forge_api_fixture.mixins.json", "**/gametest/PollutionFuelGameTests*", "better_compat_fixes.fuel_fixture.mixins.json", "better_compat_fixes.native_fixture.mixins.json", "better_compat_fixes.registrate_fixture.mixins.json")
+    exclude("**/tooltipfixture/**", "**/nativefixture/**", "**/nativeFixture/**", "**/nativewitness/**", "**/registratefixture/**", "**/fuelfixture/**", "**/nativeforgeapifixture/**", "**/nativeForgeApiFixture/**", "**/gametest/MoonlightNativeForgeGameTests*", "**/gametest/VillageAnimalPoolGameTests*", "cross_mod_fixes.native_forge_api_fixture.mixins.json", "**/gametest/PollutionFuelGameTests*", "cross_mod_fixes.fuel_fixture.mixins.json", "cross_mod_fixes.native_fixture.mixins.json", "cross_mod_fixes.registrate_fixture.mixins.json")
     doLast {
         ZipFile(archiveFile.get().asFile).use { archive ->
             check(archive.entries().asSequence().none {
-                it.name.contains("/tooltipfixture/") || it.name.contains("/nativefixture/") || it.name.contains("/nativeFixture/") || it.name.contains("/nativewitness/") || it.name.contains("/registratefixture/") || it.name == "better_compat_fixes.registrate_fixture.mixins.json"
-                    || it.name == "better_compat_fixes.native_fixture.mixins.json"
+                it.name.contains("/tooltipfixture/") || it.name.contains("/nativefixture/") || it.name.contains("/nativeFixture/") || it.name.contains("/nativewitness/") || it.name.contains("/registratefixture/") || it.name == "cross_mod_fixes.registrate_fixture.mixins.json"
+                    || it.name == "cross_mod_fixes.native_fixture.mixins.json"
                     || it.name.contains("/fuelfixture/") || it.name.contains("/gametest/PollutionFuelGameTests")
                     || it.name.contains("/nativeforgeapifixture/") || it.name.contains("/nativeForgeApiFixture/")
-                    || it.name.contains("/gametest/MoonlightNativeForgeGameTests") || it.name.contains("/gametest/VillageAnimalPoolGameTests") || it.name == "better_compat_fixes.native_forge_api_fixture.mixins.json"
-                    || it.name == "better_compat_fixes.fuel_fixture.mixins.json"
+                    || it.name.contains("/gametest/MoonlightNativeForgeGameTests") || it.name.contains("/gametest/VillageAnimalPoolGameTests") || it.name == "cross_mod_fixes.native_forge_api_fixture.mixins.json"
+                    || it.name == "cross_mod_fixes.fuel_fixture.mixins.json"
             }) { "Nonshipping Native witness/fixture leaked into archive" }
         }
     }
@@ -162,7 +162,7 @@ val authoredRespiteOverrides = listOf(
     "recipes/filling/water_cup.json", "recipes/pouring/water_cup.json",
     "recipes/emptying/water_cup.json", "loot_tables/blocks/kettle.json",
     "advancements/main/stunt_tea_bush.json"
-).associateWith { file("../../better-content-modpack/kubejs/data/farmersrespite/$it") }
+).associateWith { file("../../good-content-modpack/kubejs/data/farmersrespite/$it") }
 tasks.named<ProcessResources>(nativeFixture.processResourcesTaskName) {
     if (withTconCombatFirstFixture) from("src/tconCombatFixture/resources")
     authoredRespiteOverrides.forEach { (relative, authored) ->
@@ -203,24 +203,24 @@ minecraft {
             workingDirectory(project.file("run-gametest"))
             property("forge.enableGameTest", "true")
             property("forge.gameTestServer", "true")
-            property("better_compat_fixes.migratedRegressionFixture", withMigratedRegressionFixture.toString())
-            property("better_compat_fixes.tconCombatFirstFixture", withTconCombatFirstFixture.toString())
-            property("better_compat_fixes.nativeMovesetControl", nativeMovesetControl.toString())
-            property("better_compat_fixes.nativeRootySoilWitness", nativeRootySoilWitness.toString())
+            property("cross_mod_fixes.migratedRegressionFixture", withMigratedRegressionFixture.toString())
+            property("cross_mod_fixes.tconCombatFirstFixture", withTconCombatFirstFixture.toString())
+            property("cross_mod_fixes.nativeMovesetControl", nativeMovesetControl.toString())
+            property("cross_mod_fixes.nativeRootySoilWitness", nativeRootySoilWitness.toString())
             property("forge.enabledGameTestNamespaces", property("mod_id") as String)
-            property("better_compat_fixes.expectCuriosAbsent", backpackWithoutCurios.toString())
-            property("better_compat_fixes.expectGeneticAnimalsAbsent", providers.gradleProperty("withoutGeneticAnimalsFixture").getOrElse("false"))
-            property("better_compat_fixes.expectHeatAbsent", spoilageWithoutHeat.toString())
+            property("cross_mod_fixes.expectCuriosAbsent", backpackWithoutCurios.toString())
+            property("cross_mod_fixes.expectGeneticAnimalsAbsent", providers.gradleProperty("withoutGeneticAnimalsFixture").getOrElse("false"))
+            property("cross_mod_fixes.expectHeatAbsent", spoilageWithoutHeat.toString())
             mods { named(property("mod_id") as String) {
                 source(nativeFixture)
                 if (withRegistrateFixture) source(registrateFixture)
                 if (withNativeForgeApiFixture) source(nativeForgeApiFixture)
             } }
-            if (withRegistrateFixture) args("--mixin.config", "better_compat_fixes.registrate_fixture.mixins.json")
+            if (withRegistrateFixture) args("--mixin.config", "cross_mod_fixes.registrate_fixture.mixins.json")
             // Mixin's actual launcher option, scoped only to this nonshipping native source run.
-            args("--mixin.config", "better_compat_fixes.native_fixture.mixins.json")
-            args("--mixin.config", "better_compat_fixes.fuel_fixture.mixins.json")
-            if (withNativeForgeApiFixture) args("--mixin.config", "better_compat_fixes.native_forge_api_fixture.mixins.json")
+            args("--mixin.config", "cross_mod_fixes.native_fixture.mixins.json")
+            args("--mixin.config", "cross_mod_fixes.fuel_fixture.mixins.json")
+            if (withNativeForgeApiFixture) args("--mixin.config", "cross_mod_fixes.native_forge_api_fixture.mixins.json")
             arg("--nogui")
         }
     }
@@ -238,21 +238,21 @@ fun betterContentJar(repository: String, artifact: String): java.io.File {
     return jar
 }
 
-val heatProvider = if (spoilageWithoutHeat) null else betterContentJar("better-industrial-heat", "better-industrial-heat-0.1.0.jar")
+val heatProvider = if (spoilageWithoutHeat) null else betterContentJar("create-heat-pipes-and-coolant-loops", "create-heat-pipes-and-coolant-loops-0.1.0.jar")
 repositories {
     if (withTooltipFixture) ivy {
         name = "tooltipNoticesUserdev"
-        url = uri(betterContentJar("better-gameplay-notices", "better-gameplay-notices-1.0.1.jar").parentFile)
+        url = uri(betterContentJar("hud-notification-library", "hud-notification-library-1.0.1.jar").parentFile)
         patternLayout { artifact("[artifact]-[revision].[ext]") }
         metadataSources { artifact() }
-        content { includeGroup("bettercontent.local.tooltip") }
+        content { includeGroup("goodcontent.local.tooltip") }
     }
     if (heatProvider != null) ivy {
         name = "industrialHeatLocal"
         url = uri(heatProvider.parentFile)
         patternLayout { artifact("[artifact]-[revision].[ext]") }
         metadataSources { artifact() }
-        content { includeGroup("bettercontent.local.heat") }
+        content { includeGroup("goodcontent.local.heat") }
     }
     maven("https://maven.minecraftforge.net")
     maven("https://api.modrinth.com/maven")
@@ -385,17 +385,17 @@ dependencies {
     runtimeOnly(fg.deobf("curse.maven:fancytabsections-1537163:9621974"))
     runtimeOnly(fg.deobf("curse.maven:libtooltips-1370245:10232894"))
     if (!spoilageWithoutHeat) {
-        runtimeOnly(fg.deobf("bettercontent.local.heat:better-industrial-heat:0.1.0"))
+        runtimeOnly(fg.deobf("goodcontent.local.heat:create-heat-pipes-and-coolant-loops:0.1.0"))
         // Actual pack pins, not Heat's lower compatible development floor.
         runtimeOnly(fg.deobf("curse.maven:kotlin-for-forge-351264:9695363"))
         runtimeOnly(fg.deobf("curse.maven:chemlib-340666:5128632"))
     }
     minecraft("net.minecraftforge:forge:${property("minecraft_version")}-${property("forge_version")}")
-    compileOnly(files(betterContentJar("better-gameplay-notices", "better-gameplay-notices-1.0.1.jar")))
+    compileOnly(files(betterContentJar("hud-notification-library", "hud-notification-library-1.0.1.jar")))
     // The explicit client witness must use mapped bytecode, not a production-SRG HUD listener.
-    if (withTooltipFixture) runtimeOnly(fg.deobf("bettercontent.local.tooltip:better-gameplay-notices:1.0.1"))
-    else runtimeOnly(files(betterContentJar("better-gameplay-notices", "better-gameplay-notices-1.0.1.jar")))
-    compileOnly(files(betterContentJar("better-survival-hud", "better-survival-hud-1.0.0.jar")))
+    if (withTooltipFixture) runtimeOnly(fg.deobf("goodcontent.local.tooltip:hud-notification-library:1.0.1"))
+    else runtimeOnly(files(betterContentJar("hud-notification-library", "hud-notification-library-1.0.1.jar")))
+    compileOnly(files(betterContentJar("auto-fading-survival-hud", "auto-fading-survival-hud-1.0.0.jar")))
     compileOnly(fg.deobf("curse.maven:pneumaticcraft-repressurized-281849:8411196"))
     // Typed client-only optional tooltip adapters; neither provider is packaged here.
     compileOnly(fg.deobf("curse.maven:blood-magic-224791:8516586"))
@@ -526,8 +526,8 @@ tasks.named<Jar>("jar") {
     from(urnMixins.output)
     from(chunkIoMixins.output)
     manifest.attributes("FMLAT" to "accesstransformer.cfg")
-    manifest.attributes("MixinConfigs" to "better_compat_fixes.mixins.json,better_compat_fixes.chopping.mixins.json,better_compat_fixes.caravan.mixins.json,better_compat_fixes.oc2r.mixins.json,better_compat_fixes.urn.mixins.json,better_compat_fixes.registrate.mixins.json,better_compat_fixes.chunk_io.mixins.json,better_compat_fixes.startup_abi.mixins.json,better_compat_fixes.moonlight_platform.mixins.json,better_compat_fixes.deepvoid_metadata.mixins.json,better_compat_fixes.bumblezone_config.mixins.json,better_compat_fixes.vibration_interface.mixins.json,better_compat_fixes.tcon_combat_first.mixins.json,better_compat_fixes.incubator.mixins.json,better_compat_fixes.optional_tinker_skins.mixins.json")
-    filesMatching(listOf("better_compat_fixes.chopping.refmap.json", "better_compat_fixes.caravan.refmap.json", "better_compat_fixes.urn.refmap.json", "better_compat_fixes.chunk_io.refmap.json")) {
+    manifest.attributes("MixinConfigs" to "cross_mod_fixes.mixins.json,cross_mod_fixes.chopping.mixins.json,cross_mod_fixes.caravan.mixins.json,cross_mod_fixes.oc2r.mixins.json,cross_mod_fixes.urn.mixins.json,cross_mod_fixes.registrate.mixins.json,cross_mod_fixes.chunk_io.mixins.json,cross_mod_fixes.startup_abi.mixins.json,cross_mod_fixes.moonlight_platform.mixins.json,cross_mod_fixes.deepvoid_metadata.mixins.json,cross_mod_fixes.bumblezone_config.mixins.json,cross_mod_fixes.vibration_interface.mixins.json,cross_mod_fixes.tcon_combat_first.mixins.json,cross_mod_fixes.incubator.mixins.json,cross_mod_fixes.optional_tinker_skins.mixins.json")
+    filesMatching(listOf("cross_mod_fixes.chopping.refmap.json", "cross_mod_fixes.caravan.refmap.json", "cross_mod_fixes.urn.refmap.json", "cross_mod_fixes.chunk_io.refmap.json")) {
         duplicatesStrategy = DuplicatesStrategy.EXCLUDE
     }
     finalizedBy("reobfJar")
@@ -575,7 +575,7 @@ val stageRuntimeJar by tasks.registering(Copy::class) {
                 "minecraft/ChoppingProgressMixin" to setOf("f_105189_", "f_105193_")
             )) {
                 val type = ClassNode()
-                val entry = zip.getEntry("com/bettercontent/bettercompatfixes/mixin/$name.class")
+                val entry = zip.getEntry("com/goodcontent/crossmodfixes/mixin/$name.class")
                     ?: error("Missing runtime mixin: $name")
                 zip.getInputStream(entry).use { org.objectweb.asm.ClassReader(it).accept(type, 0) }
                 check(type.fields.map { it.name }.containsAll(required)) { "Missing runtime shadow mappings: $name $required" }
@@ -654,7 +654,7 @@ tasks.matching { it.name == "runGameTestServer" }.configureEach {
             // Load the real pack policy above TiC Integration's built-in override. The source fixture
             // has no Global Packs or KubeJS. Do not ship this test copy or rewrite upstream JARs.
             val packs = (project.extra["bcNativeGameTestDirectory"] as java.io.File).resolve("world/datapacks")
-            val pack = file("../../better-content-modpack")
+            val pack = file("../../good-content-modpack")
             val movesets = "data/epicfighttinkercompat/tinkering/tags/modifiers/moveset.json"
             pack.resolve("datapacks/tinker_missing_addons/pack.mcmeta").copyTo(packs.resolve("tinker_missing_addons/pack.mcmeta"))
             pack.resolve("kubejs/$movesets").copyTo(packs.resolve("tinker_missing_addons/$movesets"))
@@ -670,7 +670,7 @@ tasks.matching { it.name == "runGameTestServer" }.configureEach {
         check(beesPresent != colonyWithoutBees) { "Native colony optional-mod profile does not match requested presence/absence" }
         val heatPresent = configurations.runtimeClasspath.get().files.any { file ->
             file.isFile && file.extension == "jar" && ZipFile(file).use { zip ->
-                zip.getEntry("com/bettercontent/betterindustrialheat/HeatSyncMod.class") != null
+                zip.getEntry("com/goodcontent/heatpipes/HeatSyncMod.class") != null
             }
         }
         check(heatPresent != spoilageWithoutHeat) { "Native Heat profile classpath does not match requested presence/absence" }
@@ -716,34 +716,34 @@ tasks.processResources {
 }
 
 mixin {
-    add(choppingMixins, "better_compat_fixes.chopping.refmap.json")
-    add(caravanMixins, "better_compat_fixes.caravan.refmap.json")
-    add(urnMixins, "better_compat_fixes.urn.refmap.json")
-    add(chunkIoMixins, "better_compat_fixes.chunk_io.refmap.json")
-    config("better_compat_fixes.deepvoid_metadata.mixins.json")
-    config("better_compat_fixes.bumblezone_config.mixins.json")
-    config("better_compat_fixes.vibration_interface.mixins.json")
-    config("better_compat_fixes.optional_tinker_skins.mixins.json")
-    config("better_compat_fixes.tcon_combat_first.mixins.json")
-    config("better_compat_fixes.startup_abi.mixins.json")
-    config("better_compat_fixes.moonlight_platform.mixins.json")
-    config("better_compat_fixes.chunk_io.mixins.json")
-    config("better_compat_fixes.registrate.mixins.json")
-    config("better_compat_fixes.urn.mixins.json")
-    config("better_compat_fixes.oc2r.mixins.json")
-    config("better_compat_fixes.caravan.mixins.json")
-    config("better_compat_fixes.incubator.mixins.json")
-    config("better_compat_fixes.mixins.json")
-    config("better_compat_fixes.chopping.mixins.json")
+    add(choppingMixins, "cross_mod_fixes.chopping.refmap.json")
+    add(caravanMixins, "cross_mod_fixes.caravan.refmap.json")
+    add(urnMixins, "cross_mod_fixes.urn.refmap.json")
+    add(chunkIoMixins, "cross_mod_fixes.chunk_io.refmap.json")
+    config("cross_mod_fixes.deepvoid_metadata.mixins.json")
+    config("cross_mod_fixes.bumblezone_config.mixins.json")
+    config("cross_mod_fixes.vibration_interface.mixins.json")
+    config("cross_mod_fixes.optional_tinker_skins.mixins.json")
+    config("cross_mod_fixes.tcon_combat_first.mixins.json")
+    config("cross_mod_fixes.startup_abi.mixins.json")
+    config("cross_mod_fixes.moonlight_platform.mixins.json")
+    config("cross_mod_fixes.chunk_io.mixins.json")
+    config("cross_mod_fixes.registrate.mixins.json")
+    config("cross_mod_fixes.urn.mixins.json")
+    config("cross_mod_fixes.oc2r.mixins.json")
+    config("cross_mod_fixes.caravan.mixins.json")
+    config("cross_mod_fixes.incubator.mixins.json")
+    config("cross_mod_fixes.mixins.json")
+    config("cross_mod_fixes.chopping.mixins.json")
 }
 // Standard dev-module resource placement, separate from processResources to avoid a cycle.
 val syncChoppingRefmap by tasks.registering(Copy::class) {
     dependsOn(tasks.named(choppingMixins.compileJavaTaskName), tasks.named("processResources"))
     from(layout.buildDirectory.file("tmp/compileChoppingMixinsJava/compileChoppingMixinsJava-refmap.json"))
-    rename { "better_compat_fixes.chopping.refmap.json" }
+    rename { "cross_mod_fixes.chopping.refmap.json" }
     into(layout.buildDirectory.dir("resources/main"))
     doLast {
-        check(layout.buildDirectory.file("resources/main/better_compat_fixes.chopping.refmap.json").get().asFile.isFile) {
+        check(layout.buildDirectory.file("resources/main/cross_mod_fixes.chopping.refmap.json").get().asFile.isFile) {
             "Missing annotation-processor generated chopping refmap"
         }
     }
@@ -751,23 +751,23 @@ val syncChoppingRefmap by tasks.registering(Copy::class) {
 val syncCaravanRefmap by tasks.registering(Copy::class) {
     dependsOn(tasks.named(caravanMixins.compileJavaTaskName), tasks.named("processResources"))
     from(layout.buildDirectory.file("tmp/compileCaravanMixinsJava/compileCaravanMixinsJava-refmap.json"))
-    rename { "better_compat_fixes.caravan.refmap.json" }
+    rename { "cross_mod_fixes.caravan.refmap.json" }
     into(layout.buildDirectory.dir("resources/main"))
-    doLast { check(layout.buildDirectory.file("resources/main/better_compat_fixes.caravan.refmap.json").get().asFile.isFile) }
+    doLast { check(layout.buildDirectory.file("resources/main/cross_mod_fixes.caravan.refmap.json").get().asFile.isFile) }
 }
 val syncUrnRefmap by tasks.registering(Copy::class) {
     dependsOn(tasks.named(urnMixins.compileJavaTaskName), tasks.named("processResources"))
     from(layout.buildDirectory.file("tmp/compileUrnMixinsJava/compileUrnMixinsJava-refmap.json"))
-    rename { "better_compat_fixes.urn.refmap.json" }
+    rename { "cross_mod_fixes.urn.refmap.json" }
     into(layout.buildDirectory.dir("resources/main"))
-    doLast { check(layout.buildDirectory.file("resources/main/better_compat_fixes.urn.refmap.json").get().asFile.isFile) }
+    doLast { check(layout.buildDirectory.file("resources/main/cross_mod_fixes.urn.refmap.json").get().asFile.isFile) }
 }
 val syncChunkIoRefmap by tasks.registering(Copy::class) {
     dependsOn(tasks.named(chunkIoMixins.compileJavaTaskName), tasks.named("processResources"))
     from(layout.buildDirectory.file("tmp/compileChunkIoMixinsJava/compileChunkIoMixinsJava-refmap.json"))
-    rename { "better_compat_fixes.chunk_io.refmap.json" }
+    rename { "cross_mod_fixes.chunk_io.refmap.json" }
     into(layout.buildDirectory.dir("resources/main"))
-    doLast { check(layout.buildDirectory.file("resources/main/better_compat_fixes.chunk_io.refmap.json").get().asFile.isFile) }
+    doLast { check(layout.buildDirectory.file("resources/main/cross_mod_fixes.chunk_io.refmap.json").get().asFile.isFile) }
 }
 tasks.withType<JavaCompile>().configureEach {
     if (name != "compileJava" && name != choppingMixins.compileJavaTaskName && name != caravanMixins.compileJavaTaskName && name != urnMixins.compileJavaTaskName && name != chunkIoMixins.compileJavaTaskName) {
@@ -787,7 +787,7 @@ val verifyRuntimeDispenserAlias by tasks.registering {
     doLast {
         val runtimeJar = layout.buildDirectory.file("libs/${base.archivesName.get()}-$version.jar").get().asFile
         ZipFile(runtimeJar).use { zip ->
-            val mixin = zip.getEntry("com/bettercontent/bettercompatfixes/mixin/minecraft/DispenserBlockMixin.class")
+            val mixin = zip.getEntry("com/goodcontent/crossmodfixes/mixin/minecraft/DispenserBlockMixin.class")
                 ?: throw GradleException("Runtime JAR is missing DispenserBlockMixin: $runtimeJar")
             val bytecode = zip.getInputStream(mixin).use { it.readBytes() }.toString(Charsets.ISO_8859_1)
             check(bytecode.contains("Util;make(Ljava/lang/Object;Ljava/util/function/Consumer;)Ljava/lang/Object;")
@@ -808,7 +808,7 @@ val verifyRuntimeSprintBridge by tasks.registering {
         val runtimeJar = layout.buildDirectory.file("libs/${base.archivesName.get()}-$version.jar").get().asFile
         ZipFile(runtimeJar).use { zip ->
             check(zip.getEntry(
-                "com/bettercontent/bettercompatfixes/mixin/minecraft/LocalPlayerSprintMixin.class") == null) {
+                "com/goodcontent/crossmodfixes/mixin/minecraft/LocalPlayerSprintMixin.class") == null) {
                 "Runtime JAR still contains the obsolete LocalPlayer sprint injector: $runtimeJar"
             }
             for (obsolete in listOf(
@@ -819,7 +819,7 @@ val verifyRuntimeSprintBridge by tasks.registering {
                 "client/DodgeKeyConflictPolicy.class",
                 "client/DirectionalDoubleTapTracker.class"
             )) {
-                check(zip.getEntry("com/bettercontent/bettercompatfixes/$obsolete") == null) {
+                check(zip.getEntry("com/goodcontent/crossmodfixes/$obsolete") == null) {
                     "Runtime JAR still contains obsolete directional double-tap code $obsolete: $runtimeJar"
                 }
             }
@@ -827,7 +827,7 @@ val verifyRuntimeSprintBridge by tasks.registering {
                 it.name.contains("/mixin/parcool/") || it.name.contains("/mixin/epicfight/EpicParCool")
             }) { "Runtime JAR still contains ParCool movement overrides: $runtimeJar" }
 
-            val mixinConfig = zip.getEntry("better_compat_fixes.mixins.json")
+            val mixinConfig = zip.getEntry("cross_mod_fixes.mixins.json")
                 ?: throw GradleException("Runtime JAR is missing its mixin configuration: $runtimeJar")
             val mixins = zip.getInputStream(mixinConfig).use { it.readBytes() }.toString(Charsets.UTF_8)
             check(!mixins.contains("parcool", ignoreCase = true)) {
@@ -853,13 +853,13 @@ val verifyRuntimeBetterCavesBounds by tasks.registering {
             }
 
             val bounds = classBytes(
-                "com/bettercontent/bettercompatfixes/compat/BetterCavesCarvingBounds.class")
+                "com/goodcontent/crossmodfixes/compat/BetterCavesCarvingBounds.class")
             check(bounds.contains("m_151570_")) {
                 "Runtime Better Caves bounds guard does not use the reobfuscated build-height predicate: $runtimeJar"
             }
 
             val mixin = classBytes(
-                "com/bettercontent/bettercompatfixes/mixin/bettercaves/AbstractCarverMixin.class")
+                "com/goodcontent/crossmodfixes/mixin/bettercaves/AbstractCarverMixin.class")
             check(mixin.contains("com.yungnickyoung.minecraft.bettercaves.worldgen.carver.AbstractCarver")
                     && mixin.contains("carveBlock")
                     && mixin.contains("BetterCavesCarvingBounds")) {
@@ -885,7 +885,7 @@ val verifyRuntimeLostCitiesSerialization by tasks.registering {
             }
 
             val serialization = classBytes(
-                "com/bettercontent/bettercompatfixes/compat/LostCitiesC2meDhSerialization.class")
+                "com/goodcontent/crossmodfixes/compat/LostCitiesC2meDhSerialization.class")
             check(serialization.contains("lostcities")
                     && serialization.contains("lostcity")
                     && serialization.contains("c2me")
@@ -897,20 +897,20 @@ val verifyRuntimeLostCitiesSerialization by tasks.registering {
             }
 
             val config = classBytes(
-                "com/bettercontent/bettercompatfixes/config/BcFixesConfig.class")
+                "com/goodcontent/crossmodfixes/config/BcFixesConfig.class")
             check(config.contains("LostCitiesC2meDhSerialization")
                     && config.contains("dependenciesAvailable")) {
                 "Runtime Lost Cities config gate is not linked to the corrected dependency policy: $runtimeJar"
             }
 
             val chunkGenerator = classBytes(
-                "com/bettercontent/bettercompatfixes/mixin/lostcities/ChunkGeneratorMixin.class")
+                "com/goodcontent/crossmodfixes/mixin/lostcities/ChunkGeneratorMixin.class")
             val lostCityFeature = classBytes(
-                "com/bettercontent/bettercompatfixes/mixin/lostcities/LostCityFeatureMixin.class")
+                "com/goodcontent/crossmodfixes/mixin/lostcities/LostCityFeatureMixin.class")
             val sectionBounds = classBytes(
-                "com/bettercontent/bettercompatfixes/compat/LostCitiesSectionBounds.class")
+                "com/goodcontent/crossmodfixes/compat/LostCitiesSectionBounds.class")
             val chunkDriver = classBytes(
-                "com/bettercontent/bettercompatfixes/mixin/lostcities/ChunkDriverMixin.class")
+                "com/goodcontent/crossmodfixes/mixin/lostcities/ChunkDriverMixin.class")
             check(chunkGenerator.contains("shouldSerialize")
                     && chunkGenerator.contains("runSerialized")
                     && lostCityFeature.contains("shouldSerialize")
@@ -925,7 +925,7 @@ val verifyRuntimeLostCitiesSerialization by tasks.registering {
                 "Runtime Lost Cities section-cache boundary hook did not survive reobfuscation: $runtimeJar"
             }
 
-            val mixinConfig = zip.getEntry("better_compat_fixes.mixins.json")
+            val mixinConfig = zip.getEntry("cross_mod_fixes.mixins.json")
                 ?: throw GradleException("Runtime JAR is missing its mixin configuration: $runtimeJar")
             val mixins = zip.getInputStream(mixinConfig).use { it.readBytes() }.toString(Charsets.UTF_8)
             check(mixins.contains("lostcities.ChunkGeneratorMixin")
@@ -950,7 +950,7 @@ val verifyRuntimeFalloutStructureBounds by tasks.registering {
             }
 
             val bounds = classBytes(
-                "com/bettercontent/bettercompatfixes/compat/FalloutStructurePlacementBounds.class")
+                "com/goodcontent/crossmodfixes/compat/FalloutStructurePlacementBounds.class")
             check(bounds.contains("WRITABLE_ENVELOPE_BLOCKS")
                     && bounds.contains("EDGE_UPDATE_MARGIN_BLOCKS")
                     && bounds.contains("PLACEABLE_TEMPLATE_BLOCKS")
@@ -961,7 +961,7 @@ val verifyRuntimeFalloutStructureBounds by tasks.registering {
             }
 
             val mixin = classBytes(
-                "com/bettercontent/bettercompatfixes/mixin/falloutwastelands/StructureFeatureMixin.class")
+                "com/goodcontent/crossmodfixes/mixin/falloutwastelands/StructureFeatureMixin.class")
             check(mixin.contains("net.mcreator.falloutwastelands.world.features.StructureFeature")
                     && mixin.contains("m_142674_")
                     && mixin.contains("m_230328_")
@@ -969,7 +969,7 @@ val verifyRuntimeFalloutStructureBounds by tasks.registering {
                 "Runtime Fallout mixin lacks its exact reobfuscated target or placement redirect: $runtimeJar"
             }
 
-            val mixinConfig = zip.getEntry("better_compat_fixes.mixins.json")
+            val mixinConfig = zip.getEntry("cross_mod_fixes.mixins.json")
                 ?: throw GradleException("Runtime JAR is missing its mixin configuration: $runtimeJar")
             val mixins = zip.getInputStream(mixinConfig).use { it.readBytes() }.toString(Charsets.UTF_8)
             check(mixins.contains("falloutwastelands.StructureFeatureMixin")) {
@@ -992,7 +992,7 @@ val verifyRuntimeTwilightForestMazeSerialization by tasks.registering {
             }
 
             val helper = classBytes(
-                "com/bettercontent/bettercompatfixes/compat/TwilightForestMazeSerialization.class")
+                "com/goodcontent/crossmodfixes/compat/TwilightForestMazeSerialization.class")
             check(helper.contains("twilightforest")
                     && helper.contains("c2me")
                     && helper.contains("runSerialized")) {
@@ -1000,7 +1000,7 @@ val verifyRuntimeTwilightForestMazeSerialization by tasks.registering {
             }
 
             val mixin = classBytes(
-                "com/bettercontent/bettercompatfixes/mixin/twilightforest/TFMazeMixin.class")
+                "com/goodcontent/crossmodfixes/mixin/twilightforest/TFMazeMixin.class")
             check(mixin.contains("twilightforest.world.components.structures.TFMaze")
                     && mixin.contains("copyToStructure")
                     && mixin.contains("runSerialized")
@@ -1009,7 +1009,7 @@ val verifyRuntimeTwilightForestMazeSerialization by tasks.registering {
             }
 
             val strongholdMixin = classBytes(
-                "com/bettercontent/bettercompatfixes/mixin/twilightforest/ConquerableStructureMixin.class")
+                "com/goodcontent/crossmodfixes/mixin/twilightforest/ConquerableStructureMixin.class")
             check(strongholdMixin.contains("twilightforest.world.components.structures.util.ConquerableStructure")
                     && strongholdMixin.contains("KnightStrongholdStructure")
                     && strongholdMixin.contains("generateCustom")
@@ -1017,7 +1017,7 @@ val verifyRuntimeTwilightForestMazeSerialization by tasks.registering {
                 "Runtime Twilight Forest mixin lacks full Knight Stronghold generation serialization: $runtimeJar"
             }
 
-            val mixinConfig = zip.getEntry("better_compat_fixes.mixins.json")
+            val mixinConfig = zip.getEntry("cross_mod_fixes.mixins.json")
                 ?: throw GradleException("Runtime JAR is missing its mixin configuration: $runtimeJar")
             val mixins = zip.getInputStream(mixinConfig).use { it.readBytes() }.toString(Charsets.UTF_8)
             check(mixins.contains("twilightforest.TFMazeMixin")) {
@@ -1038,7 +1038,7 @@ val verifyRuntimeMonsterRoomSpawnerRecovery by tasks.registering {
         val runtimeJar = layout.buildDirectory.file("libs/${base.archivesName.get()}-$version.jar").get().asFile
         ZipFile(runtimeJar).use { zip ->
             val entry = zip.getEntry(
-                "com/bettercontent/bettercompatfixes/mixin/minecraft/MonsterRoomFeatureMixin.class")
+                "com/goodcontent/crossmodfixes/mixin/minecraft/MonsterRoomFeatureMixin.class")
                 ?: throw GradleException("Runtime JAR is missing MonsterRoomFeatureMixin: $runtimeJar")
             val bytecode = zip.getInputStream(entry).use { it.readBytes() }.toString(Charsets.ISO_8859_1)
             check(bytecode.contains("MonsterRoomFeature")
@@ -1051,7 +1051,7 @@ val verifyRuntimeMonsterRoomSpawnerRecovery by tasks.registering {
                 "Runtime dungeon correction lacks the exact failed-placement return path: $runtimeJar"
             }
 
-            val config = zip.getEntry("better_compat_fixes.mixins.json")
+            val config = zip.getEntry("cross_mod_fixes.mixins.json")
                 ?: throw GradleException("Runtime JAR is missing its mixin configuration: $runtimeJar")
             val mixins = zip.getInputStream(config).use { it.readBytes() }.toString(Charsets.UTF_8)
             check(mixins.contains("minecraft.MonsterRoomFeatureMixin")) {
@@ -1069,7 +1069,7 @@ val verifyRuntimeCreativeSearchTabMixin by tasks.registering {
         val runtimeJar = layout.buildDirectory.file("libs/${base.archivesName.get()}-$version.jar").get().asFile
         ZipFile(runtimeJar).use { zip ->
             val entry = zip.getEntry(
-                "com/bettercontent/bettercompatfixes/mixin/minecraft/CreativeModeInventoryScreenMixin.class")
+                "com/goodcontent/crossmodfixes/mixin/minecraft/CreativeModeInventoryScreenMixin.class")
                 ?: throw GradleException("Runtime JAR is missing CreativeModeInventoryScreenMixin: $runtimeJar")
             val bytecode = zip.getInputStream(entry).use { it.readBytes() }.toString(Charsets.ISO_8859_1)
             check(bytecode.contains("init")
@@ -1079,7 +1079,7 @@ val verifyRuntimeCreativeSearchTabMixin by tasks.registering {
                     && !bytecode.contains("CreativeModeTabs;tabs")) {
                 "Runtime Creative tab redirect lacks its dual mapped selectors or Forge page source: $runtimeJar"
             }
-            val config = zip.getEntry("better_compat_fixes.mixins.json")
+            val config = zip.getEntry("cross_mod_fixes.mixins.json")
                 ?: throw GradleException("Runtime JAR is missing its mixin configuration: $runtimeJar")
             val configText = zip.getInputStream(config).use { it.readBytes() }.toString(Charsets.UTF_8)
             check(!configText.contains("\"refmap\"")) {
@@ -1098,24 +1098,24 @@ val verifyRuntimeWeather2ResidentQueries by tasks.registering {
         ZipFile(runtimeJar).use { zip ->
             fun bytecode(path: String) = zip.getInputStream(zip.getEntry(path)
                 ?: throw GradleException("Runtime JAR is missing $path")).use { it.readBytes() }.toString(Charsets.ISO_8859_1)
-            val storm = bytecode("com/bettercontent/bettercompatfixes/mixin/weather2/StormObjectMixin.class")
+            val storm = bytecode("com/goodcontent/crossmodfixes/mixin/weather2/StormObjectMixin.class")
             check(storm.contains("Level;getBiome(") && storm.contains("Level;m_204166_(")
                     && storm.contains("initFirstTime") && storm.contains("tickProgression")
                     && storm.contains("Level;isLoaded(") && storm.contains("Level;m_46749_(")
                     && storm.contains("m_7131_")) {
                 "Weather2 native creation/progression wrappers lack development/production selectors or resident FULL lookup"
             }
-            check(zip.getEntry("com/bettercontent/bettercompatfixes/mixin/forgeendertech/WorldDataChunkReadinessMixin.class") == null)
-            check(bytecode("com/bettercontent/bettercompatfixes/mixin/forgeendertech/WorldDataAccessor.class").contains("pendingChunks"))
-            val seasonal = bytecode("com/bettercontent/bettercompatfixes/mixin/weather2/CoroUtilCompatibilityMixin.class")
+            check(zip.getEntry("com/goodcontent/crossmodfixes/mixin/forgeendertech/WorldDataChunkReadinessMixin.class") == null)
+            check(bytecode("com/goodcontent/crossmodfixes/mixin/forgeendertech/WorldDataAccessor.class").contains("pendingChunks"))
+            val seasonal = bytecode("com/goodcontent/crossmodfixes/mixin/weather2/CoroUtilCompatibilityMixin.class")
             check(seasonal.contains("getAdjustedTemperature") && seasonal.contains("Level;getBiome(") && seasonal.contains("Level;m_204166_(")) {
                 "CoroUtil seasonal biome wrapper lacks native entrypoint/development/production selectors"
             }
-            val queries = bytecode("com/bettercontent/bettercompatfixes/compat/Weather2LoadedChunkQueries.class")
+            val queries = bytecode("com/goodcontent/crossmodfixes/compat/Weather2LoadedChunkQueries.class")
             check(queries.contains("m_7131_") && queries.contains("m_203675_")) {
                 "Weather2 observations must retain native resident-chunk and uncached-noise calls"
             }
-            val config = bytecode("better_compat_fixes.mixins.json")
+            val config = bytecode("cross_mod_fixes.mixins.json")
             check(config.contains("weather2.WeatherUtilBlockMixin") && config.contains("weather2.StormObjectMixin")
                     && config.contains("weather2.CoroUtilCompatibilityMixin")
                     && !config.contains("forgeendertech.WorldDataChunkReadinessMixin")
@@ -1133,47 +1133,47 @@ val verifyRuntimeDeepVoidFallBoundary by tasks.registering {
         ZipFile(runtimeJar).use { zip ->
             fun bytecode(path: String) = zip.getInputStream(zip.getEntry(path)
                 ?: throw GradleException("Runtime JAR is missing $path")).use { it.readBytes() }.toString(Charsets.ISO_8859_1)
-            val mixin = bytecode("com/bettercontent/bettercompatfixes/mixin/deepvoid/IfPlayerFallsInVoidProcedureMixin.class")
+            val mixin = bytecode("com/goodcontent/crossmodfixes/mixin/deepvoid/IfPlayerFallsInVoidProcedureMixin.class")
             check(mixin.contains("IfPlayerFallsInVoidProcedure") && mixin.contains("Double;doubleValue()D")
                     && mixin.contains("DeepVoidFallBoundary") && mixin.contains("m_9236_")
                     && mixin.contains("m_141937_") && mixin.contains("require") && mixin.contains("allow")) {
                 "Deep Void fall expression lacks its native selector or production entity/height accessors"
             }
-            check(bytecode("better_compat_fixes.mixins.json").contains("deepvoid.IfPlayerFallsInVoidProcedureMixin")) {
+            check(bytecode("cross_mod_fixes.mixins.json").contains("deepvoid.IfPlayerFallsInVoidProcedureMixin")) {
                 "Runtime mixin configuration is missing actual-bottom Deep Void fall entry"
             }
-            bytecode("com/bettercontent/bettercompatfixes/compat/DeepVoidFallBoundary.class")
-            val placement = bytecode("com/bettercontent/bettercompatfixes/mixin/deepvoid/CultTemplePlacementProcedureMixin.class")
+            bytecode("com/goodcontent/crossmodfixes/compat/DeepVoidFallBoundary.class")
+            val placement = bytecode("com/goodcontent/crossmodfixes/mixin/deepvoid/CultTemplePlacementProcedureMixin.class")
             check(placement.contains("CultTemplePlacementProcedure") && placement.contains("Double;doubleValue()D")
                     && placement.contains("execute(Lnet/minecraftforge/eventbus/api/Event;Lnet/minecraft/world/level/LevelAccessor;)V")
                     && !placement.contains("lambda\$execute\$")
                     && placement.contains("m_141937_") && placement.contains("require") && placement.contains("allow")) {
                 "Deep Void template/floor opening correction must survive production reobfuscation"
             }
-            check(bytecode("better_compat_fixes.mixins.json").contains("deepvoid.CultTemplePlacementProcedureMixin"))
+            check(bytecode("cross_mod_fixes.mixins.json").contains("deepvoid.CultTemplePlacementProcedureMixin"))
             for (name in listOf("DeepVoidCompassMixin", "DeepVoidStructureManagerMixin", "DeepVoidStructureDimensionMixin")) {
-                check(bytecode("better_compat_fixes.mixins.json").contains("minecraft.$name"))
-                bytecode("com/bettercontent/bettercompatfixes/mixin/minecraft/$name.class")
+                check(bytecode("cross_mod_fixes.mixins.json").contains("minecraft.$name"))
+                bytecode("com/goodcontent/crossmodfixes/mixin/minecraft/$name.class")
             }
-            val compass = bytecode("com/bettercontent/bettercompatfixes/mixin/minecraft/DeepVoidCompassMixin.class")
+            val compass = bytecode("com/goodcontent/crossmodfixes/mixin/minecraft/DeepVoidCompassMixin.class")
             check(compass.contains("m_234954_") && compass.contains("m_234964_") && compass.contains("getCompassRotation")) {
                 "Client compass target selectors must include pinned development and production names"
             }
-            val manager = bytecode("com/bettercontent/bettercompatfixes/mixin/minecraft/DeepVoidStructureManagerMixin.class")
-            check(manager.contains("better_compat_fixes\$captureLevel")
-                    && manager.contains("better_compat_fixes\$level")
+            val manager = bytecode("com/goodcontent/crossmodfixes/mixin/minecraft/DeepVoidStructureManagerMixin.class")
+            check(manager.contains("cross_mod_fixes\$captureLevel")
+                    && manager.contains("cross_mod_fixes\$level")
                     && manager.contains("<init>") && manager.contains("RETURN")
                     && !manager.contains("f_220460_") && !manager.contains("aliases")) {
                 "Dimension bridge must capture the constructor level across named and production field mappings"
             }
-            val search = bytecode("com/bettercontent/bettercompatfixes/deepvoid/DeepVoidCompassSearch.class")
+            val search = bytecode("com/goodcontent/crossmodfixes/deepvoid/DeepVoidCompassSearch.class")
             check(search.contains("m_8431_") && search.contains("f_62315_")) {
                 "Production compass must retain asynchronous STRUCTURE_STARTS-only lookup"
             }
-            bytecode("data/better_compat_fixes/worldgen/structure/deep_void_entrance.json")
-            bytecode("data/better_compat_fixes/worldgen/structure_set/deep_void_entrances.json")
+            bytecode("data/cross_mod_fixes/worldgen/structure/deep_void_entrance.json")
+            bytecode("data/cross_mod_fixes/worldgen/structure_set/deep_void_entrances.json")
             for (kind in listOf("dimension", "dimension_type")) {
-                check(zip.getEntry("data/better_compat_fixes/$kind/deep_void_placement_test.json") == null) {
+                check(zip.getEntry("data/cross_mod_fixes/$kind/deep_void_placement_test.json") == null) {
                     "Extended-bottom placement fixture must never ship"
                 }
             }
@@ -1262,12 +1262,12 @@ val verifyRuntimePneumaticPressurizer by tasks.registering {
         ZipFile(runtimeJar).use { zip ->
             fun bytecode(path: String) = zip.getInputStream(zip.getEntry(path)
                 ?: throw GradleException("Runtime JAR is missing $path")).use { it.readBytes() }.toString(Charsets.ISO_8859_1)
-            val root = "com/bettercontent/bettercompatfixes/"
+            val root = "com/goodcontent/crossmodfixes/"
             val be = bytecode(root + "mixin/prettypipes/PressurizerBlockEntityMixin.class")
             check(be.contains("pressurizeItem") && be.contains("getCapability") && be.contains("createTierOneAirHandler")
                     && be.contains("m_183515_") && be.contains("m_142466_") && be.contains("m_7131_")
                     && be.contains("AIR_HANDLER_MACHINE_CAPABILITY") && be.contains("ENERGY")
-                    && be.contains("better_compat_fixes:pressurizer_air")) {
+                    && be.contains("cross_mod_fixes:pressurizer_air")) {
                 "Pressurizer air replacement lacks its production persistence/capability/resident-chunk targets"
             }
             val gui = bytecode(root + "mixin/prettypipes/PressurizerGuiMixin.class")
@@ -1278,7 +1278,7 @@ val verifyRuntimePneumaticPressurizer by tasks.registering {
             }
             check(!gui.contains("info.prettypipes.energy") && !gui.contains("getEnergyPercentage"))
             check(bytecode(root + "mixin/prettypipes/PressurizerContainerMixin.class").contains("PressurizerMenuAir"))
-            val config = bytecode("better_compat_fixes.mixins.json")
+            val config = bytecode("cross_mod_fixes.mixins.json")
             check(config.contains("prettypipes.PressurizerBlockEntityMixin")
                     && config.contains("prettypipes.PressurizerContainerMixin")
                     && config.contains("prettypipes.PressurizerGuiMixin"))
@@ -1296,18 +1296,18 @@ val verifyRuntimeRespawnMarkerPhysics by tasks.registering {
             fun bytes(path: String) = zip.getInputStream(zip.getEntry(path)
                 ?: throw GradleException("Runtime JAR is missing $path")).use { it.readBytes() }
                 .toString(Charsets.ISO_8859_1)
-            val root = "com/bettercontent/bettercompatfixes/"
+            val root = "com/goodcontent/crossmodfixes/"
             val hook = bytes(root + "mixin/rbp/BlockOperationSchedulerMixin.class")
             check(hook.contains("xbigellx.rbp.internal.physics.BlockOperationScheduler")
                     && hook.contains("RPBlockContext;") && hook.contains("PhysicsEngineBehaviour;")
                     && hook.contains("RespawnMarkerPhysics") && hook.contains("blockState")
                     && hook.contains("cancel")) { "Production RBP admission guard lost its native target/selector" }
             val policy = bytes(root + "compat/RespawnMarkerPhysics.class")
-            check(policy.contains("better_spawns") && policy.contains("respawn_marker")
+            check(policy.contains("scout_your_spawn") && policy.contains("respawn_marker")
                     && policy.contains("getKey") && policy.contains("m_60734_")) {
                 "Production marker identity guard lacks its native registry key or mapped block accessor"
             }
-            check(bytes("better_compat_fixes.mixins.json").contains("rbp.BlockOperationSchedulerMixin"))
+            check(bytes("cross_mod_fixes.mixins.json").contains("rbp.BlockOperationSchedulerMixin"))
         }
     }
 }
@@ -1322,7 +1322,7 @@ val verifyRuntimeSwimmingAttackPov by tasks.registering {
             fun bytes(path: String) = zip.getInputStream(zip.getEntry(path)
                 ?: throw GradleException("Runtime JAR is missing $path")).use { it.readBytes() }
                 .toString(Charsets.ISO_8859_1)
-            val root = "com/bettercontent/bettercompatfixes/"
+            val root = "com/goodcontent/crossmodfixes/"
             val hook = bytes(root + "mixin/epicfight/LocalPlayerAttackPovMixin.class")
             check(hook.contains("clientTick(Lnet/minecraftforge/event/entity/living/LivingEvent\$LivingTickEvent;)V")
                     && hook.contains("iterVisibleLayersUntilFalse(Ljava/util/function/Function;)Z")
@@ -1332,7 +1332,7 @@ val verifyRuntimeSwimmingAttackPov by tasks.registering {
                 "Production swimming attack hook lacks its native selector or scoped POV policy"
             }
             bytes(root + "client/FirstPersonPovPriority.class")
-            check(bytes("better_compat_fixes.mixins.json").contains("epicfight.LocalPlayerAttackPovMixin"))
+            check(bytes("cross_mod_fixes.mixins.json").contains("epicfight.LocalPlayerAttackPovMixin"))
             check(bytes(root + "compat/plugin/BetterContentMixinPlugin.class").contains("LocalPlayerAttackPovMixin"))
         }
     }
@@ -1349,7 +1349,7 @@ val verifyRuntimeDhOpaqueDepth by tasks.registering {
             fun bytes(path: String) = zip.getInputStream(zip.getEntry(path)
                 ?: throw GradleException("Runtime JAR is missing $path")).use { it.readBytes() }
                 .toString(Charsets.ISO_8859_1)
-            val root = "com/bettercontent/bettercompatfixes/"
+            val root = "com/goodcontent/crossmodfixes/"
             val hook = bytes(root + "mixin/oculus/DHCompatInternalMixin.class")
             check(hook.contains("net.irisshaders.iris.compat.dh.DHCompatInternal")
                     && hook.contains("getDepthTexNoTranslucent()I") && hook.contains("storedDepthTex")
@@ -1357,7 +1357,7 @@ val verifyRuntimeDhOpaqueDepth by tasks.registering {
                 "Production DH opaque-depth hook lost its target, selector or conditional policy"
             }
             bytes(root + "compat/DhOpaqueDepthPolicy.class")
-            check(bytes("better_compat_fixes.mixins.json").contains("oculus.DHCompatInternalMixin"))
+            check(bytes("cross_mod_fixes.mixins.json").contains("oculus.DHCompatInternalMixin"))
         }
     }
 }
@@ -1369,10 +1369,10 @@ val verifyRuntimeChoppingSpoilage by tasks.registering {
     doLast {
         ZipFile(layout.buildDirectory.file("libs/${base.archivesName.get()}-$version.jar").get().asFile).use { zip ->
             check(zip.entries().asSequence().none {
-                it.name.startsWith("com/bettercontent/bettercompatfixes/nativefixture/")
-                    || it.name.startsWith("com/bettercontent/bettercompatfixes/nativewitness/")
-                    || it.name == "com/bettercontent/bettercompatfixes/gametest/DispenserRegistryGameTests.class"
-                    || it.name == "better_compat_fixes.native_fixture.mixins.json"
+                it.name.startsWith("com/goodcontent/crossmodfixes/nativefixture/")
+                    || it.name.startsWith("com/goodcontent/crossmodfixes/nativewitness/")
+                    || it.name == "com/goodcontent/crossmodfixes/gametest/DispenserRegistryGameTests.class"
+                    || it.name == "cross_mod_fixes.native_fixture.mixins.json"
             }) { "Source-only native registry accessor/test/config leaked into production" }
             check(zip.entries().asSequence().none {
                 it.name.startsWith("data/farmersrespite/") || it.name.startsWith("data/the_deep_void/dimension/")
@@ -1382,7 +1382,7 @@ val verifyRuntimeChoppingSpoilage by tasks.registering {
             }
             for (entry in listOf("compat/ChoppingParticles", "compat/ChoppingProgress", "compat/SpoilageReuse",
                     "mixin/minecraft/ChoppingProgressMixin", "mixin/minecraft/ChoppingHitEffectsMixin")) {
-                check(zip.getEntry("com/bettercontent/bettercompatfixes/$entry.class") != null)
+                check(zip.getEntry("com/goodcontent/crossmodfixes/$entry.class") != null)
             }
             check(zip.entries().asSequence().none {
                 it.name.startsWith("data/starcatcher/") || it.name.contains("/rodline/") ||
@@ -1419,7 +1419,7 @@ val verifyRuntimeBackpackEquipment by tasks.registering {
             fun bytes(path: String) = zip.getInputStream(zip.getEntry(path)
                 ?: throw GradleException("Runtime JAR is missing $path")).use { it.readBytes() }
                 .toString(Charsets.ISO_8859_1)
-            val root = "com/bettercontent/bettercompatfixes/"
+            val root = "com/goodcontent/crossmodfixes/"
             val api = bytes(root + "mixin/backpackequipment/CuriosApiMixin.class")
             val handler = bytes(root + "mixin/backpackequipment/DynamicStackHandlerMixin.class")
             check(api.contains("isStackValid(Ltop/theillusivec4/curios/api/SlotContext;Lnet/minecraft/world/item/ItemStack;)Z")
@@ -1444,7 +1444,7 @@ val verifyRuntimeBackpackEquipment by tasks.registering {
                     && !bag.contains("top/theillusivec4/")) {
                 "Native armor/dispenser support must not link optional Curios classes"
             }
-            val config = bytes("better_compat_fixes.mixins.json")
+            val config = bytes("cross_mod_fixes.mixins.json")
             for (hook in listOf("CuriosApiMixin", "DynamicStackHandlerMixin", "BackpackItemMixin", "PlayerMixin")) {
                 check(config.contains("backpackequipment.$hook"))
             }
@@ -1455,9 +1455,9 @@ tasks.named("verifyFast") { dependsOn(verifyRuntimeBackpackEquipment) }
 
 // Archive-only legacy contract: no class loading, reflection, game queries or production mutation.
 fun checkLegacyAppearance(activity: ClassNode, helper: ClassNode?) {
-    val owner = "com/bettercontent/bettercompatfixes/compat/bees/ColonyAppearance"
+    val owner = "com/goodcontent/crossmodfixes/compat/bees/ColonyAppearance"
     val tag = "net/minecraft/nbt/CompoundTag"
-    val legacy = "better_compat_fixes:colony_active"
+    val legacy = "cross_mod_fixes:colony_active"
     check(helper != null && helper.name == owner) { "Missing actual colony appearance helper" }
     fun method(node: ClassNode, name: String, desc: String): MethodNode =
         checkNotNull(node.methods.singleOrNull { it.name == name && it.desc == desc }) { "Missing colony method $name$desc" }
@@ -1497,7 +1497,7 @@ val verifyRuntimeColonyEmi by tasks.registering {
         ZipFile(layout.buildDirectory.file("libs/${base.archivesName.get()}-$version.jar").get().asFile).use { zip ->
             fun bytes(path: String) = zip.getInputStream(zip.getEntry(path)
                 ?: throw GradleException("Missing colony/EMI runtime entry $path")).use { it.readBytes() }.toString(Charsets.ISO_8859_1)
-            val root = "com/bettercontent/bettercompatfixes/"
+            val root = "com/goodcontent/crossmodfixes/"
             // The positive ABI, mapping and texture checks moved with their owner.
             check(zip.entries().asSequence().none { it.name.startsWith(root + "compat/bees/") ||
                 it.name.startsWith(root + "client/bees/") || it.name.contains("/colony_bee") ||
@@ -1538,17 +1538,17 @@ val verifyRuntimeStartupAbi by tasks.registering {
     dependsOn(stageRuntimeJar)
     doLast {
         ZipFile(layout.buildDirectory.file("libs/${base.archivesName.get()}-$version.jar").get().asFile).use { zip ->
-            val name = "better_compat_fixes.startup_abi.mixins.json"
+            val name = "cross_mod_fixes.startup_abi.mixins.json"
             val manifest = zip.getInputStream(requireNotNull(zip.getEntry("META-INF/MANIFEST.MF"))).use { Manifest(it) }
             check(name in manifest.mainAttributes.getValue("MixinConfigs").split(','))
             val config = zip.getInputStream(requireNotNull(zip.getEntry(name))).reader().use { com.google.gson.JsonParser.parseReader(it).asJsonObject }
             check(config.get("required").asBoolean)
-            check(config.get("package").asString == "com.bettercontent.bettercompatfixes.mixin.startupabi")
-            check(config.get("plugin").asString == "com.bettercontent.bettercompatfixes.compat.startupabi.EpicFightServerAbiPlugin")
+            check(config.get("package").asString == "com.goodcontent.crossmodfixes.mixin.startupabi")
+            check(config.get("plugin").asString == "com.goodcontent.crossmodfixes.compat.startupabi.EpicFightServerAbiPlugin")
             check(config.getAsJsonArray("mixins").isEmpty && config.getAsJsonArray("client").isEmpty)
             check(config.getAsJsonArray("server").map { it.asString } == listOf("EpicFightCapabilitiesServerAbiMixin"))
             for (path in listOf("compat/startupabi/EpicFightServerAbi", "compat/startupabi/EpicFightServerAbiPlugin", "mixin/startupabi/EpicFightCapabilitiesServerAbiMixin"))
-                check(zip.getEntry("com/bettercontent/bettercompatfixes/$path.class") != null) { "Missing required startup ABI class $path" }
+                check(zip.getEntry("com/goodcontent/crossmodfixes/$path.class") != null) { "Missing required startup ABI class $path" }
         }
     }
 }
