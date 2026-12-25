@@ -303,7 +303,8 @@ public final class BetterContentMixinPlugin implements IMixinConfigPlugin {
                 || mixinClassName.equals("com.goodcontent.crossmodfixes.mixin.dynamictrees.JoCodeRootySoilAdmissionMixin")) {
             return hasVersion(mods, "dynamictrees", "1.20.1-1.4.11");
         }
-        if (mixinClassName.equals("com.goodcontent.crossmodfixes.mixin.dynamictrees.FellingBranchMixin")
+        if (mixinClassName.equals("com.goodcontent.crossmodfixes.mixin.dynamictrees.FalloverPayloadMixin")
+                || mixinClassName.equals("com.goodcontent.crossmodfixes.mixin.dynamictrees.FellingBranchMixin")
                 || mixinClassName.equals("com.goodcontent.crossmodfixes.mixin.dynamictrees.FellingItemStackMixin")) {
             return hasVersion(mods, "dynamictrees", "1.20.1-1.4.11");
         }

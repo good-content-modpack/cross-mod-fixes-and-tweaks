@@ -59,6 +59,7 @@
     "dynamictrees.BranchHardnessMixin",
     "dynamictrees.FellingItemStackMixin",
     "dynamictrees.FellingBranchMixin",
+    "dynamictrees.FalloverPayloadMixin",
     "dtaether.TagEntryMixin",
     "epicfight.PlayerPatchMixin",
     "epicfight.BasicAttackMixin",

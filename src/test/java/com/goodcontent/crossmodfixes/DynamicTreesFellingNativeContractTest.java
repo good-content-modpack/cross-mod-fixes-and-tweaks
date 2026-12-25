@@ -99,13 +99,24 @@ class DynamicTreesFellingNativeContractTest {
         assertTrue(skipWhenRemovalFalse, "TCon must not acquire an invented ordinary mining charge");
     }
 
+    @Test void playerCutAndFalloverKeepSeparateLeafAndTrunkHandoffs() throws Exception {
+        var branch = nativeClass("com/ferreusveritas/dynamictrees/block/branch/BranchBlock");
+        var fall = nativeClass("com/ferreusveritas/dynamictrees/entity/animation/FalloverAnimationHandler");
+        assertEquals(1, calls(method(branch, "futureBreak"), "dropTree").size());
+        assertEquals(1, calls(method(fall, "initMotion"), "standardDropLeavesPayLoad").size());
+        var drop = method(fall, "dropPayload");
+        assertTrue(calls(drop, "standardDropLeavesPayLoad").isEmpty());
+        assertEquals(1, calls(drop, "getPayload").size());
+        assertEquals("()Ljava/util/List;", calls(drop, "getPayload").get(0).desc);
+    }
+
     @Test void registrationsConfigAndProductionSelectorsStayNarrow() throws Exception {
         Path root = Path.of("src/main/java/com/goodcontent/crossmodfixes");
         String stack = Files.readString(root.resolve("mixin/dynamictrees/FellingItemStackMixin.java"));
         String branch = Files.readString(root.resolve("mixin/dynamictrees/FellingBranchMixin.java"));
         String plugin = Files.readString(root.resolve("compat/plugin/BetterContentMixinPlugin.java"));
         String mixins = Files.readString(Path.of("src/main/resources/cross_mod_fixes.mixins.json"));
-        for (String name : List.of("FellingItemStackMixin", "FellingBranchMixin")) {
+        for (String name : List.of("FellingItemStackMixin", "FellingBranchMixin", "FalloverPayloadMixin")) {
             assertTrue(plugin.contains("dynamictrees." + name));
             assertTrue(mixins.contains("dynamictrees." + name));
         }

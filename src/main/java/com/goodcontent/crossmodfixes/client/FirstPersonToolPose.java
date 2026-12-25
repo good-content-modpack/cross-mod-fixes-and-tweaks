@@ -10,6 +10,7 @@ import yesman.epicfight.api.animation.types.LinkAnimation;
 import yesman.epicfight.api.animation.types.StaticAnimation;
 import yesman.epicfight.api.asset.AssetAccessor;
 import yesman.epicfight.api.utils.math.OpenMatrix4f;
+import yesman.epicfight.api.utils.math.Vec3f;
 import yesman.epicfight.client.world.capabilites.entitypatch.player.LocalPlayerPatch;
 import yesman.epicfight.gameasset.Animations;
 
@@ -48,7 +49,9 @@ public final class FirstPersonToolPose {
 
     static void apply(OpenMatrix4f[] poses, int tool, OpenMatrix4f grip) {
         // Only the fresh first-person render array; the armature and cached pose remain shared.
-        poses[tool] = grip;
+        // The sword grip presents the back of an axe. Roll around Tool_R's local
+        // shaft, not the camera/world axes, so reach and the animated pivot stay put.
+        poses[tool] = new OpenMatrix4f(grip).rotateDeg(180.0F, Vec3f.Z_AXIS);
     }
 
     private static Pose transition(AssetAccessor<? extends DynamicAnimation> source, DynamicAnimation link,

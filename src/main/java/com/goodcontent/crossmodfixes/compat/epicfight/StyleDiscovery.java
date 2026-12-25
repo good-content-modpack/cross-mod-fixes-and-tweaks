@@ -18,7 +18,7 @@ import yesman.epicfight.world.capabilities.entitypatch.player.ServerPlayerPatch;
 
 /** Capture the native style before combat, but only credit damaging hits. */
 public final class StyleDiscovery {
-    private record Attack(StyleCatalogue.Entry entry, ItemStack weapon, long started) {}
+    private record Attack(StyleCatalogue.Entry entry, ItemStack weapon, ItemStack secondary, long started) {}
     private static final WeakHashMap<ServerPlayerPatch, Attack> ATTACKS = new WeakHashMap<>();
 
     private StyleDiscovery() {}
@@ -36,28 +36,39 @@ public final class StyleDiscovery {
         if (capability == null || capability.isEmpty()) return;
         var entry = StyleCatalogue.observe(patch, held, capability);
         if (entry != null && !StyleState.learned(player, patch).contains(entry.id())) {
-            ATTACKS.put(patch, new Attack(entry, player.getItemInHand(hand), player.level().getGameTime()));
+            var secondary = hand == InteractionHand.MAIN_HAND ? player.getOffhandItem() : player.getMainHandItem();
+            ATTACKS.put(patch, new Attack(entry, player.getItemInHand(hand), secondary, player.level().getGameTime()));
         }
     }
 
     static void damage(LivingDamageEvent event) {
-        if (!(event.getAmount() > 0) || !(event.getSource() instanceof EpicFightDamageSource source)
-                || !(source.getDirectEntity() instanceof ServerPlayer player) || source.getEntity() != player
-                || !source.isBasicAttack() || source.getAnimation() == null) return;
+        var damage = event.getSource();
+        if (!(event.getAmount() > 0) || !(damage.getDirectEntity() instanceof ServerPlayer player)
+                || damage.getEntity() != player) return;
+        var patch = EpicFightCapabilities.getServerPlayerPatch(player);
+        if (patch == null) return;
+        // Some tools construct their own player damage source inside PlayerPatch.attack.
+        // Only use the synchronous EF attack context, never a recently played animation.
+        var source = damage instanceof EpicFightDamageSource epic ? epic
+                : damage.is(net.minecraft.world.damagesource.DamageTypes.PLAYER_ATTACK)
+                        ? patch.getEpicFightDamageSource() : null;
+        if (source == null || !source.isBasicAttack() || source.getAnimation() == null) return;
         var target = event.getEntity();
         if (target.isAlliedTo(player)) return;
         boolean hostile = target instanceof Enemy && !(target instanceof NeutralMob);
         if (!hostile && !(target instanceof Mob mob && mob.getTarget() == player)) return;
 
-        var patch = EpicFightCapabilities.getServerPlayerPatch(player);
         var attack = ATTACKS.get(patch);
         if (attack == null || player.level().getGameTime() - attack.started() > 100
                 || !StyleState.selected(player, patch).isEmpty()) return;
         // During damage EF places the striking stack in the physical main hand, even
         // for mirrored attacks. A secondary strike leaves the leader in the other hand.
-        var weapon = patch.getAttackingHand() == InteractionHand.OFF_HAND
-                ? player.getOffhandItem() : player.getMainHandItem();
-        if (weapon != attack.weapon()) return;
+        // EF 20.15.5's server animator can return null from getAttackingHand:
+        // findFor checks the accessor class. Confirm the swap by both stack identities.
+        var phase = patch.getAttackingHand();
+        boolean secondary = phase == InteractionHand.OFF_HAND || (phase == null
+                && player.getOffhandItem() == attack.weapon() && player.getMainHandItem() == attack.secondary());
+        if ((secondary ? player.getOffhandItem() : player.getMainHandItem()) != attack.weapon()) return;
         var entry = attack.entry();
         var motion = source.getAnimation().registryName();
         if (motion == null || !entry.animations().contains(motion)) return;

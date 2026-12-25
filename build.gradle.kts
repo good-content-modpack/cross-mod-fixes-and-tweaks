@@ -656,10 +656,18 @@ tasks.matching { it.name == "runGameTestServer" }.configureEach {
             val packs = (project.extra["bcNativeGameTestDirectory"] as java.io.File).resolve("world/datapacks")
             val pack = file("../../good-content-modpack")
             val movesets = "data/epicfighttinkercompat/tinkering/tags/modifiers/moveset.json"
-            pack.resolve("datapacks/tinker_missing_addons/pack.mcmeta").copyTo(packs.resolve("tinker_missing_addons/pack.mcmeta"))
+            fun stageFilter(name: String) {
+                val source = pack.resolve("datapacks/$name")
+                // Global Packs skips metadata-only directories, unlike vanilla world/datapacks.
+                check(source.resolve("data").walkTopDown().any { it.isFile }) {
+                    "$name needs a shippable data/ directory for Global Packs discovery"
+                }
+                source.copyRecursively(packs.resolve(name))
+            }
+            stageFilter("tinker_missing_addons")
             pack.resolve("kubejs/$movesets").copyTo(packs.resolve("tinker_missing_addons/$movesets"))
             if (!nativeMovesetControl) {
-                pack.resolve("datapacks/fighting_styles/pack.mcmeta").copyTo(packs.resolve("fighting_styles/pack.mcmeta"))
+                stageFilter("fighting_styles")
             }
         }
         val beesPresent = configurations.runtimeClasspath.get().files.any { file ->

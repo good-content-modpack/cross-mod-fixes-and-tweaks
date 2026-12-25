@@ -5,6 +5,7 @@ import com.goodcontent.crossmodfixes.compat.TconCombatFirstEvents;
 import com.goodcontent.crossmodfixes.compat.TconCombatFirstPolicy;
 import com.goodcontent.crossmodfixes.compat.epicfight.StyleCatalogue;
 import com.goodcontent.crossmodfixes.compat.epicfight.StyleCombat;
+import com.goodcontent.crossmodfixes.compat.epicfight.StyleDiscovery;
 import com.goodcontent.crossmodfixes.compat.epicfight.StyleState;
 import com.goodcontent.crossmodfixes.compat.tconcombat.TconCombatFirstIntegration;
 import com.mojang.authlib.GameProfile;
@@ -94,7 +95,27 @@ public final class TconCombatFirstGameTests {
         }
         checkMovesetRecipes(helper);
         checkStyleTeachers(helper, player);
+        checkDiscoveryHit(helper, new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.IRON_SWORD), 1, InteractionHand.OFF_HAND);
+        checkDiscoveryHit(helper, tool("tconstruct:battlesign"), ItemStack.EMPTY, 0, InteractionHand.MAIN_HAND);
         helper.succeed();
+    }
+
+    private static void checkDiscoveryHit(GameTestHelper helper, ItemStack leader, ItemStack other,
+                                          int index, InteractionHand hand) {
+        var player = FakePlayerFactory.get(helper.getLevel(), new GameProfile(UUID.randomUUID(), "style_hit"));
+        player.setItemInHand(InteractionHand.MAIN_HAND, leader);
+        player.setItemInHand(InteractionHand.OFF_HAND, other);
+        var patch = EpicFightCapabilities.getServerPlayerPatch(player);
+        var capability = patch.getHoldingItemCapability(InteractionHand.MAIN_HAND);
+        var entry = StyleCatalogue.observe(patch, leader, capability);
+        var motion = capability.getAutoAttackMotion(patch).get(index);
+        var victim = net.minecraft.world.entity.EntityType.HUSK.create(helper.getLevel());
+        StyleDiscovery.observeAttackStart(patch);
+        patch.attack(patch.getDamageSource(motion, hand), victim, hand);
+        helper.assertTrue(victim.getHealth() < victim.getMaxHealth(), "No damage from " + motion.registryName());
+        var hits = player.getPersistentData().getCompound(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG)
+                .getCompound("cross_mod_fixes.epicfight_moveset_hits").getCompound(entry.id());
+        helper.assertTrue(hits.getBoolean(motion.registryName().toString()), "Uncredited hit: " + motion.registryName());
     }
 
     private static void checkMovesetRecipes(GameTestHelper helper) {

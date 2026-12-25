@@ -25,10 +25,16 @@ class FirstPersonToolPoseTest {
                     var original = OpenMatrix4f.importFromMojangMatrix(hand);
                     var poses = new OpenMatrix4f[] {original, original};
                     var grip = handAt(epic, clip, frame);
-                    FirstPersonToolPose.apply(poses, 1, OpenMatrix4f.importFromMojangMatrix(grip));
+                    var sampled = OpenMatrix4f.importFromMojangMatrix(grip);
+                    FirstPersonToolPose.apply(poses, 1, sampled);
                     assertSame(original, poses[0]);
                     assertEquals(hand, OpenMatrix4f.exportToMojangMatrix(original));
-                    assertEquals(grip, OpenMatrix4f.exportToMojangMatrix(poses[1]));
+                    assertEquals(grip, OpenMatrix4f.exportToMojangMatrix(sampled));
+                    var corrected = OpenMatrix4f.exportToMojangMatrix(poses[1]);
+                    assertTrue(corrected.equals(new Matrix4f(grip).rotateZ((float) Math.PI), 0.00001F));
+                    assertEquals(grip.getTranslation(new Vector3f()), corrected.getTranslation(new Vector3f()));
+                    assertTrue(grip.transformDirection(new Vector3f(0, 0, 1)).equals(
+                            corrected.transformDirection(new Vector3f(0, 0, 1)), 0.00001F));
                     for (String tool : List.of("pickaxe", "hand_axe")) {
                         var head = ImageIO.read(tcon.getInputStream(tcon.getEntry(
                                 "assets/tconstruct/textures/item/tool/" + tool + "/head_tconstruct_iron.png")));

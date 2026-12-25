@@ -87,6 +87,9 @@ public final class BetterContentFixes {
         modEventBus.addListener(this::onRegisterGameTests);
         MinecraftForge.EVENT_BUS.register(FarmlandTrampleProtection.class);
         MinecraftForge.EVENT_BUS.register(AmbientSurfaceSpawnControl.class);
+        if (ModList.get().isLoaded("dynamicwaters") && ModList.get().isLoaded("thalassophobia")) {
+            MinecraftForge.EVENT_BUS.register(com.goodcontent.crossmodfixes.compat.RiverFishSpawns.class);
+        }
         MinecraftForge.EVENT_BUS.register(FluidMixBlocker.class);
         MinecraftForge.EVENT_BUS.register(DecorativeVegetationTrample.class);
         MinecraftForge.EVENT_BUS.register(ExtendedItemPickup.class);
