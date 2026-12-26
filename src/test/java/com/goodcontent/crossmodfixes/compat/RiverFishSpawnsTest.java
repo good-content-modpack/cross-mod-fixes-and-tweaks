@@ -5,6 +5,33 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class RiverFishSpawnsTest {
+    @Test void blockLightButNotSkyLightProtectsUnderwaterSpawns() {
+        assertSame(net.minecraft.world.level.LightLayer.BLOCK, RiverPredators.SPAWN_LIGHT);
+        assertTrue(RiverPredators.unlit(0));
+        for (int light = 1; light <= 15; light++) assertFalse(RiverPredators.unlit(light));
+    }
+
+    @Test void refillChecksAreStaggeredEveryTenTicks() {
+        for (int tick = 0; tick < 40; tick++) {
+            assertEquals(tick % 10 == 0, RiverPredators.refillDue(tick, 10));
+            assertEquals(tick % 10 == 9, RiverPredators.refillDue(tick, 11));
+        }
+    }
+
+    @Test void onlyMegapiranhasRefillEveryVacancyUpToTwenty() {
+        var fish = new ResourceLocation("thalassophobia:megapiranha");
+        var croc = new ResourceLocation("thalassophobia:crocodile");
+        assertEquals(20, RiverPredators.maximum(fish));
+        assertEquals(0, RiverPredators.maximum(croc));
+        for (int count = 0; count <= 41; count++) {
+            assertEquals(0, RiverPredators.missing(croc, count));
+            int size = RiverPredators.missing(fish, count);
+            if (count >= 20) assertEquals(0, size);
+            else assertEquals(20, count + size);
+        }
+        assertEquals(0, RiverPredators.missing(new ResourceLocation("thalassophobia:leech"), 0));
+    }
+
     @Test void requiresTwoWaterBlocksIncludingAnActualDynamicRiver() {
         var river = new ResourceLocation("dynamicwaters:river_water");
         var water = new ResourceLocation("minecraft:water");
@@ -16,9 +43,9 @@ class RiverFishSpawnsTest {
         assertFalse(RiverFishSpawns.riverColumn(new ResourceLocation("minecraft:stone"), river));
     }
 
-    @Test void onlyApprovedRiverFishGetSmallSchools() {
+    @Test void onlyApprovedRiverFishGetPlacementRepairAndMegapiranhasKeepNativeMaximum() {
         assertEquals(3, RiverFishSpawns.limit(new ResourceLocation("thalassophobia:catfish")));
-        assertEquals(2, RiverFishSpawns.limit(new ResourceLocation("thalassophobia:megapiranha")));
+        assertEquals(20, RiverFishSpawns.limit(new ResourceLocation("thalassophobia:megapiranha")));
         assertEquals(1, RiverFishSpawns.limit(new ResourceLocation("thalassophobia:alligator_gar")));
         for (String excluded : new String[]{"thalassophobia:leech", "thalassophobia:bull_shark",
                 "thalassophobia:big_catfish", "untamedwilds:catfish", "minecraft:salmon"}) {

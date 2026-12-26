@@ -15,6 +15,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.RotatedPillarBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraftforge.common.util.BlockSnapshot;
@@ -36,18 +37,17 @@ public final class FallenTrunk {
         var cut = data.getBranchBlockState(0);
         if (cut == null || !(cut.getBlock() instanceof BranchBlock branch)) return drops;
         var log = branch.getPrimitiveLog().orElse(null);
-        if (!(log instanceof RotatedPillarBlock) || drops.stream().noneMatch(stack -> stack.is(log.asItem()))) {
-            return drops;
-        }
+        // The branch determines the wood, even when the cut generated no log items.
+        if (!(log instanceof RotatedPillarBlock)) return drops;
 
         var line = line(tree.position(), data.toolDir, data.getBranchRadius(0), tree.getXRot(), tree.getYRot());
         var state = log.defaultBlockState().setValue(RotatedPillarBlock.AXIS, line.axis());
         List<Packet<ClientGamePacketListener>> updates = new ArrayList<>();
-        for (int i = 0; i < data.trunkHeight; i++) {
-            var pos = line.cell(i);
+        for (var pos : line.alignedCells(data.trunkHeight)) {
             if (!level.isInWorldBounds(pos) || !level.getWorldBorder().isWithinBounds(pos)
                     || !level.hasChunkAt(pos) || !level.mayInteract(player, pos)
-                    || !level.isEmptyBlock(pos) || !level.isUnobstructed(state, pos, CollisionContext.empty())) continue;
+                    || !canReplace(level.getBlockState(pos))
+                    || !level.isUnobstructed(state, pos, CollisionContext.empty())) continue;
             // setBlock alone doesn't emit the placement event used by RBP and protection mods.
             var before = BlockSnapshot.create(level.dimension(), level, pos);
             if (!level.setBlock(pos, state, Block.UPDATE_ALL)) continue;
@@ -65,9 +65,25 @@ public final class FallenTrunk {
         return drops.stream().filter(stack -> !stack.is(log.asItem())).toList();
     }
 
+    static boolean canReplace(BlockState state) {
+        return state.isAir() || (state.canBeReplaced() && !state.isSolid() && !state.hasBlockEntity()
+                && state.getFluidState().isEmpty());
+    }
+
     record Line(Vec3 first, Vec3 step) {
         BlockPos cell(int index) { return BlockPos.containing(first.add(step.scale(index))); }
         Direction.Axis axis() { return Direction.getNearest(step.x, step.y, step.z).getAxis(); }
+
+        // Only the grain snaps to an axis. Follow the rendered trunk from its cut end
+        // to the tip; neighboring centres can land in the same cell on a diagonal.
+        List<BlockPos> alignedCells(int height) {
+            List<BlockPos> cells = new ArrayList<>();
+            for (int i = 0; i < height; i++) {
+                var pos = cell(i);
+                if (cells.isEmpty() || !pos.equals(cells.get(cells.size() - 1))) cells.add(pos);
+            }
+            return cells;
+        }
     }
 
     // DT 1.4.11 FalloverAnimationHandler.renderTransform: rotate about the cut's outer edge,

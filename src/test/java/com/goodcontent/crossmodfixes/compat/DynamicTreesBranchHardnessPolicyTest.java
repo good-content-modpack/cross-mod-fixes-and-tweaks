@@ -1,6 +1,9 @@
 package com.goodcontent.crossmodfixes.compat;
 
 import org.junit.jupiter.api.Test;
+import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.FieldInsnNode;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -24,6 +27,26 @@ class DynamicTreesBranchHardnessPolicyTest {
         assertEquals(2.0F, DynamicTreesBranchHardnessPolicy.resolve(Float.POSITIVE_INFINITY));
     }
 
+    private static ClassNode branchClass(String name) throws Exception {
+        String path = "/com/ferreusveritas/dynamictrees/block/branch/" + name + ".class";
+        try (var stream = DynamicTreesBranchHardnessPolicyTest.class.getResourceAsStream(path)) {
+            var node = new ClassNode();
+            new ClassReader(stream).accept(node, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+            return node;
+        }
+    }
+
+    @Test
+    void targetsTheRadiusScalingOverrideInheritedByThickTrunks() throws Exception {
+        var basic = branchClass("BasicBranchBlock");
+        var thick = branchClass("ThickBranchBlock");
+        var hardness = basic.methods.stream().filter(m -> m.name.equals("getHardness")).findFirst().orElseThrow();
+        assertTrue(java.util.Arrays.stream(hardness.instructions.toArray()).anyMatch(instruction ->
+                instruction instanceof FieldInsnNode field && field.name.equals("TREE_HARDNESS_MULTIPLIER")));
+        assertEquals(basic.name, thick.superName);
+        assertTrue(thick.methods.stream().noneMatch(m -> m.name.equals(hardness.name) && m.desc.equals(hardness.desc)));
+    }
+
     @Test
     void pinnedDynamicTreesBranchMixinUsesFamilyPrimitiveLogAndIsRegistered() throws Exception {
         Path root = Path.of(".");
@@ -36,6 +59,8 @@ class DynamicTreesBranchHardnessPolicyTest {
                 "src/main/java/com/goodcontent/crossmodfixes/config/BcFixesConfig.java"));
         String pinnedMod = Files.readString(root.resolve("../../good-content-modpack/mods/dynamictrees.pw.toml"));
 
+        assertTrue(mixin.contains("@Mixin(value = BasicBranchBlock.class"));
+        assertTrue(mixin.contains("@Inject(method = \"getHardness\""));
         assertTrue(mixin.contains("!BcFixesConfig.dynamicTreesSpeciesHardness()"));
         assertTrue(mixin.contains("getFamily(state, level, pos)"));
         assertTrue(mixin.contains("getPrimitiveLog()"));

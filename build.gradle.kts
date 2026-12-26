@@ -400,6 +400,7 @@ dependencies {
     // Typed client-only optional tooltip adapters; neither provider is packaged here.
     compileOnly(fg.deobf("curse.maven:blood-magic-224791:8516586"))
     compileOnly(fg.deobf("curse.maven:ars-nouveau-401955:6688854"))
+    compileOnly(fg.deobf("curse.maven:applied-energistics-2-223794:9357405"))
     runtimeOnly(fg.deobf("curse.maven:pneumaticcraft-repressurized-281849:8411196"))
     runtimeOnly(fg.deobf(project.extra["bcFuelSdkAdpotherCoordinate"] as String))
     compileOnly(fg.deobf("curse.maven:forgeendertech-244844:9919349"))

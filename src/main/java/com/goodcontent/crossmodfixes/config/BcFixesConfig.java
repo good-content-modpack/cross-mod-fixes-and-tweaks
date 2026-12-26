@@ -112,7 +112,7 @@ public final class BcFixesConfig {
         DYNAMIC_TREES_SPECIES_HARDNESS = builder
                 .comment(
                         "Makes each Dynamic Trees branch use the destroy hardness of its family's native primitive log.",
-                        "This preserves wood-species mining differences shared with native log felling instead of Dynamic Trees' global 2.0 hardness.",
+                        "The initial cut uses one matching log's hardness instead of scaling with trunk radius. Does not change tool wear.",
                         "Disable to restore Dynamic Trees' default branch hardness.")
                 .define("speciesHardness", true);
         DYNAMIC_TREES_FELLING_DURABILITY_MULTIPLIER = builder

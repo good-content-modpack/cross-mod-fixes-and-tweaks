@@ -107,6 +107,13 @@ public final class BetterContentMixinPlugin implements IMixinConfigPlugin {
     @Override
     public boolean shouldApplyMixin(final String targetClassName, final String mixinClassName) {
         final LoadingModList mods = FMLLoader.getLoadingModList();
+        if (mixinClassName.startsWith("com.goodcontent.crossmodfixes.mixin.ae2.")) {
+            if (!hasMods(mods, "ae2", "ars_nouveau")) return false;
+            if (!hasVersion(mods, "ae2", "15.4.12") || !hasVersion(mods, "ars_nouveau", "4.12.7")) {
+                throw new IllegalStateException("Revalidate ME Source accounting against AE2 and Ars Nouveau before upgrading");
+            }
+            return true;
+        }
         if (mixinClassName.endsWith(".c2me.StorageThreadPendingReadMixin")) {
             return hasVersion(mods, "c2me_rewrites_chunkio", "0.2.0+alpha.13");
         }

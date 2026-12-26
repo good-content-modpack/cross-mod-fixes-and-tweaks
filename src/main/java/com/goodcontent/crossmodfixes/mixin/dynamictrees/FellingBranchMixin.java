@@ -25,7 +25,7 @@ abstract class FellingBranchMixin {
             require = 1, allow = 1)
     private FallingTreeEntity crossmod$markPlayerCut(FallingTreeEntity tree, @Local(argsOnly = true) LivingEntity cutter) {
         if (tree != null && cutter instanceof ServerPlayer player && !(player instanceof FakePlayer)
-                && !player.isCreative() && !player.isSpectator()) {
+                && !player.isSpectator()) {
             tree.getPersistentData().putUUID(FallenTrunk.CUTTER, player.getUUID());
         }
         return tree;

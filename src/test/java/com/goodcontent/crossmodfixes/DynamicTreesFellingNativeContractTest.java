@@ -110,6 +110,18 @@ class DynamicTreesFellingNativeContractTest {
         assertEquals("()Ljava/util/List;", calls(drop, "getPayload").get(0).desc);
     }
 
+    @Test void creativeCutsAreMarkedAndLogPlacementDoesNotRequireItemLoot() throws Exception {
+        var marker = method(nativeClass("com/goodcontent/crossmodfixes/mixin/dynamictrees/FellingBranchMixin"),
+                "crossmod$markPlayerCut");
+        assertTrue(calls(marker, "isCreative").isEmpty());
+        assertEquals(1, calls(marker, "isSpectator").size());
+        assertEquals(1, calls(marker, "putUUID").size());
+        var place = method(nativeClass("com/goodcontent/crossmodfixes/compat/FallenTrunk"), "place");
+        assertEquals(1, calls(place, "getPrimitiveLog").size());
+        assertTrue(place.instructions.indexOf(calls(place, "setBlock").get(0))
+                < place.instructions.indexOf(calls(place, "stream").get(0)), "Filter loot only after placing the trunk");
+    }
+
     @Test void registrationsConfigAndProductionSelectorsStayNarrow() throws Exception {
         Path root = Path.of("src/main/java/com/goodcontent/crossmodfixes");
         String stack = Files.readString(root.resolve("mixin/dynamictrees/FellingItemStackMixin.java"));

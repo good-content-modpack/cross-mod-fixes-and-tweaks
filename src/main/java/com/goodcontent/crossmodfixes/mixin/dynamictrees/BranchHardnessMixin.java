@@ -3,7 +3,7 @@ package com.goodcontent.crossmodfixes.mixin.dynamictrees;
 import com.goodcontent.crossmodfixes.compat.DynamicTreesBranchHardnessPolicy;
 import com.goodcontent.crossmodfixes.config.BcFixesConfig;
 import com.ferreusveritas.dynamictrees.block.branch.BranchBlock;
-import com.ferreusveritas.dynamictrees.block.BlockWithDynamicHardness;
+import com.ferreusveritas.dynamictrees.block.branch.BasicBranchBlock;
 import com.ferreusveritas.dynamictrees.tree.family.Family;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.BlockGetter;
@@ -14,9 +14,10 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-@Mixin(value = BlockWithDynamicHardness.class, remap = false)
+// BasicBranchBlock overrides the base implementation with radius scaling. Thick branches inherit it.
+@Mixin(value = BasicBranchBlock.class, remap = false)
 abstract class BranchHardnessMixin {
-    @Inject(method = "getHardness", at = @At("HEAD"), cancellable = true, remap = false)
+    @Inject(method = "getHardness", at = @At("HEAD"), cancellable = true, remap = false, require = 1, allow = 1)
     private void betterContent$inheritPrimitiveLogHardness(
             final BlockState state,
             final BlockGetter level,
@@ -33,7 +34,8 @@ abstract class BranchHardnessMixin {
             return;
         }
 
-        final Block primitiveLog = family.getPrimitiveLog().orElse(null);
+        final Block primitiveLog = (branch.isStrippedBranch() ? family.getPrimitiveStrippedLog() : family.getPrimitiveLog())
+                .orElse(null);
         if (primitiveLog == null) {
             return;
         }

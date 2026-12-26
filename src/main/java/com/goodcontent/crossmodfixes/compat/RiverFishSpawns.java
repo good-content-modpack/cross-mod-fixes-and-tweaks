@@ -17,14 +17,13 @@ import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.registries.ForgeRegistries;
 
-/** Keep Dynamic Waters' river list and weights. Only repair the three fish whose
- * placement predicate requires two literal vanilla water blocks. */
+/** Repair literal-water placement and retain native megapiranha school rolls. */
 public final class RiverFishSpawns {
-    private static final ResourceLocation RIVER = new ResourceLocation("dynamicwaters", "river_water");
+    static final ResourceLocation RIVER = new ResourceLocation("dynamicwaters", "river_water");
     private static final ResourceLocation WATER = new ResourceLocation("minecraft", "water");
     private static final Map<ResourceLocation, Integer> LIMITS = Map.of(
             new ResourceLocation("thalassophobia", "catfish"), 3,
-            new ResourceLocation("thalassophobia", "megapiranha"), 2,
+            RiverPredators.PIRANHA, 20,
             new ResourceLocation("thalassophobia", "alligator_gar"), 1);
     // NaturalSpawner checks membership again by identity for each candidate in a school.
     private static final Map<SpawnerData, SpawnerData> SCHOOLS = Collections.synchronizedMap(new WeakHashMap<>());
@@ -43,6 +42,16 @@ public final class RiverFishSpawns {
     private static boolean riverColumn(LevelAccessor level, BlockPos pos) {
         return level != null && riverColumn(ForgeRegistries.BLOCKS.getKey(level.getBlockState(pos).getBlock()),
                 ForgeRegistries.BLOCKS.getKey(level.getBlockState(pos.above()).getBlock()));
+    }
+
+    @SubscribeEvent
+    public static void replenish(net.minecraftforge.event.TickEvent.LevelTickEvent event) {
+        RiverPredators.replenish(event);
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void cap(MobSpawnEvent.PositionCheck event) {
+        RiverPredators.cap(event);
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)

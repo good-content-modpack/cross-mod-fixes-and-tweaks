@@ -61,6 +61,27 @@ public final class DynamicTreesFellingWearGameTests {
     }
 
     @GameTest(templateNamespace = BetterContentFixes.MOD_ID, template = "empty", batch = "cross_mod_fixes_felling_wear")
+    public static void initialCutMatchesOneLogRegardlessOfRadius(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(2, 2, 2));
+        var player = player(helper);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_AXE));
+        var branch = oakBranch();
+        var log = branch.getPrimitiveLog().orElseThrow().defaultBlockState();
+        level.setBlockAndUpdate(pos, log);
+        float expected = log.getDestroyProgress(player, level, pos);
+        helper.assertTrue(expected > 0, "Reference log must be mineable");
+        for (int radius : new int[]{2, 4, 8}) {
+            level.setBlockAndUpdate(pos, branch.getStateForRadius(radius));
+            var state = level.getBlockState(pos);
+            helper.assertTrue(state.is(branch) && branch.getRadius(state) == radius, "Missing branch r=" + radius);
+            float actual = state.getDestroyProgress(player, level, pos);
+            helper.assertTrue(actual == expected, "Initial cut r=" + radius + " log=" + expected + " branch=" + actual);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = BetterContentFixes.MOD_ID, template = "empty", batch = "cross_mod_fixes_felling_wear")
     public static void ordinaryAndTinkersNativeChargesScaleWithoutAnInventedFloor(GameTestHelper helper) {
         int originalMultiplier = BcFixesConfig.DYNAMIC_TREES_FELLING_DURABILITY_MULTIPLIER.get();
         var originalMode = DTConfigs.AXE_DAMAGE_MODE.get();

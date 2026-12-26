@@ -19,19 +19,51 @@ class FallenTrunkTest {
         }
     }
 
+    @Test void tiltedLogsFollowTheCutEndAndRiseOverTheLedgeWithAlignedGrain() {
+        var origin = new Vec3(-22.5, 160, -10.5);
+        for (Direction tool : Direction.Plane.HORIZONTAL) {
+            var line = FallenTrunk.line(origin, tool, 8, -73 * tool.getStepZ(), -73 * tool.getStepX());
+            var row = line.alignedCells(8);
+            assertEquals(8, row.size());
+            assertEquals(tool.getAxis(), line.axis());
+            assertEquals(line.cell(0), row.get(0));
+            assertEquals(line.cell(7), row.get(7));
+            int[] rise = {0, 0, 1, 1, 1, 2, 2, 2};
+            for (int i = 0; i < row.size(); i++) {
+                assertEquals(BlockPos.containing(origin).relative(tool.getOpposite(), i + 1).above(rise[i]), row.get(i));
+            }
+        }
+    }
+
+    @Test void shorterProjectionDoesNotRepeatCellsOrExtendTheTip() {
+        var line = FallenTrunk.line(new Vec3(0.5, 64, 0.5), Direction.WEST, 8, 0, 50);
+        var row = line.alignedCells(12);
+        assertEquals(line.cell(4), line.cell(5));
+        assertEquals(11, row.size());
+        assertEquals(row.size(), row.stream().distinct().count());
+        assertEquals(line.cell(0), row.get(0));
+        assertEquals(line.cell(11), row.get(row.size() - 1));
+        for (int i = 0; i < 12; i++) assertTrue(row.contains(line.cell(i)));
+    }
+
     @Test void tiltedTrunkCentresMatchTheRenderMatrixIncludingRadiusAndFallingOrigin() {
         var origin = new Vec3(8.5, 61.75, -12.5);
+        for (int angle : new int[]{0, 7, 24, 45, 67, 88, 103})
         for (Direction tool : Direction.Plane.HORIZONTAL) for (int radius : new int[]{3, 8, 15}) {
-            int pitch = -67 * tool.getStepZ(), yaw = -67 * tool.getStepX();
+            int pitch = -angle * tool.getStepZ(), yaw = -angle * tool.getStepX();
             var line = FallenTrunk.line(origin, tool, radius, pitch, yaw);
             double x = tool.getStepX() * radius / 16.0, z = tool.getStepZ() * radius / 16.0;
             var model = new Matrix4d().translation(origin.x, origin.y, origin.z).translate(-x, 0, -z)
                     .rotateZ(Math.toRadians(-yaw)).rotateX(Math.toRadians(pitch))
                     .translate(x, 0, z).translate(-0.5, 0, -0.5);
+            var expected = new java.util.LinkedHashSet<BlockPos>();
             for (int i = 0; i < 12; i++) {
                 var centre = model.transformPosition(new Vector3d(0.5, i + 0.5, 0.5));
-                assertEquals(BlockPos.containing(centre.x, centre.y, centre.z), line.cell(i));
+                var pos = BlockPos.containing(centre.x, centre.y, centre.z);
+                assertEquals(pos, line.cell(i));
+                expected.add(pos);
             }
+            assertEquals(java.util.List.copyOf(expected), line.alignedCells(12));
         }
     }
 }

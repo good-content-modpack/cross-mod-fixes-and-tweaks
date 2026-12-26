@@ -5,6 +5,8 @@
   "plugin": "com.goodcontent.crossmodfixes.compat.plugin.BetterContentMixinPlugin",
   "compatibilityLevel": "JAVA_17",
   "mixins": [
+    "ae2.SourceEnergyMixin",
+    "ae2.ChestSourceMixin",
     "dynamicwaters.LivingCurrentMixin",
     "dynamicwaters.RiverGenerationMixin",
     "minecraft.WaterMaskMixin",
