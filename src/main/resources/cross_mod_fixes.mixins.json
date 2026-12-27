@@ -78,6 +78,7 @@
     "fowlplay.TargetingUtilsMixin",
     "hyle.BiomeInjectorMixin",
     "hyle.RoughNoiseSamplerMixin",
+    "hyle.SecondaryNoiseSamplerMixin",
     "hyle.StoneReplacerMixin",
     "iceandfire.GorgonTempleProcessorMixin",
     "iceandfire.DeathWormTerrainMixin",
