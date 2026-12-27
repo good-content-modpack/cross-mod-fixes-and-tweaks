@@ -311,6 +311,9 @@ dependencies {
             "d6ff0cf67b4aa94e176593eaa07d7479fb8ed07303c8e5c0833d2d74a2e5a674") { "Unexpected Dynamic Waters JAR" }
         compileOnly(files(waters))
     } else compileOnly("curse.maven:dynamic-waters-1505834:9876393") { isTransitive = false }
+    // The wheel capacity GameTest exercises the joint Create + Dynamic Waters mixin.
+    // Its provider must be present on the game-test runtime, never bundled in our jar.
+    add(nativeFixture.runtimeOnlyConfigurationName, fg.deobf("curse.maven:dynamic-waters-1505834:9876393"))
     if (withMigratedRegressionFixture) {
         add(nativeFixture.runtimeOnlyConfigurationName, fg.deobf("curse.maven:cataclysm-551586:8246047"))
         add(nativeFixture.runtimeOnlyConfigurationName, fg.deobf("curse.maven:lionfishapi-1001614:8095554"))

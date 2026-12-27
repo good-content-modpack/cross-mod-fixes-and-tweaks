@@ -107,6 +107,11 @@ tasks.matching { it.name == 'runGameTestServer' }.configureEach { nativeTask ->
                     '--snapshot', project.file('gradle/native-default-configs-v2'),
                     '--run', nativeDirectory, '--base', nativeDirectory.parentFile, '--complete-native-defaults')
         }
+        // The authored flat scene has no drainage basin. Keep the real wheel provider
+        // loaded, but do not ask its terrain generator to carve the no-feature fixture.
+        java.nio.file.Files.writeString(nativeDirectory.toPath().resolve('config/dynamicwaters-common.toml'),
+                '[Generation]\nnormalRiverMode = "NONE"\nenableWatersheds = false\nenableMountainLakes = false\nwaterfallCaves = false\n',
+                java.nio.file.StandardOpenOption.CREATE_NEW)
         java.nio.file.Files.createDirectories(nativeConsoleLog.parentFile.toPath())
         consoleCapture.stream = java.nio.file.Files.newOutputStream(nativeConsoleLog.toPath(),
                 java.nio.file.StandardOpenOption.CREATE_NEW, java.nio.file.StandardOpenOption.WRITE)
