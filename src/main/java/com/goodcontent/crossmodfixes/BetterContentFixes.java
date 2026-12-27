@@ -30,7 +30,7 @@ import com.goodcontent.crossmodfixes.gametest.ExtendedItemPickupGameTests;
 import com.goodcontent.crossmodfixes.gametest.FluidMixBlockerGameTests;
 import com.goodcontent.crossmodfixes.gametest.SophisticatedBarrelHopperGameTests;
 import com.goodcontent.crossmodfixes.gametest.VanillaBoatGameTests;
-import com.goodcontent.crossmodfixes.gametest.WaterWheelBiomePolicyGameTests;
+import com.goodcontent.crossmodfixes.gametest.WaterWheelCurrentGameTests;
 import com.goodcontent.crossmodfixes.learning.CustomControlEpisodeGameTests;
 import com.goodcontent.crossmodfixes.compat.sleeping.SleepTimelapseEventGameTests;
 import com.goodcontent.crossmodfixes.compat.sleeping.SleepDangerInterruption;
@@ -152,7 +152,7 @@ public final class BetterContentFixes {
         if (ModList.get().isLoaded("starcatcher")) {
             event.register(com.goodcontent.crossmodfixes.gametest.SpoilageReuseGameTests.class);
         }
-        event.register(WaterWheelBiomePolicyGameTests.class);
+        event.register(WaterWheelCurrentGameTests.class);
         event.register(OptionalIntegrationGameTests.class);
         if (ModList.get().isLoaded("epicfight")) {
             event.register(com.goodcontent.crossmodfixes.gametest.StyleComboGameTests.class);
