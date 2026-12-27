@@ -132,7 +132,12 @@ public final class BetterContentFixes {
             event.register(com.goodcontent.crossmodfixes.gametest.SaulomonkSpawnGameTests.class);
         }
         event.register(AmbientSurfaceSpawnGameTests.class);
-        event.register(DaylightProtectionGameTests.class);
+        // Forge filters @GameTest by namespace, but registers @BeforeBatch/@AfterBatch
+        // unconditionally. A consumer's isolated game-test run must not install our time hooks.
+        String namespaces = System.getProperty("forge.enabledGameTestNamespaces", "");
+        if (namespaces.isBlank() || java.util.Arrays.stream(namespaces.split(",")).map(String::trim).anyMatch(MOD_ID::equals)) {
+            event.register(DaylightProtectionGameTests.class);
+        }
         if (ModList.get().isLoaded("weather2")) {
             event.register(Weather2LoadedChunkGameTests.class);
         }
