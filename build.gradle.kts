@@ -607,7 +607,20 @@ fun verifyStagedRuntimeJar(candidate: File) {
         check(libraryPath.startsWith("META-INF/jarjar/") && libraryPath.endsWith(".jar")) { "Invalid MixinSquared JarJar path" }
         val api = "com/bawnorton/mixinsquared/api/MixinCanceller.class"
         ZipInputStream(zip.getInputStream(requiredEntry(libraryPath))).use { library ->
-            check(generateSequence { library.nextEntry }.any { it.name == api && !it.isDirectory }) { "Missing embedded MixinSquared API" }
+            // The pinned Forge bootstrap is itself a JarJar container. Check both its
+            // loader metadata and the exact payload it declares, not a loose class.
+            val payload = "META-INF/jars/MixinSquared-$mixinSquaredVersion.jar"
+            val entries = generateSequence { library.nextEntry }
+                .filter { !it.isDirectory && it.name in setOf("META-INF/jarjar/metadata.json", payload) }
+                .map { it.name to library.readBytes() }.toList()
+            val inner = JsonSlurper().parse(entries.single { it.first == "META-INF/jarjar/metadata.json" }.second) as Map<*, *>
+            val declared = (inner["jars"] as List<*>).filterIsInstance<Map<*, *>>().single { it["path"] == payload }
+            val id = declared["identifier"] as Map<*, *>
+            check(id["group"] == "com.github.Bawnorton" && id["artifact"] == "MixinSquared" &&
+                (declared["version"] as Map<*, *>)["artifactVersion"] == mixinSquaredVersion) { "Wrong MixinSquared API coordinates" }
+            ZipInputStream(entries.single { it.first == payload }.second.inputStream()).use { jar ->
+                check(generateSequence { jar.nextEntry }.any { it.name == api && !it.isDirectory }) { "Missing embedded MixinSquared API" }
+            }
         }
         val service = "com.bawnorton.mixinsquared.api.MixinCanceller"
         val provider = "com.goodcontent.crossmodfixes.compat.interfacefix.UpstreamMixinCanceller"
