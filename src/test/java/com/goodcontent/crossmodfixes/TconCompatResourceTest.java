@@ -72,7 +72,7 @@ final class TconCompatResourceTest {
     }
 
     @Test
-    void pneumaticJackhammerHeadBridgeIsRegisteredOnlyWithBothProviders() throws IOException {
+    void pneumaticJackhammerRegistersStorageProtectionEvenWithoutTcon() throws IOException {
         final String mixins = Files.readString(Path.of("src/main/resources/cross_mod_fixes.mixins.json"));
         final String plugin = Files.readString(Path.of(
                 "src/main/java/com/goodcontent/crossmodfixes/compat/plugin/BetterContentMixinPlugin.java"));
@@ -83,7 +83,9 @@ final class TconCompatResourceTest {
         assertTrue(mixins.contains("pneumaticcraft.tconhead.JackhammerSetupSlotHeadMixin"));
         assertTrue(mixins.contains("pneumaticcraft.tconhead.JackHammerTconHeadMixin"));
         assertTrue(plugin.contains("PNEUMATICCRAFT_TCON_HEAD_MIXIN_PREFIX"));
-        assertTrue(plugin.contains("hasMods(mods, \"pneumaticcraft\", \"tconstruct\")"));
+        int headGate = plugin.indexOf("mixinClassName.startsWith(PNEUMATICCRAFT_TCON_HEAD_MIXIN_PREFIX)");
+        assertTrue(headGate >= 0);
+        assertTrue(plugin.substring(headGate, plugin.indexOf('}', headGate)).contains("return hasMods(mods, \"pneumaticcraft\");"));
         assertTrue(policy.contains("new ResourceLocation(\"tconstruct\", \"pick_head\")"));
         assertTrue(policy.contains("head.save(new CompoundTag())"));
     }

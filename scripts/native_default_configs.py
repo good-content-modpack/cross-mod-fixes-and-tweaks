@@ -4,6 +4,7 @@ import argparse
 from datetime import datetime, timezone
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -24,8 +25,17 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def git_environment(inherited=None):
+    # -C is not a repository boundary when GIT_DIR/INDEX/config are inherited.
+    source = os.environ if inherited is None else inherited
+    isolated = {key: value for key, value in source.items() if not key.upper().startswith('GIT_')}
+    isolated['GIT_CONFIG_NOSYSTEM'] = '1'
+    isolated['GIT_CONFIG_GLOBAL'] = os.devnull
+    return isolated
+
+
 def git(root, *args):
-    result = subprocess.run(['git', '-C', str(root), *args], capture_output=True)
+    result = subprocess.run(['git', '-C', str(root), *args], capture_output=True, env=git_environment())
     if result.returncode:
         raise FixtureError('Missing/untracked authoritative input or unavailable Git HEAD')
     return result.stdout

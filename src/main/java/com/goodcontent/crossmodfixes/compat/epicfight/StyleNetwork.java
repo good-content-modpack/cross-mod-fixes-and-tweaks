@@ -3,6 +3,7 @@ package com.goodcontent.crossmodfixes.compat.epicfight;
 import com.goodcontent.crossmodfixes.BetterContentFixes;
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.network.Connection;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -15,7 +16,7 @@ import yesman.epicfight.world.capabilities.entitypatch.player.ServerPlayerPatch;
 
 public final class StyleNetwork {
     private static final String VERSION = "3";
-    private static final int MAX_PREVIEW_MOTIONS = 4096;
+    private static final StyleActionGate<Connection> ACTIONS = new StyleActionGate<>();
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(BetterContentFixes.MOD_ID, "fighting_styles"),
             () -> VERSION, VERSION::equals, VERSION::equals);
@@ -25,7 +26,13 @@ public final class StyleNetwork {
     public record Snapshot(List<Row> rows, String selected, List<ResourceLocation> motions) {
         static Snapshot empty() { return new Snapshot(List.of(), "", List.of()); }
     }
-    public record Action(String selected) {}
+    public record Action(String selected) {
+        boolean refresh() { return "request".equals(selected); }
+        boolean valid() {
+            return selected != null && (refresh() || selected.isEmpty() || (selected.length() == 64
+                    && selected.chars().allMatch(c -> (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))));
+        }
+    }
 
     private StyleNetwork() {}
 
@@ -39,16 +46,25 @@ public final class StyleNetwork {
         CHANNEL.messageBuilder(Action.class, 1, NetworkDirection.PLAY_TO_SERVER)
                 .encoder((action, buffer) -> buffer.writeUtf(action.selected(), 64))
                 .decoder(buffer -> new Action(buffer.readUtf(64)))
-                .consumerMainThread((action, context) -> {
-                    ServerPlayer player = context.get().getSender();
-                    context.get().enqueueWork(() -> {
-                        if (player == null) return;
-                        var patch = EpicFightCapabilities.getServerPlayerPatch(player);
-                        if (patch == null) return;
-                        if (!action.selected().equals("request")) StyleState.select(player, patch, action.selected());
-                        sync(player, patch);
-                    });
-                    context.get().setPacketHandled(true);
+                .consumerNetworkThread((action, context) -> {
+                    var ctx = context.get();
+                    ctx.setPacketHandled(true);
+                    ServerPlayer player = ctx.getSender();
+                    String id = action.selected();
+                    boolean refresh = action.refresh();
+                    if (player == null || !action.valid()) return;
+                    var connection = ctx.getNetworkManager();
+                    if (!ACTIONS.begin(connection, refresh, System.nanoTime())) return;
+                    try {
+                        ctx.enqueueWork(() -> {
+                            if (player.connection == null || player.connection.player != player) return;
+                            var patch = EpicFightCapabilities.getServerPlayerPatch(player);
+                            if (patch != null && (refresh || StyleState.select(player, patch, id))) sync(player, patch);
+                        }).whenComplete((result, failure) -> ACTIONS.finish(connection, refresh));
+                    } catch (RuntimeException rejected) {
+                        ACTIONS.finish(connection, refresh);
+                        throw rejected;
+                    }
                 }).add();
     }
 
@@ -58,23 +74,40 @@ public final class StyleNetwork {
     public static void sync(ServerPlayer player, ServerPlayerPatch patch) {
         var learned = StyleState.learned(player, patch);
         StyleState.restoreEntries(player, patch);
-        var rows = new ArrayList<Row>();
-        for (var entry : StyleCatalogue.entries(patch)) {
-            boolean known = learned.contains(entry.id());
-            rows.add(new Row(entry.id(), entry.name(), List.copyOf(entry.sources()), known,
-                    known ? List.of() : StyleState.progress(player, entry)));
-        }
         String selected = StyleState.selected(player, patch);
-        var entry = selected.isEmpty() ? null : StyleCatalogue.get(patch, selected);
-        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new Snapshot(List.copyOf(rows), selected,
-                entry == null || entry.animations().size() > MAX_PREVIEW_MOTIONS ? List.of() : entry.animations()));
+        var entries = StyleCatalogue.entries(patch);
+        var selectedEntry = selected.isEmpty() ? null : StyleCatalogue.get(patch, selected);
+        List<ResourceLocation> motions = selectedEntry == null || selectedEntry.animations().size() > StyleSnapshotLimits.MAX_MOTIONS
+                ? List.of() : selectedEntry.animations();
+        long previewBytes = motions.stream().mapToLong(StyleSnapshotLimits::idBytes).sum();
+        if (previewBytes > StyleSnapshotLimits.BODY_BUDGET / 2) {
+            motions = List.of();
+            previewBytes = 0;
+        }
+        long available = StyleSnapshotLimits.BODY_BUDGET - 10 - StyleSnapshotLimits.utfBytes(selected) - previewBytes;
+        // Preserve the selected row first, then learned entries. Keep the original UI
+        // order of whichever rows fit and never change the server-owned unlocks.
+        var prioritized = entries.stream().sorted(java.util.Comparator.comparingInt(entry ->
+                entry.id().equals(selected) ? 0 : learned.contains(entry.id()) ? 1 : 2)).toList();
+        var included = new java.util.HashMap<String, Row>();
+        for (var entry : prioritized) {
+            if (included.size() >= StyleSnapshotLimits.MAX_ROWS || available < 21) break;
+            boolean known = learned.contains(entry.id());
+            var row = StyleSnapshotLimits.fitRow(entry.id(), entry.name(), entry.sources(),
+                    known ? List.of() : StyleState.progress(player, entry), available);
+            if (row == null) continue;
+            included.put(entry.id(), new Row(entry.id(), row.name(), row.sources(), known, row.progress()));
+            available -= row.bytes();
+        }
+        var rows = entries.stream().map(entry -> included.get(entry.id())).filter(java.util.Objects::nonNull).toList();
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new Snapshot(rows, selected, motions));
     }
 
     private static void encodeSnapshot(Snapshot snapshot, FriendlyByteBuf buffer) {
         buffer.writeVarInt(snapshot.rows().size());
         for (var row : snapshot.rows()) {
-            buffer.writeUtf(row.id(), 64);
-            buffer.writeUtf(row.name(), 120);
+            buffer.writeUtf(row.id(), StyleSnapshotLimits.MAX_ID);
+            buffer.writeUtf(row.name(), StyleSnapshotLimits.MAX_NAME);
             buffer.writeVarInt(row.sources().size());
             for (var source : row.sources()) buffer.writeResourceLocation(source);
             buffer.writeBoolean(row.learned());
@@ -84,31 +117,31 @@ public final class StyleNetwork {
                 buffer.writeBoolean(attack.landed());
             }
         }
-        buffer.writeUtf(snapshot.selected(), 64);
+        buffer.writeUtf(snapshot.selected(), StyleSnapshotLimits.MAX_ID);
         buffer.writeCollection(snapshot.motions(), FriendlyByteBuf::writeResourceLocation);
     }
 
     private static Snapshot decodeSnapshot(FriendlyByteBuf buffer) {
         int size = buffer.readVarInt();
-        if (size < 0 || size > 4096) throw new IllegalArgumentException("Invalid moveset catalogue size");
+        if (size < 0 || size > StyleSnapshotLimits.MAX_ROWS) throw new IllegalArgumentException("Invalid moveset catalogue size");
         var rows = new ArrayList<Row>(size);
         for (int i = 0; i < size; i++) {
-            String id = buffer.readUtf(64);
-            String name = buffer.readUtf(120);
+            String id = buffer.readUtf(StyleSnapshotLimits.MAX_ID);
+            String name = buffer.readUtf(StyleSnapshotLimits.MAX_NAME);
             int sourceCount = buffer.readVarInt();
-            if (sourceCount < 0 || sourceCount > 512) throw new IllegalArgumentException("Invalid source count");
+            if (sourceCount < 0 || sourceCount > StyleSnapshotLimits.MAX_SOURCES) throw new IllegalArgumentException("Invalid source count");
             var sources = new ArrayList<ResourceLocation>(sourceCount);
             for (int j = 0; j < sourceCount; j++) sources.add(buffer.readResourceLocation());
             boolean learned = buffer.readBoolean();
             int attacks = buffer.readVarInt();
-            if (attacks < 0 || attacks > MAX_PREVIEW_MOTIONS) throw new IllegalArgumentException("Invalid attack count");
+            if (attacks < 0 || attacks > StyleSnapshotLimits.MAX_MOTIONS) throw new IllegalArgumentException("Invalid attack count");
             var progress = new ArrayList<StyleProgress>(attacks);
             for (int j = 0; j < attacks; j++) progress.add(new StyleProgress(buffer.readVarInt(), buffer.readBoolean()));
             rows.add(new Row(id, name, List.copyOf(sources), learned, List.copyOf(progress)));
         }
-        String selected = buffer.readUtf(64);
+        String selected = buffer.readUtf(StyleSnapshotLimits.MAX_ID);
         int count = buffer.readVarInt();
-        if (count < 0 || count > MAX_PREVIEW_MOTIONS) throw new IllegalArgumentException("Invalid selected moveset size");
+        if (count < 0 || count > StyleSnapshotLimits.MAX_MOTIONS) throw new IllegalArgumentException("Invalid selected moveset size");
         var motions = new ArrayList<ResourceLocation>(count);
         for (int i = 0; i < count; i++) motions.add(buffer.readResourceLocation());
         return new Snapshot(List.copyOf(rows), selected, List.copyOf(motions));

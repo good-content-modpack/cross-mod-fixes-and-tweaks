@@ -31,19 +31,28 @@ public final class BumblezoneManualReload {
             FileConfig built = builder.build();
             if (!(built instanceof CommentedFileConfig file))
                 throw new IllegalStateException("Manual config is not commented/file-backed");
-            Path path = file.getNioPath().toAbsolutePath().normalize();
-            for (Path part = path; part != null; part = part.getParent())
-                if (Files.isSymbolicLink(part)) throw new IllegalArgumentException("Symlink manual config path");
-            if (path.getParent() == null || !path.getParent().getFileName().toString().equals("the_bumblezone") ||
-                !BumblezoneAtomicConfig.applies("7.20.1+1.20.1-forge", "the_bumblezone/" + path.getFileName()))
-                throw new IllegalStateException("Unreviewed manual config path");
-            watch(file);
+            Path path = validatedPath(file.getNioPath());
+            watch(file, path);
             return file;
         } finally { PENDING.remove(); }
     }
 
-    static void watch(CommentedFileConfig file) {
-        try { Owner.WATCHER.addWatch(file.getNioPath(), file::load); }
+    static Path validatedPath(Path original) {
+        // file::load keeps this spelling. Do not check a different (collapsed) path.
+        Path path = original.toAbsolutePath();
+        if (!original.equals(original.normalize()) || !path.equals(path.normalize()))
+            throw new IllegalArgumentException("Noncanonical manual config path");
+        for (Path part = path; part != null; part = part.getParent())
+            if (Files.isSymbolicLink(part)) throw new IllegalArgumentException("Symlink manual config path");
+        if (path.getParent() == null || path.getParent().getFileName() == null ||
+            !path.getParent().getFileName().toString().equals("the_bumblezone") ||
+            !BumblezoneAtomicConfig.applies("7.20.1+1.20.1-forge", "the_bumblezone/" + path.getFileName()))
+            throw new IllegalStateException("Unreviewed manual config path");
+        return path;
+    }
+
+    private static void watch(CommentedFileConfig file, Path path) {
+        try { Owner.WATCHER.addWatch(path, file::load); }
         catch (IOException failure) { throw new IllegalStateException("Cannot retain Bumblezone manual autoreload", failure); }
     }
 }

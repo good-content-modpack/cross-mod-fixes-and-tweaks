@@ -24,13 +24,20 @@ public final class AtomicConfigWriter implements ConfigWriter {
 
     public AtomicConfigWriter(ConfigWriter delegate, Path target) {
         this.delegate = Objects.requireNonNull(delegate);
-        this.target = ordinary(target);
+        this.target = checkedPath(target);
+        // Forge creates the default file during its original read, after constructing the writer.
+        if (!Files.notExists(this.target, LinkOption.NOFOLLOW_LINKS)) ordinary(this.target);
     }
 
-    private static Path ordinary(Path path) {
+    private static Path checkedPath(Path path) {
         Path absolute = path.toAbsolutePath().normalize();
         for (Path part = absolute; part != null; part = part.getParent())
             if (Files.isSymbolicLink(part)) throw new IllegalArgumentException("Symlink config write path: " + part);
+        return absolute;
+    }
+
+    private static Path ordinary(Path path) {
+        Path absolute = checkedPath(path);
         if (!Files.isRegularFile(absolute, LinkOption.NOFOLLOW_LINKS))
             throw new IllegalArgumentException("Atomic config target must already be an ordinary file: " + absolute);
         return absolute;

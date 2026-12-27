@@ -103,6 +103,32 @@ final class AtomicConfigWriterTest {
         assertThrows(IllegalArgumentException.class, () -> new AtomicConfigWriter(TomlFormat.instance().createWriter(), link));
         assertEquals(OLD, Files.readString(path)); assertEquals(OLD, Files.readString(other));
     }
+    @Test void firstRunReaderCreatesDefaultsBeforeAtomicReplacement(@TempDir Path root) throws Exception {
+        Path path = root.resolve("general.toml");
+        var built = BumblezoneAtomicConfig.buildWithAtomicWriter(path, () -> {
+            var file = CommentedFileConfig.builder(path).sync().onFileNotFound((missing, format) -> {
+                assertFalse(Files.exists(missing));
+                Files.writeString(missing, OLD);
+                return true;
+            }).build();
+            assertFalse(Files.exists(path), "Constructing the writer must not create/truncate a file");
+            file.load();
+            return file;
+        });
+        try (var file = built.file()) {
+            assertNotNull(built.writer());
+            assertEquals(1, file.<Integer>get(List.of("Variant Bee Options", "value")));
+            file.set(List.of("Variant Bee Options", "value"), 9);
+            file.save();
+            assertEquals(9, read(path).<Integer>get(List.of("Variant Bee Options", "value")));
+        }
+    }
+    @Test void writerBoundBeforeFirstReadCannotPublishToMissingTarget(@TempDir Path root) {
+        Path path = root.resolve("missing.toml");
+        var writer = new AtomicConfigWriter(TomlFormat.instance().createWriter(), path);
+        assertThrows(IllegalArgumentException.class, () -> writer.write(Config.inMemory(), path, WritingMode.REPLACE));
+        assertFalse(Files.exists(path));
+    }
     @Test void publicFactoryBuildsActualForgeStyleConfigsWithoutChangingOtherThreads(@TempDir Path root) throws Exception {
         for (boolean autosave : new boolean[]{false, true}) {
             Path path = seeded(root, "wrapper-" + autosave + ".toml");

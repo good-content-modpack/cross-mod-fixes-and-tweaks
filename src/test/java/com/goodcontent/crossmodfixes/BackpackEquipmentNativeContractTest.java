@@ -117,6 +117,7 @@ class BackpackEquipmentNativeContractTest {
         String api = Files.readString(Path.of(ROOT + "mixin/backpackequipment/CuriosApiMixin.java"));
         assertTrue(api.contains("@WrapMethod"));
         assertTrue(api.indexOf("original.call(context, stack)") < api.indexOf("BackpackEquipmentPolicy.applies(context, stack)"));
+        assertTrue(api.contains("CuriosSlotPolicy.preserveNativeAdmission(nativeResult, context, stack)"));
         for (String hook : new String[]{"DynamicStackHandlerMixin", "PlayerMixin"}) {
             String source = Files.readString(Path.of(ROOT + "mixin/backpackequipment/" + hook + ".java"));
             assertTrue(source.contains("@At(\"RETURN\")"));
@@ -125,6 +126,8 @@ class BackpackEquipmentNativeContractTest {
             assertFalse(source.contains("extractItem"));
             assertFalse(source.contains("setStackInSlot"));
         }
+        String dynamic = Files.readString(Path.of(ROOT + "mixin/backpackequipment/DynamicStackHandlerMixin.java"));
+        assertTrue(dynamic.contains("callback.getReturnValueZ() && !CuriosSlotPolicy.preserveNativeAdmission(true, context, stack)"));
         String bag = Files.readString(Path.of(ROOT + "mixin/backpackequipment/BackpackItemMixin.java"));
         assertTrue(bag.contains("entity instanceof Player && slot.getType() == EquipmentSlot.Type.ARMOR"));
         assertTrue(bag.contains("return Mob.getEquipmentSlotForItem(stack) == slot"));

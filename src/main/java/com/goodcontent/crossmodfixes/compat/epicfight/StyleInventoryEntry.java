@@ -26,7 +26,17 @@ public final class StyleInventoryEntry {
         int left = screen.getGuiLeft();
         int top = screen.getGuiTop();
         event.addListener(Button.builder(Component.translatable("screen.cross_mod_fixes.fighting_styles"),
-                button -> Minecraft.getInstance().setScreen(new StyleScreen()))
+                button -> openStyles())
                 .bounds(StyleInventoryPolicy.buttonX(left), StyleInventoryPolicy.buttonY(top), 83, 18).build());
+    }
+
+    private static void openStyles() {
+        var minecraft = Minecraft.getInstance();
+        var player = minecraft.player;
+        if (player == null) return;
+        // Curios can use a synchronized non-inventory menu. Its open container
+        // must be closed on both sides before StyleScreen returns to InventoryScreen.
+        if (player.containerMenu != player.inventoryMenu) player.closeContainer();
+        minecraft.setScreen(new StyleScreen());
     }
 }

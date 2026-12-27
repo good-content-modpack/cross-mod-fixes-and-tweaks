@@ -9,6 +9,31 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class FallenTrunkTest {
+    @org.junit.jupiter.api.Test
+    void spendsOnlyMatchingLogsActuallyPlacedWithoutMutatingPayload() {
+        net.minecraft.SharedConstants.tryDetectVersion();
+        try {
+            net.minecraft.server.Bootstrap.bootStrap();
+        } catch (ExceptionInInitializerError error) {
+            if (java.util.stream.Stream.iterate((Throwable) error, java.util.Objects::nonNull, Throwable::getCause)
+                    .noneMatch(cause -> cause instanceof NoSuchMethodException && cause.getMessage() != null
+                            && cause.getMessage().startsWith("net.minecraftforge.network.NetworkEvent"))) throw error;
+        }
+        var oak = net.minecraft.world.item.Items.OAK_LOG;
+        var stack = new net.minecraft.world.item.ItemStack(oak, 2);
+        var rest = new net.minecraft.world.item.ItemStack(oak, 7);
+        rest.getOrCreateTag().putString("fixture", "keep");
+        var sticks = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STICK, 2);
+        var payload = java.util.List.of(stack, sticks, rest);
+        var remaining = FallenTrunk.subtractPlacedLogs(payload, oak, 3);
+        org.junit.jupiter.api.Assertions.assertEquals(2, remaining.size());
+        org.junit.jupiter.api.Assertions.assertSame(sticks, remaining.get(0));
+        org.junit.jupiter.api.Assertions.assertEquals(6, remaining.get(1).getCount());
+        org.junit.jupiter.api.Assertions.assertEquals("keep", remaining.get(1).getOrCreateTag().getString("fixture"));
+        org.junit.jupiter.api.Assertions.assertEquals(2, stack.getCount());
+        org.junit.jupiter.api.Assertions.assertEquals(7, rest.getCount());
+    }
+
     @Test void horizontalFallsLeaveTheStumpBehindOnAllFourSides() {
         var stump = new BlockPos(-23, 67, -11);
         for (Direction tool : Direction.Plane.HORIZONTAL) {

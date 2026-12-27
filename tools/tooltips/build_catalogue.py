@@ -7,14 +7,16 @@ on these development paths. Native registry coverage must be checked separately.
 """
 import json, re, zipfile
 from pathlib import Path
+from catalogue_inputs import require_catalogue_inputs
 
 ROOT = Path(__file__).resolve().parents[2]
 CACHE = Path('/home/dev/.cache/bc/packwiz-downloads/mods')
 AUDIT = Path('/tmp/tcon-tooltip-audit')
 PACK = Path('/home/dev/good-content-modpack')
+jars, registrations, combat_input = require_catalogue_inputs(CACHE, AUDIT, PACK)
 modules, lang, evidence, descriptors = {}, {}, {}, {}
 # Only concrete data-driven definitions and actual modifier registrations are candidates.
-for path in sorted(CACHE.glob('*.jar')):
+for path in jars:
     with zipfile.ZipFile(path) as archive:
         for name in archive.namelist():
             if name.startswith('assets/') and name.endswith('/lang/en_us.json'):
@@ -27,11 +29,7 @@ for path in sorted(CACHE.glob('*.jar')):
                     key = ':'.join(match.groups()); modules[key] = value.get('modules', [])
                     evidence[key] = path.name + '!' + name
 
-for file, namespace in [
-    (AUDIT/'tcon/slimeknights/tconstruct/tools/TinkerModifiers.java', 'tconstruct'),
-    (AUDIT/'extras/com/c2h6s/etstlib/register/EtSTLibModifier.java', 'etstlib'),
-    (AUDIT/'extras/com/minhhjjj/epicfighttinkercompat/modifiers/EpicFightModifiers.java', 'epicfighttinkercompat'),
-]:
+for file, namespace in registrations:
     for line in file.read_text().splitlines():
         if 'Modifier' not in line or not re.search(r'\b(MODIFIERS|MODIFIER|MODIFIER_REGISTER)\.register', line): continue
         match = re.search(r'\.register(?:Dynamic)?\("([^"]+)"', line)
@@ -146,9 +144,10 @@ for key, facts in overrides.items():
 for key, mods in modules.items():
     if mods and all(m.get('type') == 'tconstruct:stat_boost' for m in mods): descriptors[key] = []
 
-combat = json.loads((PACK/'kubejs/config/tcon_edps_catalogue.json').read_text())
+combat = json.loads(combat_input.read_text())
 items = combat['tools'] + combat['weapons']
-assert len(items) == 44
+if len(items) != 44 or len({tool['item'] for tool in items}) != 44:
+    raise ValueError(f'Expected 44 distinct authored entries in {combat_input}')
 # All 44 entries are recorded for coverage, not mining classification. Innates come from the
 # resolved capability's item-only skill map, so this list never chooses a combat/mining policy.
 actions = {tool['item']: [] for tool in items}

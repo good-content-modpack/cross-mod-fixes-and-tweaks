@@ -12,6 +12,17 @@ import org.junit.jupiter.api.Test;
 
 final class StyleEntryPersistenceTest {
     @Test
+    void legacyRecordsRetainTheExactHistoricalVariantAndRejectMalformedValues() {
+        var one = StyleState.LegacyDiscovery.parse("example:sword|ONE_HAND");
+        var two = StyleState.LegacyDiscovery.parse("example:sword|TWO_HAND");
+        assertEquals(one.item(), two.item());
+        assertEquals("ONE_HAND", one.style());
+        assertEquals("TWO_HAND", two.style());
+        org.junit.jupiter.api.Assertions.assertNull(StyleState.LegacyDiscovery.parse("example:sword|"));
+        org.junit.jupiter.api.Assertions.assertNull(StyleState.LegacyDiscovery.parse("example:sword|ONE_HAND|TWO_HAND"));
+    }
+
+    @Test
     void mergingSavedSourcesPreservesOrderAndReusesUnchangedEntries() {
         var first = new ResourceLocation("test:first");
         var second = new ResourceLocation("test:second");

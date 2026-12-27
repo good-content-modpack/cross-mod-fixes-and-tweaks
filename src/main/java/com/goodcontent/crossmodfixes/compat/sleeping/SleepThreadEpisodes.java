@@ -61,20 +61,25 @@ public final class SleepThreadEpisodes {
             final String persistedToken,
             final String generatedToken
     ) {
-        if (continuingPersistedEpisode && validToken(persistedToken)) {
+        if (canResume(continuingPersistedEpisode, persistedToken)) {
             return persistedToken;
         }
         return generatedToken;
     }
 
+    static boolean canResume(boolean samePublishedEpisode, String persistedToken) {
+        return samePublishedEpisode && validToken(persistedToken);
+    }
+
     static void start(final ServerPlayer player) {
         final CompoundTag persisted = player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG);
         final CompoundTag prior = persisted.getCompound(ROOT);
-        final boolean continuing = prior.getBoolean(STARTED_PUBLISHED)
-                && sameRespawnContract(player, prior);
+        final String priorToken = prior.getString(TOKEN);
+        final boolean continuing = canResume(prior.getBoolean(STARTED_PUBLISHED)
+                && sameRespawnContract(player, prior), priorToken);
         final String token = episodeToken(
                 continuing,
-                prior.getString(TOKEN),
+                priorToken,
                 player.getUUID() + ":sleep:" + player.server.getTickCount());
         if (!validToken(token)) {
             return;
@@ -82,11 +87,10 @@ public final class SleepThreadEpisodes {
 
         final CompoundTag episode = respawnContract(player);
         episode.putString(TOKEN, token);
-        final boolean alreadyPublished = continuing;
         episode.putBoolean(STARTED_PUBLISHED, true);
         persisted.put(ROOT, episode);
         player.getPersistentData().put(Player.PERSISTED_NBT_TAG, persisted);
-        if (!alreadyPublished) {
+        if (!continuing) {
             MinecraftForge.EVENT_BUS.post(event(player, SleepTimelapseEvent.Kind.STARTED, token));
             if (PlaytestDiagnostics.LOG.enabled("sleep")) PlaytestDiagnostics.LOG.event(
                     "sleep", "sleep.episode", "server", "published", "started", null);

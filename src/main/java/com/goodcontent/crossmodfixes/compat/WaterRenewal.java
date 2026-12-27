@@ -11,22 +11,23 @@ import net.minecraft.tags.BiomeTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ImposterProtoChunk;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.ProtoChunk;
 import net.minecraft.world.level.material.Fluid;
+import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
 
 /** Immutable after promotion. No lookup ever loads a chunk or recomputes a watershed. */
 public final class WaterRenewal {
-    private static final String KEY = "cross_mod_fixes:renewable_water_v1";
     private static final TagKey<Fluid> FINITE = TagKey.create(Registries.FLUID,
             ResourceLocation.fromNamespaceAndPath("good_content", "finite_extraction"));
 
     public interface Carrier {
-        BitSet goodcontent$renewal();
-        void goodcontent$renewal(BitSet bits);
+        WaterRenewalMask goodcontent$renewal();
+        void goodcontent$renewal(WaterRenewalMask mask);
     }
 
     private WaterRenewal() {}
@@ -41,16 +42,12 @@ public final class WaterRenewal {
         if (level.dimension() != Level.OVERWORLD || level.isOutsideBuildHeight(pos)) return false;
         LevelChunk chunk = level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
         if (chunk == null) return false;
-        BitSet bits = carrier(chunk).goodcontent$renewal();
-        return bits != null && bits.get(index(pos.getX(), pos.getY() - chunk.getMinBuildHeight(), pos.getZ()));
-    }
-
-    static int index(int x, int relativeY, int z) {
-        return (relativeY << 8) | ((z & 15) << 4) | (x & 15);
+        var mask = carrier(chunk).goodcontent$renewal();
+        return mask != null && mask.contains(pos.getX(), pos.getY(), pos.getZ());
     }
 
     public static void capture(ChunkAccess chunk, BitSet candidates) {
-        carrier(chunk).goodcontent$renewal(candidates.isEmpty() ? null : candidates);
+        carrier(chunk).goodcontent$renewal(WaterRenewalMask.captured(chunk.getMinBuildHeight(), candidates));
     }
 
     // Only the proto -> full constructor calls this. Disk loads of already playable
@@ -60,13 +57,15 @@ public final class WaterRenewal {
         int min = chunk.getMinBuildHeight(), sea = level.getSeaLevel() - 1;
         int baseX = chunk.getPos().getMinBlockX(), baseZ = chunk.getPos().getMinBlockZ();
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
-        BitSet candidates = carrier(source).goodcontent$renewal();
+        var candidates = carrier(source).goodcontent$renewal();
         BitSet bits = new BitSet();
         // Exclude falling water, dry channels, structures and blocked portions of the plan.
         if (candidates != null) {
-            for (int i = candidates.nextSetBit(0); i >= 0; i = candidates.nextSetBit(i + 1)) {
-                at.set(baseX + (i & 15), min + (i >>> 8), baseZ + ((i >>> 4) & 15));
-                if (naturalSource(chunk, at)) bits.set(i);
+            for (int i = candidates.nextBit(0); i >= 0; i = candidates.nextBit(i + 1)) {
+                int y = candidates.worldY(i);
+                if (chunk.isOutsideBuildHeight(y)) continue;
+                at.set(baseX + (i & 15), y, baseZ + ((i >>> 4) & 15));
+                if (naturalSource(chunk, at)) bits.set(WaterRenewalMask.index(at.getX(), y - min, at.getZ()));
             }
         }
         // Only the continuous sea column, never a cave below its floor. Use the
@@ -76,7 +75,7 @@ public final class WaterRenewal {
                 if (!chunk.getNoiseBiome(QuartPos.fromBlock(x), QuartPos.fromBlock(sea), QuartPos.fromBlock(z))
                         .is(BiomeTags.IS_OCEAN)) continue;
                 for (int y = sea; y >= min && naturalSource(chunk, at.set(x, y, z)); y--) {
-                    bits.set(index(x, y - min, z));
+                    bits.set(WaterRenewalMask.index(x, y - min, z));
                 }
             }
         }
@@ -84,17 +83,25 @@ public final class WaterRenewal {
     }
 
     private static boolean naturalSource(LevelChunk chunk, BlockPos pos) {
-        return chunk.getFluidState(pos).is(Fluids.WATER) || chunk.getBlockState(pos).is(Blocks.ICE);
+        BlockState state = chunk.getBlockState(pos);
+        return naturalSource(state, state.getFluidState());
+    }
+
+    static boolean naturalSource(BlockState state, FluidState fluid) {
+        if (state.is(Blocks.ICE)) return true;
+        if (!fluid.is(Fluids.WATER) || !fluid.isSource()) return false;
+        // Only open water or the known natural aquatic cover continues a water column.
+        // A waterlogged solid can conceal an entirely different space below it.
+        return state.is(Blocks.WATER) || state.is(Blocks.KELP) || state.is(Blocks.KELP_PLANT)
+                || state.is(Blocks.SEAGRASS) || state.is(Blocks.TALL_SEAGRASS) || state.is(Blocks.BUBBLE_COLUMN);
     }
 
     public static void save(ChunkAccess chunk, CompoundTag tag) {
-        BitSet bits = carrier(chunk).goodcontent$renewal();
-        if (bits != null) tag.putLongArray(KEY, bits.toLongArray());
+        var mask = carrier(chunk).goodcontent$renewal();
+        if (mask != null) mask.write(tag);
     }
 
     public static void load(ChunkAccess chunk, CompoundTag tag) {
-        if (!tag.contains(KEY)) return;
-        long[] words = tag.getLongArray(KEY);
-        if (words.length <= chunk.getHeight() * 4) capture(chunk, BitSet.valueOf(words));
+        carrier(chunk).goodcontent$renewal(WaterRenewalMask.read(tag));
     }
 }

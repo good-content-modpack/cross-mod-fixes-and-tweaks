@@ -1,8 +1,12 @@
+import groovy.json.JsonSlurper
 import java.util.zip.ZipFile
+import java.util.zip.ZipInputStream
 import java.util.jar.Manifest
 import java.security.MessageDigest
 import java.time.Instant
 import java.nio.file.Files
+import java.nio.file.StandardCopyOption.ATOMIC_MOVE
+import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import org.objectweb.asm.Opcodes
 import org.objectweb.asm.tree.*
 
@@ -23,9 +27,9 @@ val withRegistrateFixture = providers.gradleProperty("withRegistrateFixture").ma
 val registrateFixtureVersion = if (withRegistrateFixture) "1.3.11" else "1.3.3"
 val withNativeForgeApiFixture = providers.gradleProperty("withNativeForgeApiFixture").map(String::toBooleanStrict).getOrElse(false)
 // Native optional-absence profile; Ars Nouveau requires Curios and cannot be present in it.
-val backpackWithoutCurios = providers.gradleProperty("backpackWithoutCurios").map(String::toBoolean).getOrElse(false)
-val spoilageWithoutHeat = providers.gradleProperty("spoilageWithoutHeat").map(String::toBoolean).getOrElse(false)
-val colonyWithoutBees = providers.gradleProperty("colonyWithoutBees").map(String::toBoolean).getOrElse(false)
+val backpackWithoutCurios = providers.gradleProperty("backpackWithoutCurios").map(String::toBooleanStrict).getOrElse(false)
+val spoilageWithoutHeat = providers.gradleProperty("spoilageWithoutHeat").map(String::toBooleanStrict).getOrElse(false)
+val colonyWithoutBees = providers.gradleProperty("colonyWithoutBees").map(String::toBooleanStrict).getOrElse(false)
 // Explicit source-only upstream regressions; optional mods are never bundled.
 val withMigratedRegressionFixture = providers.gradleProperty("withMigratedRegressionFixture").map(String::toBooleanStrict).getOrElse(false)
 // Nonshipping capability profile; normal production/runtime dependencies remain unchanged.
@@ -522,6 +526,8 @@ dependencies {
 }
 
 tasks.named<Jar>("jar") {
+    // Plain/reobf development work must never overwrite the staged JarJar product.
+    destinationDirectory.set(layout.buildDirectory.dir("plainJar"))
     from(choppingMixins.output)
     from(caravanMixins.output)
     from(urnMixins.output)
@@ -559,28 +565,64 @@ tasks.withType<net.minecraftforge.gradle.userdev.tasks.RenameJarInPlace>().confi
     }
 }
 
-val stageRuntimeJar by tasks.registering(Copy::class) {
+val stageRuntimeJar by tasks.registering(DefaultTask::class) {
     group = "build"
     description = "Stages the reobfuscated runtime jar into build/libs using the canonical release filename."
-    // Shipping the plain reobfJar silently drops the MixinSquared service. Stage the
-    // reobfuscated JarJar output, which includes the unmodified Forge dependency.
+    // An absent producer output is an invalid required input, not a NO-SOURCE Copy.
+    val producer = layout.buildDirectory.file("reobfJarJar/output.jar")
+    val canonical = layout.buildDirectory.file("libs/${base.archivesName.get()}-$version.jar")
     dependsOn(tasks.named("reobfJarJar"))
-    mustRunAfter(tasks.named("reobfJar"))
-    from(layout.buildDirectory.file("reobfJarJar/output.jar"))
-    into(layout.buildDirectory.dir("libs"))
-    rename { "${base.archivesName.get()}-$version.jar" }
+    inputs.file(producer)
+    inputs.property("mixinSquaredVersion", mixinSquaredVersion)
+    outputs.file(canonical)
     doLast {
-        ZipFile(destinationDir.resolve("${base.archivesName.get()}-$version.jar")).use { zip ->
-            for ((name, required) in mapOf(
-                "caravan/SinglePoolElementMixin" to setOf("f_210411_"),
-                "minecraft/ChoppingProgressMixin" to setOf("f_105189_", "f_105193_")
-            )) {
-                val type = ClassNode()
-                val entry = zip.getEntry("com/goodcontent/crossmodfixes/mixin/$name.class")
-                    ?: error("Missing runtime mixin: $name")
-                zip.getInputStream(entry).use { org.objectweb.asm.ClassReader(it).accept(type, 0) }
-                check(type.fields.map { it.name }.containsAll(required)) { "Missing runtime shadow mappings: $name $required" }
-            }
+        val source = producer.get().asFile
+        val destination = canonical.get().asFile.toPath()
+        check(source.isFile) { "Missing required reobfuscated JarJar output: $source" }
+        Files.createDirectories(destination.parent)
+        val temporary = Files.createTempFile(destination.parent, ".stage-runtime-", ".jar")
+        try {
+            Files.copy(source.toPath(), temporary, REPLACE_EXISTING)
+            verifyStagedRuntimeJar(temporary.toFile())
+            Files.move(temporary, destination, ATOMIC_MOVE, REPLACE_EXISTING)
+        } finally {
+            Files.deleteIfExists(temporary)
+        }
+    }
+}
+
+fun verifyStagedRuntimeJar(candidate: File) {
+    ZipFile(candidate).use { zip ->
+        fun requiredEntry(name: String) = zip.getEntry(name)?.takeUnless { it.isDirectory }
+            ?: error("Missing runtime entry: $name")
+        val metadata = zip.getInputStream(requiredEntry("META-INF/jarjar/metadata.json")).use {
+            JsonSlurper().parse(it) as Map<*, *>
+        }
+        val nested = (metadata["jars"] as List<*>).filterIsInstance<Map<*, *>>().single { entry ->
+            val id = entry["identifier"] as? Map<*, *>
+            id != null && id["group"] == "com.github.bawnorton.mixinsquared" && id["artifact"] == "mixinsquared-forge"
+        }
+        check((nested["version"] as? Map<*, *>)?.get("artifactVersion") == mixinSquaredVersion) { "Wrong embedded MixinSquared version" }
+        val libraryPath = nested["path"] as? String ?: error("Missing MixinSquared JarJar path")
+        check(libraryPath.startsWith("META-INF/jarjar/") && libraryPath.endsWith(".jar")) { "Invalid MixinSquared JarJar path" }
+        val api = "com/bawnorton/mixinsquared/api/MixinCanceller.class"
+        ZipInputStream(zip.getInputStream(requiredEntry(libraryPath))).use { library ->
+            check(generateSequence { library.nextEntry }.any { it.name == api && !it.isDirectory }) { "Missing embedded MixinSquared API" }
+        }
+        val service = "com.bawnorton.mixinsquared.api.MixinCanceller"
+        val provider = "com.goodcontent.crossmodfixes.compat.interfacefix.UpstreamMixinCanceller"
+        zip.getInputStream(requiredEntry("META-INF/services/$service")).bufferedReader().useLines { lines ->
+            check(lines.any { it.substringBefore('#').trim() == provider }) { "Missing cancellation service registration" }
+        }
+        requiredEntry(provider.replace('.', '/') + ".class")
+        for ((name, required) in mapOf(
+            "caravan/SinglePoolElementMixin" to setOf("f_210411_"),
+            "minecraft/ChoppingProgressMixin" to setOf("f_105189_", "f_105193_")
+        )) {
+            val type = ClassNode()
+            val entry = requiredEntry("com/goodcontent/crossmodfixes/mixin/$name.class")
+            zip.getInputStream(entry).use { org.objectweb.asm.ClassReader(it).accept(type, 0) }
+            check(type.fields.map { it.name }.containsAll(required)) { "Missing runtime shadow mappings: $name $required" }
         }
     }
 }
@@ -632,7 +674,9 @@ tasks.register("verifyFull") {
 val resetGameTestMods = tasks.register("resetGameTestMods") {
     doLast {
         // Each invocation has a fresh directory; legacy fixtures/operator inputs remain untouched.
-        (project.extra["bcNativeGameTestDirectory"] as java.io.File).mkdirs()
+        val directory = (project.extra["bcNativeGameTestDirectory"] as java.io.File).toPath()
+        Files.createDirectories(directory.parent)
+        Files.createDirectory(directory)
     }
 }
 
@@ -1273,12 +1317,17 @@ val verifyRuntimePneumaticPressurizer by tasks.registering {
                 ?: throw GradleException("Runtime JAR is missing $path")).use { it.readBytes() }.toString(Charsets.ISO_8859_1)
             val root = "com/goodcontent/crossmodfixes/"
             val be = bytecode(root + "mixin/prettypipes/PressurizerBlockEntityMixin.class")
-            check(be.contains("pressurizeItem") && be.contains("getCapability") && be.contains("createTierOneAirHandler")
+            check(be.contains("pressurizeItem") && be.contains("getCapability") && be.contains("PressurizerAirHandler")
+                    && be.contains("bc\$airChanged") && be.contains("loadPersisted")
                     && be.contains("m_183515_") && be.contains("m_142466_") && be.contains("m_7131_")
                     && be.contains("AIR_HANDLER_MACHINE_CAPABILITY") && be.contains("ENERGY")
                     && be.contains("cross_mod_fixes:pressurizer_air")) {
                 "Pressurizer air replacement lacks its production persistence/capability/resident-chunk targets"
             }
+            val handler = bytecode(root + "compat/prettypipes/PressurizerAirHandler.class")
+            check(handler.contains("me/desht/pneumaticcraft/common/capabilities/MachineAirHandler")
+                    && handler.contains("TIER_ONE") && handler.contains("addAir") && handler.contains("loadPersisted")
+                    && handler.contains("java/lang/Runnable")) { "Missing the tier-one air mutation bridge" }
             val gui = bytecode(root + "mixin/prettypipes/PressurizerGuiMixin.class")
             check(gui.contains("PressureGaugeRenderer2D") && gui.contains("drawPressureGauge")
                     && gui.contains("WidgetTooltipArea") && gui.contains("printManometerMessage")
@@ -1564,6 +1613,12 @@ val verifyRuntimeStartupAbi by tasks.registering {
 tasks.named("verifyFast") { dependsOn(verifyRuntimeStartupAbi) }
 
 apply(from = "gradle/native-clean-retention.gradle")
+extra["bcNativeGameTestProfile"] = mapOf(
+    "backpackWithoutCurios" to backpackWithoutCurios, "colonyWithoutBees" to colonyWithoutBees,
+    "spoilageWithoutHeat" to spoilageWithoutHeat, "withRegistrateFixture" to withRegistrateFixture,
+    "withNativeForgeApiFixture" to withNativeForgeApiFixture, "withMigratedRegressionFixture" to withMigratedRegressionFixture,
+    "withTconCombatFirstFixture" to withTconCombatFirstFixture
+)
 apply(from = "gradle/native-gametest-fixture.gradle")
 apply(from = "gradle/treasure-urn-contract.gradle")
 apply(from = "gradle/registrate-contract.gradle")

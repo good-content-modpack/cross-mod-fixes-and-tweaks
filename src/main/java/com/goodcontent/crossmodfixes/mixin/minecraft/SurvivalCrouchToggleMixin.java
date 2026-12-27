@@ -11,15 +11,27 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /** Survival crouch latches only on land; water descent always follows the physical key. */
 @Mixin(ToggleKeyMapping.class)
-public abstract class SurvivalCrouchToggleMixin extends KeyMapping {
+public abstract class SurvivalCrouchToggleMixin extends KeyMapping implements ToggleSneakHandler.RawShift {
     @Unique private boolean betterContentFixes$wasInWater;
 
     private SurvivalCrouchToggleMixin() {
         super("good_content.unused", -1, "good_content.unused");
+    }
+
+    @Override
+    public void crossModFixes$writeCrouchState(boolean down) { super.setDown(down); }
+
+    @Inject(method = {"setDown(Z)V", "m_7249_(Z)V"}, at = @At("HEAD"), cancellable = true,
+            require = 1, allow = 1, remap = false)
+    private void betterContentFixes$customLandLatchOwnsMapping(boolean down, CallbackInfo ci) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if ((Object) this == minecraft.options.keyShift && ToggleSneakHandler.containsCustomLatch(minecraft)
+                && !minecraft.player.isInWaterOrBubble()) ci.cancel();
     }
 
     @Inject(method = {"isDown", "m_90857_"}, at = @At("HEAD"), remap = false)
@@ -33,7 +45,11 @@ public abstract class SurvivalCrouchToggleMixin extends KeyMapping {
                     && ToggleSneakHandler.physicalKeyDown(minecraft, getKey()));
         } else if (betterContentFixes$wasInWater) {
             betterContentFixes$wasInWater = false;
-            super.setDown(false);
+            boolean vanillaLandToggle = minecraft.options.toggleCrouch().get() && minecraft.gameMode != null
+                    && minecraft.gameMode.getPlayerMode() == GameType.SURVIVAL;
+            super.setDown(ToggleSneakHandler.holdAfterWater(vanillaLandToggle,
+                    ToggleSneakHandler.containsCustomLatch(minecraft), minecraft.screen == null
+                            && ToggleSneakHandler.physicalKeyDown(minecraft, getKey())));
         } else if (minecraft.options.toggleCrouch().get()
                 && minecraft.gameMode != null
                 && minecraft.gameMode.getPlayerMode() == GameType.SURVIVAL
@@ -52,6 +68,7 @@ public abstract class SurvivalCrouchToggleMixin extends KeyMapping {
         if ((Object) this != minecraft.options.keyShift) return setting.getAsBoolean();
         return setting.getAsBoolean() && minecraft.player != null && minecraft.gameMode != null
                 && minecraft.gameMode.getPlayerMode() == GameType.SURVIVAL
+                && !ToggleSneakHandler.containsCustomLatch(minecraft)
                 && !minecraft.player.isInWaterOrBubble();
     }
 }

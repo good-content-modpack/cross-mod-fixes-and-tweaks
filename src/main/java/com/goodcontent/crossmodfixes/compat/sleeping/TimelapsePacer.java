@@ -26,12 +26,18 @@ public final class TimelapsePacer {
             return;
         }
         final long interval = 1_000_000_000L / targetTicksPerSecond;
-        final long now = clock.getAsLong();
+        long now = clock.getAsLong();
         if (nextDeadlineNanos == 0L || now - nextDeadlineNanos > interval) {
             nextDeadlineNanos = now + interval;
         }
-        if (now < nextDeadlineNanos) {
-            park.accept(nextDeadlineNanos - now);
+        long remaining;
+        while ((remaining = nextDeadlineNanos - now) > 0) {
+            if (Thread.currentThread().isInterrupted()) {
+                nextDeadlineNanos = 0L;
+                return;
+            }
+            park.accept(remaining);
+            now = clock.getAsLong();
         }
         nextDeadlineNanos += interval;
     }

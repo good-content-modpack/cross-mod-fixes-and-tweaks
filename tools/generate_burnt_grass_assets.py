@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 import json
+import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -43,7 +45,7 @@ def discover_mod_jars() -> dict[str, Path]:
     return mapping
 
 
-JARS = discover_mod_jars()
+JARS = {}
 
 
 def load_json_from_jar(jar_path: Path, asset_path: str):
@@ -112,6 +114,7 @@ def extract_texture(
     destination: Path,
     burntify: bool,
     crest_overlay_path: Path | None = None,
+    classes: Path | None = None,
 ):
     texture_ref = texture_ref or fallback_ref
     namespace, path = parse_id(texture_ref)
@@ -129,7 +132,7 @@ def extract_texture(
     destination.parent.mkdir(parents=True, exist_ok=True)
     destination.write_bytes(data)
     if burntify:
-        command = ["java", "-cp", str(MOD_ROOT / "tools"), "BurntifyPng", str(destination), str(destination)]
+        command = ["java", "-cp", str(classes), "BurntifyPng", str(destination), str(destination)]
         if crest_overlay_path is not None:
             command.append(str(crest_overlay_path))
         subprocess.run(
@@ -144,37 +147,43 @@ def write_json(path: Path, payload: dict):
     path.write_text(json.dumps(payload, indent=2) + "\n")
 
 
-def clean_generated_roots():
-    for root in [
-        ASSETS_ROOT / "blockstates",
-        ASSETS_ROOT / "models/block",
-        ASSETS_ROOT / "models/item",
-        ASSETS_ROOT / "textures/block",
-        DATA_ROOT / "loot_tables/blocks",
-    ]:
-        shutil.rmtree(root, ignore_errors=True)
-
-
-def main():
-    subprocess.run(["javac", str(MOD_ROOT / "tools/BurntifyPng.java")], check=True, cwd=MOD_ROOT)
-    clean_generated_roots()
-    crest_overlay_path = MOD_ROOT / "build/tmp/burnt_grass_crest_overlay.png"
-    extract_texture("burnt:block/burnt_grass", "burnt:block/burnt_grass", crest_overlay_path, burntify=False)
-    entries = load_entries()
+def targets(entries):
+    result = {}
     for entry in entries:
         if entry.get("target", "").startswith("burnt:"):
             continue
         source_id = entry["source"]
-        namespace, path = parse_id(source_id)
-        target_path = f"burnt_{path}"
-        side_ref, bottom_ref = resolve_source_textures(source_id)
+        _, path = parse_id(source_id)
+        if not re.fullmatch(r"[a-z0-9_-]+", path):
+            raise ValueError(f"Unsupported burnt-grass source path: {source_id}")
+        name = f"burnt_{path}"
+        if name in result:
+            raise ValueError(f"Duplicate generated output: {name}")
+        result[name] = source_id
+    return result
 
-        blockstate_path = ASSETS_ROOT / "blockstates" / f"{target_path}.json"
-        block_model_path = ASSETS_ROOT / "models/block" / f"{target_path}.json"
-        item_model_path = ASSETS_ROOT / "models/item" / f"{target_path}.json"
-        loot_path = DATA_ROOT / "loot_tables/blocks" / f"{target_path}.json"
-        side_texture_path = ASSETS_ROOT / "textures/block" / f"{target_path}_side.png"
-        bottom_texture_path = ASSETS_ROOT / "textures/block" / f"{target_path}_bottom.png"
+
+def generate(staging, entries, assets, data):
+    mapped = targets(entries)
+    if not mapped:
+        return
+    classes = staging / "classes"
+    classes.mkdir()
+    subprocess.run(["javac", "-d", str(classes), str(MOD_ROOT / "tools/BurntifyPng.java")], check=True, cwd=MOD_ROOT)
+    crest_overlay_path = staging / "crest.png"
+    extract_texture("burnt:block/burnt_grass", "burnt:block/burnt_grass", crest_overlay_path, burntify=False)
+    outputs = []
+    for target_path, source_id in mapped.items():
+        side_ref, bottom_ref = resolve_source_textures(source_id)
+        owned_paths = [(assets, f"blockstates/{target_path}.json"),
+                       (assets, f"models/block/{target_path}.json"),
+                       (assets, f"models/item/{target_path}.json"),
+                       (data, f"loot_tables/blocks/{target_path}.json"),
+                       (assets, f"textures/block/{target_path}_side.png"),
+                       (assets, f"textures/block/{target_path}_bottom.png")]
+        generated = [staging / ("assets" if root == assets else "data") / name for root, name in owned_paths]
+        outputs.extend((written, root, Path(name)) for written, (root, name) in zip(generated, owned_paths))
+        blockstate_path, block_model_path, item_model_path, loot_path, side_texture_path, bottom_texture_path = generated
 
         write_json(blockstate_path, {"variants": {"": {"model": f"cross_mod_fixes:block/{target_path}"}}})
         write_json(
@@ -214,10 +223,36 @@ def main():
             side_texture_path,
             burntify=True,
             crest_overlay_path=crest_overlay_path,
+            classes=classes,
         )
-        extract_texture(bottom_ref, "burnt:block/burnt_dirt", bottom_texture_path, burntify=True)
+        extract_texture(bottom_ref, "burnt:block/burnt_dirt", bottom_texture_path, burntify=True, classes=classes)
+
+    # Preflight every inventoried file before touching source. Old/unrelated files
+    # are not owned by this run, so leave them alone rather than guessing ownership.
+    for written, root, name in outputs:
+        destination = root / name
+        if (not written.is_file() or written.stat().st_size == 0 or destination != destination.resolve()
+                or (destination.exists() and not destination.is_file())):
+            raise ValueError(f"Invalid generated resource or destination: {destination}")
+    for written, root, name in outputs:
+        destination = root / name
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=destination.parent, delete=False) as output:
+            temporary = Path(output.name)
+        try:
+            shutil.copyfile(written, temporary)
+            temporary.chmod(destination.stat().st_mode & 0o777 if destination.exists() else 0o644)
+            os.replace(temporary, destination)
+        finally:
+            temporary.unlink(missing_ok=True)
+
+
+def main():
+    entries = load_entries()
+    JARS.update(discover_mod_jars())
+    with tempfile.TemporaryDirectory(prefix="burnt-grass-") as tree:
+        generate(Path(tree), entries, ASSETS_ROOT, DATA_ROOT)
 
 
 if __name__ == "__main__":
-    with tempfile.TemporaryDirectory():
-        main()
+    main()

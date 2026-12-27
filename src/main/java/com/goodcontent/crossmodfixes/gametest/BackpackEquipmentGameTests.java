@@ -78,7 +78,8 @@ public final class BackpackEquipmentGameTests {
     }
 
     @GameTest(templateNamespace = BetterContentFixes.MOD_ID, template = "empty")
-    public static void drinkingProviderOwnsExpandedVesselAdmission(GameTestHelper helper) {
+    public static void drinkingProviderOwnsExpandedVesselAdmission(GameTestHelper helper) throws ReflectiveOperationException {
+        DisposableGameTestWorld.require(helper);
         Player player = new Player(helper.getLevel(), BlockPos.ZERO, 0,
                 new GameProfile(UUID.randomUUID(), "WaterProviderAdmission")) {
             @Override public boolean isSpectator() { return false; }
@@ -88,16 +89,11 @@ public final class BackpackEquipmentGameTests {
         var emptyKey = new net.minecraft.resources.ResourceLocation("water_collection", "empty_bottle");
         var oldWater = CuriosApi.getCurioPredicate(waterKey);
         var oldEmpty = CuriosApi.getCurioPredicate(emptyKey);
-        var active = new java.util.concurrent.atomic.AtomicBoolean(true);
-        try {
-            // Native registration is putIfAbsent, not replacement. Register reversible fixture
-            // callbacks only in the provider-absent source profile, never overwrite a real provider.
+        try (var predicates = ScopedCurioPredicates.open()) {
+            // Test only in the provider-absent owned fixture. Remove our exact entries on every exit.
             helper.assertTrue(oldWater.isEmpty() && oldEmpty.isEmpty(), "This fixture expects Drinking Water absent");
-            CuriosApi.registerCurioPredicate(waterKey, result -> active.get() ? result.stack().is(Items.WATER_BUCKET)
-                    : result.stack().is(Items.POTION) && net.minecraft.world.item.alchemy.PotionUtils.getPotion(result.stack())
-                    == net.minecraft.world.item.alchemy.Potions.WATER);
-            CuriosApi.registerCurioPredicate(emptyKey, result -> active.get() ? result.stack().is(Items.BUCKET)
-                    : result.stack().is(Items.GLASS_BOTTLE));
+            predicates.add(waterKey, result -> result.stack().is(Items.WATER_BUCKET));
+            predicates.add(emptyKey, result -> result.stack().is(Items.BUCKET));
             for (String slot : new String[]{"water", "empty_bottle"}) {
                 var approved = slot.equals("water") ? Items.WATER_BUCKET : Items.BUCKET;
                 for (int index : new int[]{0, 1}) {
@@ -116,11 +112,12 @@ public final class BackpackEquipmentGameTests {
                 helper.assertTrue(rejected.getResult() == Event.Result.DENY,
                         "Compat must not widen the provider's actual predicate");
             }
-            helper.succeed();
         } finally {
-            active.set(false); // Leave both callbacks with exactly the provider-absent fallback behavior.
             player.invalidateCaps();
         }
+        helper.assertTrue(CuriosApi.getCurioPredicate(waterKey).isEmpty() && CuriosApi.getCurioPredicate(emptyKey).isEmpty(),
+                "Scoped provider keys must not escape the fixture");
+        helper.succeed();
     }
 
     @GameTest(templateNamespace = BetterContentFixes.MOD_ID, template = "empty")
@@ -203,8 +200,20 @@ public final class BackpackEquipmentGameTests {
                     helper.assertTrue(!reserved.insertItem(index, nonBackpack, true).isEmpty(), "Reserved-slot simulated insertion returns nonbag");
                 }
             }
-            var unrelated = new DynamicStackHandler(1, i -> new SlotContext("back", player, i, false, true));
-            helper.assertTrue(unrelated.isItemValid(0, new ItemStack(Items.STICK)), "Unrelated event result remains native");
+            var ordinary = new DynamicStackHandler(2, i -> new SlotContext("empty_bottle", player, i, false, true));
+            var eligible = new ItemStack(Items.GLASS_BOTTLE);
+            var ineligible = new ItemStack(Items.STICK);
+            var ordinaryContext = new SlotContext("empty_bottle", player, 0, false, true);
+            helper.assertTrue(!ordinary.isItemValid(0, ineligible) && !CuriosApi.isStackValid(ordinaryContext, ineligible),
+                    "Competing ALLOW must not admit an unapproved ordinary accessory");
+            helper.assertTrue(!ordinary.insertItem(0, ineligible, false).isEmpty() && ordinary.getStackInSlot(0).isEmpty(),
+                    "Native insertion cannot bypass the ordinary-slot restriction");
+            helper.assertTrue(ordinary.isItemValid(0, eligible) && !ordinary.isItemValid(1, eligible),
+                    "Only ordinary functional slot zero may take this vessel");
+            competitor.result = Event.Result.DENY;
+            helper.assertTrue(!ordinary.isItemValid(0, eligible) && !CuriosApi.isStackValid(ordinaryContext, eligible),
+                    "Upstream DENY still rejects an otherwise admitted ordinary item");
+            competitor.result = Event.Result.ALLOW;
             helper.assertTrue(new ItemStack(Items.IRON_CHESTPLATE).canEquip(EquipmentSlot.CHEST, player), "Unrelated armor remains admissible");
             var mobHandler = new DynamicStackHandler(1, i -> new SlotContext("back", zombie, i, false, true));
             helper.assertTrue(mobHandler.isItemValid(0, new ItemStack(bags.get(0))), "Nonplayer Curios results remain native");

@@ -8,6 +8,7 @@ import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import slimeknights.tconstruct.library.tools.item.IModifiable;
 import slimeknights.tconstruct.library.tools.nbt.ToolStack;
+import slimeknights.tconstruct.library.tools.stat.ToolStats;
 
 public final class TconLoginToolSync {
     private TconLoginToolSync() {
@@ -45,12 +46,14 @@ public final class TconLoginToolSync {
 
         final boolean broken = tool.isBroken();
         tool.rebuildStats();
-        tool.setDamage(damage);
+        restoreWear(tool, damage, broken);
         tool.updateStack(stack, false);
-        // updateStack may normalize the vanilla root damage against the stale stack copy.
-        // Restore the exact player-owned value after the rebuilt tool data is committed.
-        stack.getOrCreateTag().putInt("Damage", damage);
-        stack.getOrCreateTag().putBoolean(ToolStack.TAG_BROKEN, broken);
         return true;
+    }
+
+    static void restoreWear(ToolStack tool, int damage, boolean wasBroken) {
+        // TCon clamps damage at the rebuilt maximum and sets the broken bit together.
+        // A previously broken tool stays broken even if the new maximum has increased.
+        tool.setDamage(wasBroken ? tool.getStats().getInt(ToolStats.DURABILITY) : Math.max(0, damage));
     }
 }

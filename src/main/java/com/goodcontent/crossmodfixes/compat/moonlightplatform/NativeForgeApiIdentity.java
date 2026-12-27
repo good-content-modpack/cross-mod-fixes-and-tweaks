@@ -42,12 +42,20 @@ public final class NativeForgeApiIdentity {
         try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes)); }
         catch (NoSuchAlgorithmException impossible) { throw new IllegalStateException(impossible); }
     }
+    @FunctionalInterface interface ArchiveOpener { java.io.InputStream open(Path path) throws IOException; }
+
     public static byte[] read(Path path) throws IOException {
+        return read(path, Files::newInputStream);
+    }
+
+    static byte[] read(Path path, ArchiveOpener opener) throws IOException {
         // Forge-owned paths may be nested/virtual; do not infer identity from path spelling.
-        try (var input = Files.newInputStream(path)) {
+        try (var input = opener.open(path)) {
             byte[] bytes = input.readNBytes(64 * 1024 * 1024 + 1);
             if (bytes.length > 64 * 1024 * 1024) throw new IOException("Provider archive exceeds identity budget");
             return bytes;
+        } catch (java.nio.file.ClosedFileSystemException | java.nio.file.FileSystemNotFoundException | SecurityException unreadable) {
+            throw new IOException("Provider archive is unreadable", unreadable);
         }
     }
     public static Map<String, byte[]> entries(byte[] archive) throws IOException {

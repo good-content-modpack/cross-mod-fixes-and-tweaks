@@ -38,7 +38,11 @@ public final class RegistrateGameTests {
         }
     }
     private static Thread thread(String name, AtomicReference<Throwable> failure, Runnable body) {
-        return new Thread(() -> { try { body.run(); } catch (Throwable error) { failure.compareAndSet(null, error); } }, name);
+        Thread worker = new Thread(() -> { try { body.run(); } catch (Throwable error) { failure.compareAndSet(null, error); } }, name);
+        // A regression can strand a worker in an uninterruptible native lock wait.
+        // The join deadline still fails the fixture, but that worker cannot hold the JVM open.
+        worker.setDaemon(true);
+        return worker;
     }
     private static void join(Thread thread) {
         try { thread.join(3000); if (thread.isAlive()) throw new AssertionError("Native Registrate thread deadline: " + thread.getName()); }

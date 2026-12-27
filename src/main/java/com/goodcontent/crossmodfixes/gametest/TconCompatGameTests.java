@@ -88,7 +88,47 @@ public final class TconCompatGameTests {
         helper.assertTrue(
                 rebuilt.getCompound("tic_stats").getFloat("tconstruct:durability") > 1.0F,
                 "Rebuild must replace stale durability with current server stats");
+        final ItemStack overdrawn = stack.copy();
+        final int max = ToolStack.from(stack).getStats().getInt(slimeknights.tconstruct.library.tools.stat.ToolStats.DURABILITY);
+        overdrawn.getOrCreateTag().putInt(ToolStack.TAG_DAMAGE, max + 100);
+        helper.assertTrue(TconLoginToolSync.rebuildStack(overdrawn), "Overdrawn owned tool must still rebuild");
+        final CompoundTag normalized = overdrawn.getOrCreateTag();
+        helper.assertTrue(normalized.getInt(ToolStack.TAG_DAMAGE) == max && normalized.getBoolean(ToolStack.TAG_BROKEN),
+                "Reduced durability must persist TCon's clamped damage and broken state together");
+        helper.assertTrue(normalized.getInt("cross_mod_fixes:test_marker") == 42, "Normalization cannot discard owned tool data");
+        if (net.minecraftforge.fml.ModList.get().isLoaded("pneumaticcraft")) {
+            assertUnresolvedJackhammerHeadIsRecoverable(helper);
+        }
         helper.succeed();
+    }
+
+    private static void assertUnresolvedJackhammerHeadIsRecoverable(GameTestHelper helper) {
+        var headItem = (slimeknights.tconstruct.library.tools.part.ToolPartItem)
+                ForgeRegistries.ITEMS.getValue(com.goodcontent.crossmodfixes.compat.pneumaticcraft.TconJackhammerHeadPolicy.PICK_HEAD_ID);
+        var head = headItem.setMaterialForced(new ItemStack(headItem),
+                slimeknights.tconstruct.library.materials.definition.MaterialVariantId.parse("cross_mod_fixes:unavailable_test_material"));
+        var wearKey = com.goodcontent.crossmodfixes.compat.pneumaticcraft.TconJackhammerHeadPolicy.PART_WEAR_TAG;
+        var headKey = com.goodcontent.crossmodfixes.compat.pneumaticcraft.TconJackhammerHeadPolicy.JACKHAMMER_HEAD_TAG;
+        head.getOrCreateTag().putInt(wearKey, 13);
+        helper.assertFalse(com.goodcontent.crossmodfixes.compat.pneumaticcraft.TconJackhammerHeadPolicy.isSupportedHead(head),
+                "Fixture must have an unresolved material");
+        var jackhammer = (me.desht.pneumaticcraft.common.item.JackHammerItem)
+                ForgeRegistries.ITEMS.getValue(new ResourceLocation("pneumaticcraft", "jackhammer"));
+        var hammer = new ItemStack(jackhammer);
+        hammer.getOrCreateTag().put(headKey, head.save(new CompoundTag()));
+        hammer.getOrCreateTag().putString("DrillBit", "DIAMOND");
+        var handler = me.desht.pneumaticcraft.common.item.JackHammerItem.getDrillBitHandler(hammer);
+        helper.assertTrue(handler.getStackInSlot(0).is(headItem), "Unresolved physical head must still load in the slot");
+        helper.assertTrue(jackhammer.getDrillBit(hammer) == me.desht.pneumaticcraft.common.item.DrillBitItem.DrillBitType.NONE,
+                "Unresolved material must not confer mining or expose a synthesized vanilla bit");
+        handler.save();
+        var reopened = ItemStack.of(hammer.save(new CompoundTag()));
+        handler = me.desht.pneumaticcraft.common.item.JackHammerItem.getDrillBitHandler(reopened);
+        var removed = handler.extractItem(0, 1, false);
+        helper.assertTrue(removed.is(headItem) && removed.getOrCreateTag().getInt(wearKey) == 13,
+                "Saved unresolved head must be extractable with its original wear");
+        handler.save();
+        helper.assertFalse(reopened.getOrCreateTag().contains(headKey), "Explicit head removal must clear the serialized slot");
     }
 
     @GameTest(templateNamespace = BetterContentFixes.MOD_ID, template = "empty")

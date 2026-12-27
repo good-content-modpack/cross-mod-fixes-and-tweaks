@@ -16,7 +16,7 @@ import java.util.Optional;
 /** Narrow bridge from TConstruct's pick head part into PneumaticCraft's Jackhammer bit slot. */
 public final class TconJackhammerHeadPolicy {
     public static final ResourceLocation PICK_HEAD_ID = new ResourceLocation("tconstruct", "pick_head");
-    public static final String JACKHAMMER_HEAD_TAG = "BetterContentTconPickHead";
+    public static final String JACKHAMMER_HEAD_TAG = StoredJackhammerHead.TAG;
     public static final String PART_WEAR_TAG = "BetterContentJackhammerWear";
     private static final MaterialStatsId HEAD_STATS_ID = HeadMaterialStats.ID;
 
@@ -31,12 +31,15 @@ public final class TconJackhammerHeadPolicy {
         return PICK_HEAD_ID.equals(id);
     }
 
-    public static boolean isSupportedHead(final ItemStack stack) {
+    private static boolean isPhysicalHead(final ItemStack stack) {
         return stack.getCount() == 1
                 && isPickHeadIdentity(stack)
                 && stack.getItem() instanceof ToolPartItem part
-                && HEAD_STATS_ID.equals(part.getStatType())
-                && profile(stack).isPresent();
+                && HEAD_STATS_ID.equals(part.getStatType());
+    }
+
+    public static boolean isSupportedHead(final ItemStack stack) {
+        return isPhysicalHead(stack) && profile(stack).isPresent();
     }
 
     public static boolean supportsPersistedIdentity(final String itemId, final String statId,
@@ -64,17 +67,20 @@ public final class TconJackhammerHeadPolicy {
         final CompoundTag tag = jackhammer.getTag();
         if (tag == null || !tag.contains(JACKHAMMER_HEAD_TAG, CompoundTag.TAG_COMPOUND)) return ItemStack.EMPTY;
         final ItemStack head = ItemStack.of(tag.getCompound(JACKHAMMER_HEAD_TAG));
-        return isSupportedHead(head) ? head : ItemStack.EMPTY;
+        // Recover the physical part and all of its NBT even when its material stats aren't loaded.
+        return isPhysicalHead(head) ? head : ItemStack.EMPTY;
     }
 
     public static void writeInstalledHead(final ItemStack jackhammer, final ItemStack head) {
         final CompoundTag root = jackhammer.getOrCreateTag();
-        if (!isSupportedHead(head)) {
+        if (!isPhysicalHead(head)) {
             root.remove(JACKHAMMER_HEAD_TAG);
             return;
         }
         root.put(JACKHAMMER_HEAD_TAG, head.save(new CompoundTag()));
-        root.putString("DrillBit", drillBitType(head).name());
+        // The native field represents an actual native bit; never serialize a
+        // synthesized bit that could be extracted when this optional bridge is absent.
+        StoredJackhammerHead.suppressLegacyBit(root);
     }
 
     public static DrillBitItem.DrillBitType drillBitType(final ItemStack head) {
@@ -127,6 +133,10 @@ public final class TconJackhammerHeadPolicy {
     }
 
     /** Keeps material speed within half to one-and-a-half times the native bit speed. */
+    public static float miningSpeed(final ItemStack head) {
+        return profile(head).map(HeadMaterialStats::miningSpeed).orElse(0f);
+    }
+
     public static float miningSpeedScale(final float materialMiningSpeed) {
         if (!Float.isFinite(materialMiningSpeed) || materialMiningSpeed <= 0f) return 1f;
         return Math.max(0.5f, Math.min(1.5f, materialMiningSpeed / 6f));

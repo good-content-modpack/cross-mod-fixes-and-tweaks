@@ -49,6 +49,18 @@ public final class SleepTimelapseEventGameTests {
                             && started.respawnAngle() == finished.respawnAngle()
                             && started.respawnForced() == finished.respawnForced(),
                     "the respawn contract must remain stable across the timelapse");
+            SleepThreadEpisodes.start(player);
+            var persisted = player.getPersistentData().getCompound(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG);
+            persisted.getCompound("BetterContentSleepThreadEpisode").remove("token");
+            recorder.events.clear();
+            SleepThreadEpisodes.start(player);
+            SleepThreadEpisodes.start(player);
+            SleepThreadEpisodes.finish(player);
+            helper.assertTrue(recorder.events.size() == 2
+                            && recorder.events.get(0).kind() == SleepTimelapseEvent.Kind.STARTED
+                            && recorder.events.get(1).kind() == SleepTimelapseEvent.Kind.FINISHED
+                            && recorder.events.get(0).episodeId().equals(recorder.events.get(1).episodeId()),
+                    "a saved published flag with no token must start a new complete pair");
             helper.succeed();
         } finally {
             MinecraftForge.EVENT_BUS.unregister(recorder);

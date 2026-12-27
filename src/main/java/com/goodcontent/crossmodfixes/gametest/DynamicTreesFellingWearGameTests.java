@@ -78,7 +78,48 @@ public final class DynamicTreesFellingWearGameTests {
             float actual = state.getDestroyProgress(player, level, pos);
             helper.assertTrue(actual == expected, "Initial cut r=" + radius + " log=" + expected + " branch=" + actual);
         }
+        checkPlacementVetoBeforeNotifications(helper, player, pos.east(), log);
         helper.succeed();
+    }
+
+    private static void checkPlacementVetoBeforeNotifications(GameTestHelper helper, ServerPlayer player,
+                                                                BlockPos pos, net.minecraft.world.level.block.state.BlockState log) {
+        var level = helper.getLevel();
+        var original = level.getBlockState(pos);
+        var probe = new TrunkPlacementProbe(pos);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(probe);
+        try {
+            helper.assertTrue(!com.goodcontent.crossmodfixes.compat.FallenTrunk.placeCell(level, player, pos, log),
+                    "Forge placement veto must reject the log");
+            helper.assertTrue(probe.placements == 1 && probe.notified == 0 && level.getBlockState(pos) == original,
+                    "Rejected trunk placement must roll back without notifying neighbors");
+            probe.deny = false;
+            helper.assertTrue(com.goodcontent.crossmodfixes.compat.FallenTrunk.placeCell(level, player, pos, log),
+                    "Accepted Forge placement must keep the log");
+            helper.assertTrue(probe.placements == 2 && probe.notified > 0 && level.getBlockState(pos).is(log.getBlock()),
+                    "Accepted placement must notify neighbors only after the event");
+        } finally {
+            net.minecraftforge.common.MinecraftForge.EVENT_BUS.unregister(probe);
+            level.setBlockAndUpdate(pos, original);
+        }
+    }
+
+    public static final class TrunkPlacementProbe {
+        private final BlockPos pos;
+        boolean deny = true;
+        int placements;
+        int notified;
+        TrunkPlacementProbe(BlockPos pos) { this.pos = pos; }
+        @net.minecraftforge.eventbus.api.SubscribeEvent
+        public void placed(net.minecraftforge.event.level.BlockEvent.EntityPlaceEvent event) {
+            if (!event.getPos().equals(pos)) return;
+            placements++;
+            if (deny) event.setCanceled(true);
+        }
+        @net.minecraftforge.eventbus.api.SubscribeEvent
+        public void notified(net.minecraftforge.event.level.BlockEvent.NeighborNotifyEvent event) {
+            if (event.getPos().equals(pos)) notified++;
+        }
     }
 
     @GameTest(templateNamespace = BetterContentFixes.MOD_ID, template = "empty", batch = "cross_mod_fixes_felling_wear")

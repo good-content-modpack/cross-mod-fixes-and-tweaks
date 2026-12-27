@@ -28,6 +28,7 @@ import net.minecraftforge.gametest.PrefixGameTestTemplate;
 public final class DeepVoidEntranceGameTests {
     @GameTest(templateNamespace = BetterContentFixes.MOD_ID, template = "empty", batch = "scattered_void", timeoutTicks = 400)
     public static void allVariantsHaveSavedChunkClippedExtendedBottomBores(GameTestHelper helper) {
+        DisposableGameTestWorld.require(helper);
         final var level = helper.getLevel().getServer().getLevel(ResourceKey.create(Registries.DIMENSION,
                 new ResourceLocation(BetterContentFixes.MOD_ID, "deep_void_placement_test")));
         helper.assertTrue(level != null && level.getMinBuildHeight() == -128, "Required extended-bottom fixture");
@@ -35,8 +36,28 @@ public final class DeepVoidEntranceGameTests {
         for (String name : DeepVoidEntranceStructure.TEMPLATES) {
             BlockPos bore = new BlockPos(128 + index++ * 64, -128, 128);
             var piece = new DeepVoidEntrancePiece(level.getStructureManager(), new ResourceLocation("the_deep_void", name), bore, 64);
-            var restored = new DeepVoidEntrancePiece(level.getStructureManager(), piece.createTag(StructurePieceSerializationContext.fromLevel(level)));
+            var saved = piece.createTag(StructurePieceSerializationContext.fromLevel(level));
+            var restored = new DeepVoidEntrancePiece(level.getStructureManager(), saved);
             helper.assertTrue(restored.bore().equals(bore) && restored.getBoundingBox().equals(piece.getBoundingBox()), "Saved piece fidelity: " + name);
+            if (index == 1) {
+                var chunk = new ChunkPos(bore);
+                var clip = new BoundingBox(chunk.getMinBlockX(), bore.getY(), chunk.getMinBlockZ(),
+                        chunk.getMaxBlockX(), level.getMaxBuildHeight() - 1, chunk.getMaxBlockZ());
+                var badShaft = saved.copy();
+                badShaft.putInt("ShaftLimit", Integer.MAX_VALUE);
+                var badBore = saved.copy();
+                badBore.putLong("Bore", bore.east(64).asLong());
+                var missingBore = saved.copy();
+                missingBore.remove("Bore");
+                var missingTemplate = saved.copy();
+                missingTemplate.putString("Template", "cross_mod_fixes:missing_deep_void_test_template");
+                level.setBlock(bore, Blocks.BARRIER.defaultBlockState(), 2);
+                for (var unusable : java.util.List.of(badShaft, badBore, missingBore, missingTemplate)) {
+                    new DeepVoidEntrancePiece(level.getStructureManager(), unusable).postProcess(level,
+                            level.structureManager(), level.getChunkSource().getGenerator(), RandomSource.create(42), clip, chunk, bore);
+                    helper.assertTrue(level.getBlockState(bore).is(Blocks.BARRIER), "An unusable saved piece must not edit terrain");
+                }
+            }
             var bounds = piece.getBoundingBox();
             for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) {
                 level.setBlock(bore.offset(x, 0, z), Blocks.BEDROCK.defaultBlockState(), 2);
@@ -121,6 +142,7 @@ public final class DeepVoidEntranceGameTests {
 
     @GameTest(templateNamespace = BetterContentFixes.MOD_ID, template = "empty", timeoutTicks = 300)
     public static void asynchronousCompassQueryConfirmsStartsWithoutTerrain(GameTestHelper helper) {
+        DisposableGameTestWorld.require(helper);
         final var level = helper.getLevel();
         final var structure = level.registryAccess().registryOrThrow(Registries.STRUCTURE).getHolderOrThrow(DeepVoidStructures.KEY).value();
         final var candidate = new ChunkPos(50000, 50000);

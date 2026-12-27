@@ -11,12 +11,12 @@ import com.goodcontent.crossmodfixes.compat.FluidMixBlocker;
 import com.goodcontent.crossmodfixes.compat.DynamicTreesUnsupportedTreeFallover;
 import com.goodcontent.crossmodfixes.compat.DecorativeVegetationTrample;
 import com.goodcontent.crossmodfixes.compat.DynamicTreesSoilAliases;
-import com.goodcontent.crossmodfixes.compat.DynamicTreesSupportSweepCommand;
 import com.goodcontent.crossmodfixes.compat.VoidWormSpawnRemoval;
 import com.goodcontent.crossmodfixes.compat.ThirstLootModifierCompat;
 import com.goodcontent.crossmodfixes.compat.emi.EmiDefaultsBootstrap;
 import com.goodcontent.crossmodfixes.compat.epicfight.StyleEvents;
 import com.goodcontent.crossmodfixes.compat.epicfight.StyleNetwork;
+import com.goodcontent.crossmodfixes.compat.plugin.BetterContentMixinPlugin;
 import com.goodcontent.crossmodfixes.config.BcFixesConfig;
 import com.goodcontent.crossmodfixes.config.BcFixesClientConfig;
 import com.goodcontent.crossmodfixes.gametest.AmbientSurfaceSpawnGameTests;
@@ -46,6 +46,7 @@ import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.config.ModConfig;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import net.minecraftforge.fml.loading.FMLEnvironment;
+import net.minecraftforge.fml.loading.FMLLoader;
 
 @Mod(BetterContentFixes.MOD_ID)
 public final class BetterContentFixes {
@@ -95,7 +96,6 @@ public final class BetterContentFixes {
         MinecraftForge.EVENT_BUS.register(ExtendedItemPickup.class);
         if (ModList.get().isLoaded("dynamictrees")) {
             MinecraftForge.EVENT_BUS.register(DynamicTreesUnsupportedTreeFallover.class);
-            MinecraftForge.EVENT_BUS.register(DynamicTreesSupportSweepCommand.class);
         }
         if (ModList.get().isLoaded("sophisticatedbackpacks")) {
             MinecraftForge.EVENT_BUS.register(com.goodcontent.crossmodfixes.compat.BackpackArmorPolicy.class);
@@ -119,7 +119,7 @@ public final class BetterContentFixes {
         if (ModList.get().isLoaded("curios") && ModList.get().isLoaded("sophisticatedbackpacks")) {
             event.register(com.goodcontent.crossmodfixes.gametest.BackpackEquipmentGameTests.class);
         }
-        if (ModList.get().isLoaded("prettypipes") && ModList.get().isLoaded("pneumaticcraft")) {
+        if (BetterContentMixinPlugin.supportsPrettyPipesPneumatic(FMLLoader.getLoadingModList())) {
             event.register(com.goodcontent.crossmodfixes.gametest.PrettyPipesPneumaticGameTests.class);
         }
         if (ModList.get().getModContainerById("the_deep_void")

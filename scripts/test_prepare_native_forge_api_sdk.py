@@ -2,7 +2,9 @@
 """Pure exact SDK mapping/identity controls; no Gradle/native game. Retains all evidence."""
 import argparse
 import importlib.util
+import io
 from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
@@ -11,6 +13,26 @@ m = importlib.util.module_from_spec(loader)
 loader.loader.exec_module(m)
 ATTEMPT = None
 EVIDENCE = None
+
+
+class DownloadFileTests(unittest.TestCase):
+    def test_writes_using_only_the_new_destination_and_never_overwrites(self):
+        url = 'https://maven.minecraftforge.net/fixture'
+        class Response(io.BytesIO):
+            def geturl(self):
+                return url
+
+        with TemporaryDirectory() as root, patch.object(m, 'build_opener') as opener:
+            target = Path(root) / 'original.jar'
+            opener.return_value.open.return_value = Response(b'disposable unit fixture')
+            with patch.object(m, 'open', create=True, side_effect=AssertionError('download must not reopen by path')):
+                self.assertEqual(b'disposable unit fixture', m.download(url, target))
+            self.assertEqual(b'disposable unit fixture', target.read_bytes())
+            opener.reset_mock()
+            with self.assertRaises(FileExistsError):
+                m.download(url, target)
+            opener.assert_not_called()
+            self.assertEqual(b'disposable unit fixture', target.read_bytes())
 
 
 class Controls(unittest.TestCase):

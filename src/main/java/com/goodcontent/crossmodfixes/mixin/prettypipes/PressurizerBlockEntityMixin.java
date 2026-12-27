@@ -1,11 +1,11 @@
 package com.goodcontent.crossmodfixes.mixin.prettypipes;
 
 import com.goodcontent.crossmodfixes.compat.prettypipes.PneumaticPressurizer;
+import com.goodcontent.crossmodfixes.compat.prettypipes.PressurizerAirHandler;
 import com.goodcontent.crossmodfixes.compat.prettypipes.PressurizerAirPolicy;
 import de.ellpeck.prettypipes.pressurizer.PressurizerBlockEntity;
 import de.ellpeck.prettypipes.pipe.IPipeConnectable;
 import me.desht.pneumaticcraft.api.PNCCapabilities;
-import me.desht.pneumaticcraft.api.PneumaticRegistry;
 import me.desht.pneumaticcraft.api.tileentity.IAirHandlerMachine;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -30,9 +30,9 @@ import java.util.Arrays;
 @Mixin(value = PressurizerBlockEntity.class, remap = false)
 public abstract class PressurizerBlockEntityMixin extends BlockEntity implements PneumaticPressurizer {
     @Unique private static final String BC_AIR_NBT = "cross_mod_fixes:pressurizer_air";
-    @Unique private IAirHandlerMachine bc$air;
+    @Unique private PressurizerAirHandler bc$air;
     @Unique private LazyOptional<IAirHandlerMachine> bc$airCap;
-    @Unique private CompoundTag bc$lastSavedAir;
+    @Unique private CompoundTag bc$lastObservedAir;
     @Shadow @Final @Mutable private LazyOptional<IPipeConnectable> lazyThis;
 
     protected PressurizerBlockEntityMixin(BlockEntityType<?> type, BlockPos pos, BlockState state) {
@@ -41,11 +41,14 @@ public abstract class PressurizerBlockEntityMixin extends BlockEntity implements
 
     @Override public IAirHandlerMachine bc$getAirHandler() {
         if (bc$air == null) {
-            bc$air = PneumaticRegistry.getInstance().getAirHandlerMachineFactory()
-                    .createTierOneAirHandler(PressurizerAirPolicy.VOLUME);
+            bc$air = new PressurizerAirHandler(this::bc$airChanged);
             bc$airCap = LazyOptional.of(() -> bc$air);
         }
         return bc$air;
+    }
+
+    @Unique private void bc$airChanged() {
+        if (level != null && !level.isClientSide && !isRemoved()) setChanged();
     }
 
     @Inject(method = "getCapability", at = @At("HEAD"), cancellable = true, require = 1)
@@ -71,7 +74,6 @@ public abstract class PressurizerBlockEntityMixin extends BlockEntity implements
             boolean canPay = PressurizerAirPolicy.canPay(air.getAir(), air.getVolume(), stack.getCount());
             if (canPay && !simulate) {
                 air.addAir(-PressurizerAirPolicy.cost(stack.getCount()));
-                setChanged();
             }
             cir.setReturnValue(canPay);
         }
@@ -89,8 +91,9 @@ public abstract class PressurizerBlockEntityMixin extends BlockEntity implements
     private void bc$load(CompoundTag tag, CallbackInfo ci) {
         super.load(tag);
         // Missing pneumatic compound means empty, including legacy electrically charged machines.
-        bc$getAirHandler().deserializeNBT(tag.getCompound(BC_AIR_NBT));
-        bc$lastSavedAir = bc$air.serializeNBT();
+        bc$getAirHandler();
+        bc$air.loadPersisted(tag.getCompound(BC_AIR_NBT));
+        bc$lastObservedAir = bc$air.serializeNBT();
         ci.cancel();
     }
 
@@ -106,9 +109,10 @@ public abstract class PressurizerBlockEntityMixin extends BlockEntity implements
                             pos.relative(dir).getX() >> 4, pos.relative(dir).getZ() >> 4) != null).toList());
             air.tick(tile);
             CompoundTag current = air.serializeNBT();
-            if (!current.equals(self.bc$lastSavedAir)) {
+            // Retain the native-tick witness for fields the provider changes internally.
+            if (!current.equals(self.bc$lastObservedAir)) {
                 tile.setChanged();
-                self.bc$lastSavedAir = current;
+                self.bc$lastObservedAir = current;
             }
             if (tile.isRemoved() || level.getBlockEntity(pos) != tile) ci.cancel();
         }

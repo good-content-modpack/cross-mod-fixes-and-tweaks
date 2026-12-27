@@ -19,8 +19,8 @@ import struct
 import sys
 import zipfile
 import zlib
-from urllib.parse import urlparse
-from urllib.request import Request, urlopen
+from urllib.request import Request
+from pinned_https import open_pinned_https as urlopen, valid_origin
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = ROOT / 'src/upstreamRuntime/overrides-v2.json'
@@ -345,14 +345,24 @@ def check_compat(data, contract):
 
 
 def load_spec(path=SPEC):
-    spec = parse_json(read_file(path, MAX_JSON))
+    return parse_spec_bytes(path, read_file(path, MAX_JSON))
+
+
+def parse_spec_bytes(path, data, *, fixture_spec=False):
+    path = Path(path)
+    if fixture_spec:
+        require(path not in (SPEC, SUCCESSOR_SPEC), 'production specs cannot opt into fixture mode')
+    else:
+        require(path in (SPEC, SUCCESSOR_SPEC), 'unreviewed runtime spec path')
+    if path == SPEC:
+        require(sha(data) == FROZEN_V2_SHA256, 'historical v2 contract changed')
+    spec = parse_json(data)
     if path == SUCCESSOR_SPEC:
         require(isinstance(spec, dict) and set(spec) ==
                 {'schema', 'revision', 'parent_sha256', 'plugin_sha256', 'renamed_classes'}, 'unsupported successor fields')
         require(spec['schema'] == 'bc.upstream_runtime_overrides.v3' and
                 spec['revision'] == 'bc-runtime.3', 'unsupported successor spec')
-        require(spec['parent_sha256'] == FROZEN_V2_SHA256 and
-                sha(read_file(SPEC, MAX_JSON)) == FROZEN_V2_SHA256, 'historical v2 contract changed')
+        require(spec['parent_sha256'] == FROZEN_V2_SHA256, 'historical v2 contract changed')
         require(isinstance(spec['plugin_sha256'], str) and len(spec['plugin_sha256']) == 64 and
                 all(c in '0123456789abcdef' for c in spec['plugin_sha256']), 'invalid successor plugin digest')
         parent = load_spec(SPEC)
@@ -384,14 +394,14 @@ def load_spec(path=SPEC):
     return spec
 
 
-def build(inputs, output, compat_jar, spec_path=SPEC):
+def build(inputs, output, compat_jar, spec_path=SPEC, *, fixture_spec=False):
     inputs, output = regular_path(inputs), regular_path(output)
     require(inputs.is_dir() and not output.exists(), 'inputs directory / fresh output required')
     require(inputs not in output.parents and output not in inputs.parents and inputs != output,
             'input/output trees must be disjoint')
     require(output.parent.is_dir(), 'output parent must already exist')
     spec_data = read_file(spec_path, MAX_JSON)
-    spec = load_spec(spec_path)
+    spec = parse_spec_bytes(spec_path, spec_data, fixture_spec=fixture_spec)
     compat = check_compat(read_file(compat_jar), spec['required_compat'])
     prepared, receipts = [], []
     for artifact in spec['artifacts']:
@@ -434,9 +444,7 @@ def fetch_originals(directory, spec_path=SPEC):
     for artifact in spec['artifacts']:
         request = Request(artifact['url'], headers={'User-Agent': 'BetterContent-local-pinned-input/1'})
         with urlopen(request, timeout=20) as response:
-            parsed = urlparse(response.geturl())
-            require(parsed.scheme == 'https' and parsed.hostname in
-                    ('mediafilez.forgecdn.net', 'media.forgecdn.net'), 'unreviewed download redirect')
+            require(valid_origin(response.geturl()), 'unreviewed download redirect')
             body = response.read(MAX_ARCHIVE + 1)
         require(len(body) <= MAX_ARCHIVE, 'download size limit')
         digest_matches(body, artifact['sha256'])

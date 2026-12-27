@@ -17,6 +17,7 @@ v2 = importlib.util.module_from_spec(loader)
 loader.loader.exec_module(v2)
 # The current fuel SDK follows the pack; the v3 builder still verifies its immutable v2 parent.
 FUEL_SPEC = v2.SPEC.with_name('fuel-sdk-adpother-v2.json')
+FUEL_SPEC_SHA256 = '7dce2a8a0ce5ed15da7fbe3f1cdbaa19109cd8b7116868fd5f123c1849854b34'
 
 COORDINATE = 'goodcontent.fuel.fixture:adpother:8.1.54.0-bc-runtime.2'
 RELATIVE = Path('goodcontent/fuel/fixture/adpother/8.1.54.0-bc-runtime.2/adpother-8.1.54.0-bc-runtime.2.jar')
@@ -35,8 +36,15 @@ def fresh_file(path, data):
         os.fsync(stream.fileno())
 
 
+def load_fuel_spec(path=FUEL_SPEC):
+    v2.require(Path(path) == FUEL_SPEC, 'unreviewed fuel SDK spec path')
+    data = v2.read_file(path, v2.MAX_JSON)
+    v2.require(v2.sha(data) == FUEL_SPEC_SHA256, 'fuel SDK spec changed')
+    return v2.parse_spec_bytes(path, data, fixture_spec=True)
+
+
 def corrected(original, spec_path=FUEL_SPEC):
-    spec = v2.load_spec(spec_path)
+    spec = load_fuel_spec(spec_path)
     matches = [a for a in spec['artifacts'] if a['input'] == INPUT]
     v2.require(len(matches) == 1, 'exact AdPother artifact required')
     artifact = matches[0]
@@ -85,7 +93,7 @@ def prepare(original_path, root, spec_path=FUEL_SPEC):
                    'class_count': 332, 'all_class_bytes_preserved': True, 'resources': resources,
                    'production_provider_qualification': 'NOT_PERFORMED_SDK_RESOURCE_STAGE_ONLY',
                    'runtime_acceptance': 'NOT_EVALUATED', 'publication': 'LOCAL_ONLY_NO_REDISTRIBUTION_GRANT',
-                   'spec_sha256': v2.sha(v2.read_file(spec_path)),
+                   'spec_sha256': FUEL_SPEC_SHA256,
                    'transform_sha256': v2.sha(v2.read_file(MODULE)),
                    'preparer_sha256': v2.sha(v2.read_file(__file__))}
         fresh_file(attempt / 'sdk-receipt.json', v2.encode_json(receipt))
@@ -107,18 +115,13 @@ def pinned_original(root):
     destination = v2.regular_path(root / INPUT)
     if not destination.exists():
         attempt = Path(tempfile.mkdtemp(prefix='download-', dir=root))
-        artifact = v2.load_spec(FUEL_SPEC)['artifacts'][-1]
+        artifact = load_fuel_spec()['artifacts'][-1]
         v2.require(artifact['input'] == INPUT and artifact['sha256'] == INPUT_SHA256
                    and artifact['sha1'] == INPUT_SHA1, 'pinned raw SDK identity drift')
-        url = v2.urlparse(artifact['url'])
-        v2.require(url.scheme == 'https' and url.hostname in
-                   ('mediafilez.forgecdn.net', 'media.forgecdn.net'), 'unreviewed SDK download origin')
         try:
             request = v2.Request(artifact['url'], headers={'User-Agent': 'BetterContent-local-pinned-SDK/1'})
             with v2.urlopen(request, timeout=20) as response:
-                redirect = v2.urlparse(response.geturl())
-                v2.require(redirect.scheme == 'https' and redirect.hostname in
-                           ('mediafilez.forgecdn.net', 'media.forgecdn.net'), 'unreviewed SDK download redirect')
+                v2.require(v2.valid_origin(response.geturl()), 'unreviewed SDK download redirect')
                 body = response.read(v2.MAX_ARCHIVE + 1)
             v2.require(len(body) <= v2.MAX_ARCHIVE, 'raw SDK download size limit')
             # Retain downloaded bytes, even on a digest failure; never publish them as an input.

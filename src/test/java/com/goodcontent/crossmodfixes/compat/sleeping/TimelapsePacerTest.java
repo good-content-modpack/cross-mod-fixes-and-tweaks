@@ -30,10 +30,39 @@ class TimelapsePacerTest {
 
     @Test
     void inactiveTickResetsTheDeadline() {
-        AtomicLong parked = new AtomicLong();
-        TimelapsePacer.pace(true, 800, () -> 0L, parked::addAndGet);
-        TimelapsePacer.pace(false, 800, () -> 0L, parked::addAndGet);
-        TimelapsePacer.pace(true, 1000, () -> 0L, parked::addAndGet);
-        assertEquals(2_250_000L, parked.get());
+        AtomicLong now = new AtomicLong();
+        var waits = new java.util.ArrayList<Long>();
+        java.util.function.LongConsumer park = amount -> { waits.add(amount); now.addAndGet(amount); };
+        TimelapsePacer.pace(true, 800, now::get, park);
+        TimelapsePacer.pace(false, 800, now::get, park);
+        now.addAndGet(500_000L);
+        TimelapsePacer.pace(true, 800, now::get, park);
+        assertEquals(java.util.List.of(1_250_000L, 1_250_000L), waits);
+    }
+
+    @Test
+    void earlyWakeReusesDeadlineAndWorkReducesTheNextWait() {
+        AtomicLong now = new AtomicLong();
+        var waits = new java.util.ArrayList<Long>();
+        java.util.function.LongConsumer park = amount -> {
+            waits.add(amount);
+            now.addAndGet(waits.size() == 1 ? 500_000L : amount);
+        };
+        TimelapsePacer.pace(true, 800, now::get, park);
+        now.addAndGet(400_000L);
+        TimelapsePacer.pace(true, 800, now::get, park);
+        assertEquals(java.util.List.of(1_250_000L, 750_000L, 850_000L), waits);
+    }
+
+    @Test
+    void interruptionDoesNotSpinAndDoesNotClearInterruptStatus() {
+        try {
+            Thread.currentThread().interrupt();
+            TimelapsePacer.pace(true, 800, () -> 0L,
+                    ignored -> org.junit.jupiter.api.Assertions.fail("interrupted thread must not park"));
+            org.junit.jupiter.api.Assertions.assertTrue(Thread.currentThread().isInterrupted());
+        } finally {
+            Thread.interrupted();
+        }
     }
 }

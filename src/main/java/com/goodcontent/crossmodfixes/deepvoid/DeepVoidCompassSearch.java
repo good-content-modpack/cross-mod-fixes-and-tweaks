@@ -104,14 +104,22 @@ public final class DeepVoidCompassSearch {
                 }, level.getServer());
     }
 
-    private static final class Job {
+    static final class Job {
         final BlockPos origin;
         final List<ChunkPos> candidates;
-        final int created;
         int next;
         boolean complete;
-        Job(BlockPos origin, List<ChunkPos> candidates, int created) {
-            this.origin = origin; this.candidates = candidates; this.created = created;
+        int completedAt;
+        Job(BlockPos origin, List<ChunkPos> candidates) {
+            this.origin = origin; this.candidates = candidates;
+        }
+        boolean shouldRefresh(BlockPos playerPosition, int now) {
+            return horizontalDistanceSquared(origin, playerPosition) >= 32L * 32L
+                    || (complete && now - completedAt >= 6000);
+        }
+        void finished(int now) {
+            complete = true;
+            completedAt = now;
         }
     }
     private record Found(BlockPos target, int tick) { }
@@ -144,12 +152,11 @@ public final class DeepVoidCompassSearch {
                     continue;
                 }
                 Job job = jobs.get(player.getUUID());
-                if (job == null || horizontalDistanceSquared(job.origin, player.blockPosition()) >= 32L * 32L
-                        || server.getTickCount() - job.created >= 6000) {
+                if (job == null || job.shouldRefresh(player.blockPosition(), server.getTickCount())) {
                     var possible = candidates(level.getSeed(), player.blockPosition(), placement.get()).stream()
                             .filter(pos -> level.getWorldBorder().isWithinBounds(new BlockPos(pos.getMiddleBlockX(), 0, pos.getMiddleBlockZ())))
                             .toList();
-                    job = new Job(player.blockPosition(), possible, server.getTickCount());
+                    job = new Job(player.blockPosition(), possible);
                     jobs.put(player.getUUID(), job);
                     DeepVoidCompassNetwork.send(player, job.origin, null);
                 }
@@ -193,7 +200,7 @@ public final class DeepVoidCompassSearch {
             }
         }
         void finish(ServerPlayer player, Job job, BlockPos target) {
-            job.complete = true;
+            job.finished(player.server.getTickCount());
             DeepVoidCompassNetwork.send(player, job.origin, target);
         }
     }

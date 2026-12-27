@@ -166,7 +166,7 @@ public final class BetterContentMixinPlugin implements IMixinConfigPlugin {
                     && hasVersion(mods, "realisticphysics", "1.0.1");
         }
         if (mixinClassName.startsWith("com.goodcontent.crossmodfixes.mixin.prettypipes.")) {
-            return hasVersion(mods, "prettypipes", "1.15.0") && hasMods(mods, "pneumaticcraft");
+            return supportsPrettyPipesPneumatic(mods);
         }
         if (mixinClassName.equals("com.goodcontent.crossmodfixes.mixin.fowlplay.TargetingUtilsMixin")) {
             return hasVersion(mods, "fowlplay", "1.2.4");
@@ -220,8 +220,9 @@ public final class BetterContentMixinPlugin implements IMixinConfigPlugin {
         if (mixinClassName.startsWith(ICE_AND_FIRE_MIXIN_PREFIX)) {
             return hasVersion(mods, "iceandfire", "2.1.13-1.20.1");
         }
-                        if (mixinClassName.startsWith(PNEUMATICCRAFT_TCON_HEAD_MIXIN_PREFIX)) {
-            return hasMods(mods, "pneumaticcraft", "tconstruct");
+        if (mixinClassName.startsWith(PNEUMATICCRAFT_TCON_HEAD_MIXIN_PREFIX)) {
+            // Preserve existing stored heads and suppress legacy synthetic bits even without TCon.
+            return hasMods(mods, "pneumaticcraft");
         }
         if (mixinClassName.startsWith(BETTER_CAVES_MIXIN_PREFIX)) {
             return hasVersion(mods, "bettercaves", "1.20.1-Forge-2.0.10");
@@ -324,6 +325,9 @@ public final class BetterContentMixinPlugin implements IMixinConfigPlugin {
         if (mixinClassName.equals(CREATE_MIXIN_PREFIX + "CouplingPhysicsMixin")) {
             return hasVersion(mods, "create", "6.0.8");
         }
+        if (mixinClassName.equals(CREATE_MIXIN_PREFIX + "WaterWheelBlockEntityMixin")) {
+            return hasMods(mods, "create", "dynamicwaters");
+        }
         if (mixinClassName.startsWith(CREATE_MIXIN_PREFIX)) {
             return mods != null && mods.getModFileById("create") != null;
         }
@@ -371,6 +375,11 @@ public final class BetterContentMixinPlugin implements IMixinConfigPlugin {
             return hasVersion(mods, "tacz", "1.2.0-hotfix2");
         }
         return true;
+    }
+
+    public static boolean supportsPrettyPipesPneumatic(final LoadingModList mods) {
+        // The dirty-tracking air handler subclasses the reviewed native MachineAirHandler.
+        return hasVersion(mods, "prettypipes", "1.15.0") && hasVersion(mods, "pneumaticcraft", "6.0.23+mc1.20.1");
     }
 
     private static boolean hasVersion(

@@ -21,7 +21,16 @@ public final class StyleState {
     private static final String SELECTED = "cross_mod_fixes.epicfight_selected_moveset";
     private static final String KNOWN_ENTRIES = "cross_mod_fixes.epicfight_known_moveset_entries";
     private static final String LEGACY = "cross_mod_fixes.epicfight_style_discoveries";
-    private static final String MIGRATED = "cross_mod_fixes.epicfight_movesets_migrated";
+    private static final String LEGACY_PACK_NAME = "better_content_fixes.epicfight_style_discoveries";
+    private static final String MIGRATED_ENTRIES = "cross_mod_fixes.epicfight_movesets_migrated_entries";
+    private static final java.util.Map<ServerPlayer, MigrationAttempt> MIGRATION_ATTEMPTS = new java.util.WeakHashMap<>();
+    private static final java.util.Map<ServerPlayer, Long> RESTORED_GENERATIONS = new java.util.WeakHashMap<>();
+    private static final java.util.List<String> STYLE_PERSISTED = java.util.List.of(HITS, LEARNED, SELECTED, KNOWN_ENTRIES, MIGRATED_ENTRIES);
+    record MigrationAttempt(long generation, int tick) {
+        boolean permits(long currentGeneration, int currentTick) {
+            return generation != currentGeneration || (long) currentTick - tick >= 1_200 || currentTick < tick;
+        }
+    }
 
     private StyleState() {}
 
@@ -49,12 +58,23 @@ public final class StyleState {
     }
 
     public static String selected(ServerPlayer player, ServerPlayerPatch patch) {
+        var entry = selectedEntry(player, patch);
+        return entry == null || StyleCombat.playable(entry).isEmpty() ? "" : entry.id();
+    }
+
+    static StyleCatalogue.Entry selectedEntry(ServerPlayer player, ServerPlayerPatch patch) {
         var data = migrated(player, patch);
         String id = data.getString(SELECTED);
-        if (id.isEmpty() || !hasLearned(data, id)) return "";
-        if (StyleCatalogue.get(patch, id) != null) return id;
-        restoreEntries(player, patch);
-        return StyleCatalogue.get(patch, id) == null ? "" : id;
+        return id.isEmpty() || !hasLearned(data, id) ? null : entry(player, patch, id);
+    }
+
+    private static StyleCatalogue.Entry entry(ServerPlayer player, ServerPlayerPatch patch, String id) {
+        var current = StyleCatalogue.get(patch, id);
+        if (current != null) return current;
+        var saved = decodeEntry(id, persisted(player).getCompound(KNOWN_ENTRIES).getCompound(id));
+        if (saved == null) return null;
+        StyleCatalogue.restore(patch, saved);
+        return StyleCatalogue.get(patch, id);
     }
 
     public static boolean learn(ServerPlayer player, ServerPlayerPatch patch, StyleCatalogue.Entry entry) {
@@ -91,11 +111,14 @@ public final class StyleState {
     }
 
     static void restoreEntries(ServerPlayer player, ServerPlayerPatch patch) {
+        long generation = StyleCatalogue.generation();
+        if (RESTORED_GENERATIONS.getOrDefault(player, -1L) == generation) return;
         var entries = persisted(player).getCompound(KNOWN_ENTRIES);
         for (var id : entries.getAllKeys()) {
             var entry = decodeEntry(id, entries.getCompound(id));
             if (entry != null) StyleCatalogue.restore(patch, entry);
         }
+        RESTORED_GENERATIONS.put(player, generation);
     }
 
     static CompoundTag encodeEntry(StyleCatalogue.Entry entry) {
@@ -132,13 +155,26 @@ public final class StyleState {
 
     public static boolean select(ServerPlayer player, ServerPlayerPatch patch, String id) {
         if (id == null || id.length() > 64) return false;
-        if (!id.isEmpty() && StyleCatalogue.get(patch, id) == null) restoreEntries(player, patch);
-        if (!id.isEmpty() && (!hasLearned(player, patch, id)
-                || StyleCatalogue.get(patch, id) == null)) return false;
-        var data = persisted(player);
+        var data = migrated(player, patch);
+        if (id.equals(data.getString(SELECTED))) return false;
+        if (!id.isEmpty() && (!hasLearned(data, id) || StyleCombat.playable(entry(player, patch, id)).isEmpty())) return false;
         data.putString(SELECTED, id);
         save(player, data);
         return true;
+    }
+
+    static void copyOwnedForClone(CompoundTag source, CompoundTag target) {
+        var sourcePersisted = source.getCompound(Player.PERSISTED_NBT_TAG);
+        var targetPersisted = target.getCompound(Player.PERSISTED_NBT_TAG);
+        for (String key : STYLE_PERSISTED) copy(sourcePersisted, targetPersisted, key);
+        if (!targetPersisted.isEmpty()) target.put(Player.PERSISTED_NBT_TAG, targetPersisted);
+        copy(source, target, LEGACY);
+        copy(source, target, LEGACY_PACK_NAME);
+    }
+
+    private static void copy(CompoundTag source, CompoundTag target, String key) {
+        Tag value = source.get(key);
+        if (value != null) target.put(key, value.copy());
     }
 
     private static void writeLearned(ServerPlayer player, CompoundTag data, Set<String> known) {
@@ -148,29 +184,57 @@ public final class StyleState {
         save(player, data);
     }
 
+    record LegacyDiscovery(ResourceLocation item, String style) {
+        static LegacyDiscovery parse(String raw) {
+            int split = raw.indexOf('|');
+            if (split <= 0 || split == raw.length() - 1 || raw.indexOf('|', split + 1) >= 0) return null;
+            var item = ResourceLocation.tryParse(raw.substring(0, split));
+            var style = raw.substring(split + 1);
+            return item == null || style.isBlank() ? null : new LegacyDiscovery(item, style);
+        }
+    }
+
     private static CompoundTag migrated(ServerPlayer player, ServerPlayerPatch patch) {
         var data = persisted(player);
-        if (data.getBoolean(MIGRATED)) return data;
+        var playerData = player.getPersistentData();
+        var primary = playerData.getList(LEGACY, Tag.TAG_STRING);
+        var originalName = playerData.getList(LEGACY_PACK_NAME, Tag.TAG_STRING);
+        if (primary.isEmpty() && originalName.isEmpty()) return data;
+        int now = player.server.getTickCount();
+        long generation = StyleCatalogue.generation();
+        var last = MIGRATION_ATTEMPTS.get(player);
+        if (last != null && !last.permits(generation, now)) return data;
+        MIGRATION_ATTEMPTS.put(player, new MigrationAttempt(generation, now));
+
+        var repaired = data.getList(MIGRATED_ENTRIES, Tag.TAG_STRING);
+        var entries = data.getCompound(KNOWN_ENTRIES);
         var known = new LinkedHashSet<String>();
         var oldNew = data.getList(LEARNED, Tag.TAG_STRING);
         for (int i = 0; i < oldNew.size(); i++) known.add(oldNew.getString(i));
-        var legacy = player.getPersistentData().getList(LEGACY, Tag.TAG_STRING);
-        for (int i = 0; i < legacy.size(); i++) {
-            String raw = legacy.getString(i);
-            int separator = raw.indexOf('|');
-            if (separator <= 0) continue;
-            ResourceLocation itemId = ResourceLocation.tryParse(raw.substring(0, separator));
-            if (itemId == null) continue;
-            var item = ForgeRegistries.ITEMS.getValue(itemId);
-            if (item == null) continue;
-            var stack = new ItemStack(item);
-            var capability = EpicFightCapabilities.getItemStackCapability(stack);
-            if (capability == null) continue;
-            var entry = StyleCatalogue.observe(patch, stack, capability);
-            if (entry != null) known.add(entry.id());
+        boolean changed = false;
+        for (var legacy : java.util.List.of(primary, originalName)) {
+            for (int i = 0; i < legacy.size(); i++) {
+                String raw = legacy.getString(i);
+                var marker = StringTag.valueOf(raw);
+                if (repaired.contains(marker)) continue;
+                var key = LegacyDiscovery.parse(raw);
+                if (key == null || !ForgeRegistries.ITEMS.containsKey(key.item())) continue;
+                var item = ForgeRegistries.ITEMS.getValue(key.item());
+                if (item == null) continue;
+                var capability = EpicFightCapabilities.getItemStackCapability(new ItemStack(item));
+                var entry = StyleCatalogue.observeLegacyVariant(patch, key.item(), capability, key.style());
+                if (entry == null) continue; // Retain unresolved source data; never grant a default style by guessing.
+                known.add(entry.id());
+                entries.put(entry.id(), encodeEntry(entry));
+                repaired.add(marker);
+                changed = true;
+            }
         }
-        data.putBoolean(MIGRATED, true);
-        writeLearned(player, data, known);
+        if (changed) {
+            data.put(KNOWN_ENTRIES, entries);
+            data.put(MIGRATED_ENTRIES, repaired);
+            writeLearned(player, data, known);
+        }
         return data;
     }
 }

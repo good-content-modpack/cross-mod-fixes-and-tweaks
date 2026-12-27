@@ -118,8 +118,13 @@ class DynamicTreesFellingNativeContractTest {
         assertEquals(1, calls(marker, "putUUID").size());
         var place = method(nativeClass("com/goodcontent/crossmodfixes/compat/FallenTrunk"), "place");
         assertEquals(1, calls(place, "getPrimitiveLog").size());
-        assertTrue(place.instructions.indexOf(calls(place, "setBlock").get(0))
-                < place.instructions.indexOf(calls(place, "stream").get(0)), "Filter loot only after placing the trunk");
+        assertTrue(place.instructions.indexOf(calls(place, "placeCell").get(0))
+                < place.instructions.indexOf(calls(place, "subtractPlacedLogs").get(0)), "Account for loot only after placing the trunk");
+        var cell = method(nativeClass("com/goodcontent/crossmodfixes/compat/FallenTrunk"), "placeCell");
+        assertTrue(cell.instructions.indexOf(calls(cell, "setBlock").get(0))
+                < cell.instructions.indexOf(calls(cell, "onBlockPlace").get(0)));
+        assertTrue(cell.instructions.indexOf(calls(cell, "onBlockPlace").get(0))
+                < cell.instructions.indexOf(calls(cell, "markAndNotifyBlock").get(0)), "Notify neighbors only after the placement event");
     }
 
     @Test void registrationsConfigAndProductionSelectorsStayNarrow() throws Exception {

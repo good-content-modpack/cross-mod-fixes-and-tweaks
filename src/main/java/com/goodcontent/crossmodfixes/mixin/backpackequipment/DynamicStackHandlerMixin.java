@@ -1,6 +1,7 @@
 package com.goodcontent.crossmodfixes.mixin.backpackequipment;
 
 import com.goodcontent.crossmodfixes.compat.BackpackEquipmentPolicy;
+import com.goodcontent.crossmodfixes.compat.CuriosSlotPolicy;
 import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -22,6 +23,8 @@ public abstract class DynamicStackHandlerMixin {
         SlotContext context = ctxBuilder.apply(index);
         if (BackpackEquipmentPolicy.applies(context, stack)) {
             callback.setReturnValue(BackpackEquipmentPolicy.allowed(context, stack));
+        } else if (callback.getReturnValueZ() && !CuriosSlotPolicy.preserveNativeAdmission(true, context, stack)) {
+            callback.setReturnValue(false);
         }
     }
 }

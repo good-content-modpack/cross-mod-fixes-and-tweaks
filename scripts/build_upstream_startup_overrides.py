@@ -3,26 +3,34 @@
 from __future__ import annotations
 import argparse
 import hashlib
-import importlib.util
 import json
 import os
 from pathlib import Path
 import struct
 import sys
+from types import ModuleType
 import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = ROOT / 'src/upstreamRuntime/startup-overrides-v1.json'
 LEGACY = ROOT / 'scripts/build_upstream_runtime_overrides.py'
 LEGACY_SHA = '09669c8333ce94358b30f8c303f9885a459388ccfd02d0c867b8b77ece472ed6'
-for part in [LEGACY, *LEGACY.parents]:
-    if part.is_symlink():
-        raise ValueError('symlink helper path')
-if hashlib.sha256(LEGACY.read_bytes()).hexdigest() != LEGACY_SHA:
-    raise ValueError('immutable safe ZIP helper drift')
-loader = importlib.util.spec_from_file_location('startup_immutable_zip', LEGACY)
-legacy = importlib.util.module_from_spec(loader)
-loader.loader.exec_module(legacy)
+
+
+def load_verified_helper(path, expected_digest):
+    for part in [path, *path.parents]:
+        if part.is_symlink():
+            raise ValueError('symlink helper path')
+    source = path.read_bytes()
+    if hashlib.sha256(source).hexdigest() != expected_digest:
+        raise ValueError('immutable safe ZIP helper drift')
+    module = ModuleType('startup_immutable_zip')
+    module.__file__ = str(path)
+    exec(compile(source, module.__file__, 'exec', dont_inherit=True), module.__dict__)
+    return module
+
+
+legacy = load_verified_helper(LEGACY, LEGACY_SHA)
 require, sha, read_file, parse_json = legacy.require, legacy.sha, legacy.read_file, legacy.parse_json
 
 
@@ -198,15 +206,15 @@ def build(inputs, output, spec_path=SPEC):
 
 
 def fetch_originals(directory, spec_path=SPEC):
-    from urllib.request import Request, urlopen
-    from urllib.parse import urlparse
+    from urllib.request import Request
+    from pinned_https import open_pinned_https, valid_origin
     directory = legacy.regular_path(directory)
     require(not directory.exists() and directory.parent.is_dir(), 'fresh original directory required')
     spec = load_spec(spec_path); directory.mkdir()
     for item in (spec['artifact'], spec['citadel']):
-        with urlopen(Request(item['url'], headers={'User-Agent': 'BetterContent-local-pinned-startup/1'}), timeout=20) as response:
-            parsed = urlparse(response.geturl())
-            require(parsed.scheme == 'https' and parsed.hostname in ('mediafilez.forgecdn.net', 'media.forgecdn.net'), 'unreviewed redirect')
+        request = Request(item['url'], headers={'User-Agent': 'BetterContent-local-pinned-startup/1'})
+        with open_pinned_https(request, timeout=20) as response:
+            require(valid_origin(response.geturl()), 'unreviewed redirect')
             data = response.read(legacy.MAX_ARCHIVE + 1)
         legacy.digest_matches(data, item['sha256']); legacy.digest_matches(data, item['sha1'], 'sha1')
         fd = os.open(directory / item['input'], os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644)

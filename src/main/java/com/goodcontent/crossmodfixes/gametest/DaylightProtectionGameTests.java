@@ -3,8 +3,12 @@ package com.goodcontent.crossmodfixes.gametest;
 import com.goodcontent.crossmodfixes.BetterContentFixes;
 import com.goodcontent.crossmodfixes.compat.DaylightProtectionPolicy;
 import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.AfterBatch;
+import net.minecraft.gametest.framework.BeforeBatch;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.storage.ServerLevelData;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.monster.Phantom;
@@ -14,16 +18,19 @@ import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
 @PrefixGameTestTemplate(false)
 public final class DaylightProtectionGameTests {
+    private static final String DAYLIGHT = "cross_mod_fixes_daylight";
+    private static final String ORDINARY_FIRE = "cross_mod_fixes_ordinary_fire";
+    private static final java.util.Map<ServerLevel, DaylightFixtureWeather> WEATHER = new java.util.WeakHashMap<>();
+
     private DaylightProtectionGameTests() {
     }
 
     @GameTest(
             templateNamespace = BetterContentFixes.MOD_ID,
             template = "daylight_platform",
-            batch = "cross_mod_fixes_daylight",
+            batch = DAYLIGHT,
             timeoutTicks = 400)
     public static void zombiesDoNotIgniteUnderOpenSky(final GameTestHelper helper) {
-        configureClearWeather(helper, 6000L);
         final Zombie zombie = helper.spawnWithNoFreeWill(EntityType.ZOMBIE, new BlockPos(2, 1, 2));
         validateMobStaysOutOfSunBurn(helper, zombie, "zombie");
     }
@@ -31,10 +38,9 @@ public final class DaylightProtectionGameTests {
     @GameTest(
             templateNamespace = BetterContentFixes.MOD_ID,
             template = "daylight_platform",
-            batch = "cross_mod_fixes_daylight",
+            batch = DAYLIGHT,
             timeoutTicks = 400)
     public static void skeletonsDoNotIgniteUnderOpenSky(final GameTestHelper helper) {
-        configureClearWeather(helper, 6000L);
         final Skeleton skeleton = helper.spawnWithNoFreeWill(EntityType.SKELETON, new BlockPos(2, 1, 2));
         validateMobStaysOutOfSunBurn(helper, skeleton, "skeleton");
     }
@@ -51,10 +57,9 @@ public final class DaylightProtectionGameTests {
     @GameTest(
             templateNamespace = BetterContentFixes.MOD_ID,
             template = "daylight_platform",
-            batch = "cross_mod_fixes_ordinary_fire",
+            batch = ORDINARY_FIRE,
             timeoutTicks = 200)
     public static void ordinaryFireStillIgnitesProtectedMobs(final GameTestHelper helper) {
-        configureClearWeather(helper, 18000L);
         final Zombie zombie = helper.spawnWithNoFreeWill(EntityType.ZOMBIE, new BlockPos(2, 1, 2));
         helper.assertTrue(
                 DaylightProtectionPolicy.disablesSunBurnTick(zombie),
@@ -83,8 +88,27 @@ public final class DaylightProtectionGameTests {
         });
     }
 
-    private static void configureClearWeather(final GameTestHelper helper, final long dayTime) {
-        helper.getLevel().setDayTime(dayTime);
-        helper.getLevel().setWeatherParameters(0, 0, false, false);
+    @BeforeBatch(batch = DAYLIGHT)
+    public static void beforeDaylight(ServerLevel level) { beginClearWeather(level, 6000L); }
+
+    @AfterBatch(batch = DAYLIGHT)
+    public static void afterDaylight(ServerLevel level) { restoreWeather(level); }
+
+    @BeforeBatch(batch = ORDINARY_FIRE)
+    public static void beforeOrdinaryFire(ServerLevel level) { beginClearWeather(level, 18000L); }
+
+    @AfterBatch(batch = ORDINARY_FIRE)
+    public static void afterOrdinaryFire(ServerLevel level) { restoreWeather(level); }
+
+    private static void beginClearWeather(ServerLevel level, long dayTime) {
+        DisposableGameTestWorld.require(level);
+        if (WEATHER.containsKey(level)) throw new IllegalStateException("Daylight fixture batches cannot overlap");
+        WEATHER.put(level, new DaylightFixtureWeather((ServerLevelData) level.getLevelData(), dayTime));
+    }
+
+    private static void restoreWeather(ServerLevel level) {
+        var scope = WEATHER.remove(level);
+        if (scope == null) throw new IllegalStateException("No daylight fixture weather state to restore");
+        scope.close();
     }
 }

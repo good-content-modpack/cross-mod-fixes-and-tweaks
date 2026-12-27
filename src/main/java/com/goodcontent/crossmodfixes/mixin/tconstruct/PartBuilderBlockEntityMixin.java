@@ -13,31 +13,14 @@ import com.goodcontent.crossmodfixes.tconstruct.FreehandPattern;
 public abstract class PartBuilderBlockEntityMixin {
     @ModifyExpressionValue(
         method = "getCurrentRecipes",
-        require = 0,
-        at = @At(
-            value = "INVOKE",
-            target = "Lslimeknights/tconstruct/tables/block/entity/table/PartBuilderBlockEntity;m_8020_(I)Lnet/minecraft/world/item/ItemStack;",
-            remap = false
-        )
+        require = 1,
+        allow = 1,
+        at = {
+            @At(value = "INVOKE", target = "Lslimeknights/tconstruct/tables/block/entity/table/PartBuilderBlockEntity;m_8020_(I)Lnet/minecraft/world/item/ItemStack;", remap = false),
+            @At(value = "INVOKE", target = "Lslimeknights/tconstruct/tables/block/entity/table/PartBuilderBlockEntity;getItem(I)Lnet/minecraft/world/item/ItemStack;", remap = false)
+        }
     )
     private ItemStack cross_mod_fixes$allowFreehandRecipeDiscovery(ItemStack patternStack) {
-        return cross_mod_fixes$resolveFreehandPattern(patternStack);
-    }
-
-    @ModifyExpressionValue(
-        method = "getCurrentRecipes",
-        require = 0,
-        at = @At(
-            value = "INVOKE",
-            target = "Lslimeknights/tconstruct/tables/block/entity/table/PartBuilderBlockEntity;getItem(I)Lnet/minecraft/world/item/ItemStack;",
-            remap = false
-        )
-    )
-    private ItemStack cross_mod_fixes$allowFreehandRecipeDiscoveryInDevelopment(ItemStack patternStack) {
-        return cross_mod_fixes$resolveFreehandPattern(patternStack);
-    }
-
-    private ItemStack cross_mod_fixes$resolveFreehandPattern(ItemStack patternStack) {
         PartBuilderBlockEntity builder = (PartBuilderBlockEntity) (Object) this;
         return FreehandPattern.resolvePattern(patternStack, builder.getItem(0));
     }

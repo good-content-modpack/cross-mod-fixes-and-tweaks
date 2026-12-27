@@ -44,8 +44,34 @@ public final class CausalSpawnGameTests {
             Zombie accepted = EntityType.ZOMBIE.create(level);
             helper.assertTrue(CausalMobSpawns.as(parent, () -> level.addFreshEntity(accepted)), "nonvetoed native insertion must succeed");
             helper.assertTrue(probe.completions.equals(List.of(false, true)), "completion must use actual insertion success");
-            accepted.discard(); helper.succeed();
-        } finally { MinecraftForge.EVENT_BUS.unregister(probe); }
+            accepted.discard();
+
+            var hand = net.minecraft.world.entity.EquipmentSlot.MAINHAND;
+            var weapon = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_SWORD);
+            weapon.setDamageValue(7);
+            parent.moveTo(helper.absolutePos(new net.minecraft.core.BlockPos(1, 2, 1)).getCenter());
+            parent.setItemSlot(hand, weapon);
+            helper.assertTrue(level.addFreshEntity(parent), "native conversion requires a live source");
+            probe.rejectReplacementFor = parent;
+            helper.assertTrue(parent.convertTo(EntityType.DROWNED, true) == null, "a rejected native conversion returns no replacement");
+            helper.assertTrue(level.getEntity(parent.getUUID()) == parent && !parent.isRemoved(), "a rejected conversion must retain its source");
+            helper.assertTrue(parent.getItemBySlot(hand) == weapon && weapon.getCount() == 1 && weapon.getDamageValue() == 7,
+                    "a rejected conversion must not consume equipment");
+            helper.assertTrue(probe.completions.equals(List.of(false, true, false)), "conversion rejection must complete once");
+            probe.rejectReplacementFor = null;
+            probe.veto = null;
+            var converted = parent.convertTo(EntityType.DROWNED, true);
+            helper.assertTrue(converted != null && parent.isRemoved() && parent.getItemBySlot(hand).isEmpty(),
+                    "an inserted conversion must still consume its source and move equipment");
+            helper.assertTrue(converted.getItemBySlot(hand).getDamageValue() == 7, "equipment NBT must transfer once");
+            helper.assertTrue(probe.completions.equals(List.of(false, true, false, true)), "conversion commit must complete once");
+            converted.discard();
+            helper.succeed();
+        } finally {
+            parent.discard();
+            probe.events.forEach(e -> e.child().discard());
+            MinecraftForge.EVENT_BUS.unregister(probe);
+        }
     }
 
     @GameTest(templateNamespace = BetterContentFixes.MOD_ID, template = "empty")
@@ -90,6 +116,7 @@ public final class CausalSpawnGameTests {
 
     @GameTest(templateNamespace = BetterContentFixes.MOD_ID, template = "empty")
     public static void migratedLegacyVetoWaivesOnlyItself(GameTestHelper helper) {
+        DisposableGameTestWorld.require(helper);
         ServerLevel level = helper.getLevel();
         var id = new net.minecraft.resources.ResourceLocation("tconstruct:ender_slime");
         helper.assertTrue(net.minecraftforge.registries.ForgeRegistries.ENTITY_TYPES.containsKey(id), "default native fixture must supply its declared TConstruct pin");
@@ -97,13 +124,14 @@ public final class CausalSpawnGameTests {
         var p = helper.absolutePos(new net.minecraft.core.BlockPos(1, 0, 1));
         var underground = new net.minecraft.core.BlockPos(p.getX(), -40, p.getZ());
         var canopy = new net.minecraft.core.BlockPos(p.getX(), 80, p.getZ());
-        level.setBlock(canopy, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 2);
+        var previousCanopy = level.getBlockState(canopy);
         mob.moveTo(underground.getCenter());
         var tag = net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ENTITY_TYPE,
                 new net.minecraft.resources.ResourceLocation(BetterContentFixes.MOD_ID, "legacy_underground_ambient_denied"));
         helper.assertTrue(mob.getType().is(tag), "native fixture must load the exact pack-owned legacy tag");
         Probe probe = new Probe(); MinecraftForge.EVENT_BUS.register(probe);
         try {
+            level.setBlock(canopy, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 2);
             var denied = position(mob, level, net.minecraft.world.entity.MobSpawnType.NATURAL);
             com.goodcontent.crossmodfixes.compat.AmbientSurfaceSpawnControl.onPositionCheck(denied);
             helper.assertTrue(denied.getResult() == net.minecraftforge.eventbus.api.Event.Result.DENY, "no geological answer must retain the old veto");
@@ -118,15 +146,19 @@ public final class CausalSpawnGameTests {
             var generation = position(mob, level, net.minecraft.world.entity.MobSpawnType.CHUNK_GENERATION);
             com.goodcontent.crossmodfixes.compat.AmbientSurfaceSpawnControl.onPositionCheck(generation);
             helper.assertTrue(generation.getResult() == net.minecraftforge.eventbus.api.Event.Result.DEFAULT, "migrated rule remains NATURAL-only");
-            for (int y = 50; y < level.getMaxBuildHeight(); y++)
-                level.setBlock(new net.minecraft.core.BlockPos(p.getX(), y, p.getZ()), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
-            level.setBlock(new net.minecraft.core.BlockPos(p.getX(), 49, p.getZ()), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 2);
-            mob.moveTo(p.getX() + .5, 50, p.getZ() + .5); probe.exemptPosition = mob.blockPosition();
+            level.setBlock(canopy, previousCanopy, 2);
+            int surfaceY = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                    p.getX(), p.getZ());
+            mob.moveTo(p.getX() + .5, surfaceY, p.getZ() + .5);
+            probe.exemptPosition = mob.blockPosition();
             var surface = position(mob, level, net.minecraft.world.entity.MobSpawnType.NATURAL);
             com.goodcontent.crossmodfixes.compat.AmbientSurfaceSpawnControl.onPositionCheck(surface);
             helper.assertTrue(surface.getResult() == net.minecraftforge.eventbus.api.Event.Result.DENY, "positive query must not waive surface reserve");
             helper.succeed();
-        } finally { MinecraftForge.EVENT_BUS.unregister(probe); }
+        } finally {
+            MinecraftForge.EVENT_BUS.unregister(probe);
+            level.setBlock(canopy, previousCanopy, 2);
+        }
     }
     private static net.minecraftforge.event.entity.living.MobSpawnEvent.PositionCheck position(Mob mob, ServerLevel level,
                                                                                               net.minecraft.world.entity.MobSpawnType reason) {
@@ -137,13 +169,18 @@ public final class CausalSpawnGameTests {
         final List<MobOffspringAdmissionEvent> events = new ArrayList<>();
         final List<Boolean> completions = new ArrayList<>();
         Mob veto;
+        Mob rejectReplacementFor;
         EntityType<?> exempt;
         net.minecraft.core.BlockPos exemptPosition;
         @SubscribeEvent public void geology(com.goodcontent.crossmodfixes.api.event.GeologicalAmbientEligibilityEvent event) {
             if (event.type() == exempt && event.position().equals(exemptPosition))
                 event.setResult(net.minecraftforge.eventbus.api.Event.Result.ALLOW);
         }
-        @SubscribeEvent public void offspring(MobOffspringAdmissionEvent event) { events.add(event); event.onCompletion(completions::add); }
+        @SubscribeEvent public void offspring(MobOffspringAdmissionEvent event) {
+            events.add(event);
+            event.onCompletion(completions::add);
+            if (event.parent() == rejectReplacementFor) veto = event.child();
+        }
         @SubscribeEvent(priority = EventPriority.LOWEST) public void joined(EntityJoinLevelEvent event) {
             if (event.getEntity() == veto) event.setCanceled(true);
         }

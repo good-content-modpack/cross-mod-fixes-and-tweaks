@@ -14,8 +14,9 @@ from pathlib import Path
 import struct
 import sys
 import zipfile
-from urllib.parse import quote, urlparse
-from urllib.request import Request, urlopen
+from urllib.parse import quote
+from urllib.request import Request
+from pinned_https import FORGE_CDN_HOSTS, open_pinned_https as urlopen, valid_origin
 import zlib
 import build_upstream_runtime_overrides as base
 
@@ -93,6 +94,31 @@ def validate_original_handlers(data):
     require(set(methods) == expected and all(flags == 10 for _, flags in methods.values()), 'exact untouched PRIVATE STATIC handlers')
 
 
+def manifest_main_attributes(data):
+    logical = []
+    for line in data.splitlines():
+        if not line:
+            break  # Named-entry sections cannot register a mod-wide mixin config.
+        if line.startswith(b' '):
+            require(bool(logical), 'bad manifest continuation')
+            logical[-1] += line[1:]
+        else:
+            logical.append(line)
+    attributes = {}
+    for line in logical:
+        name, separator, value = line.partition(b': ')
+        require(bool(name) and bool(separator), 'bad manifest main attribute')
+        name = name.decode('ascii').lower()
+        require(name not in attributes, 'duplicate manifest main attribute')
+        attributes[name] = value.decode('utf-8')
+    return attributes
+
+
+def require_provider_registration(data):
+    configs = manifest_main_attributes(data).get('mixinconfigs', '')
+    require(configs.split(',').count(PROVIDER_CONFIG) == 1, 'replacement config must actually be registered')
+
+
 def validate_provider(provider, transfer):
     require(provider is not None and provider.name == PROVIDER, 'exact source-owned provider JAR required')
     _, entries = base.archive(base.read_file(provider))
@@ -100,13 +126,7 @@ def validate_provider(provider, transfer):
         require(path in entries, 'missing source-owned provider entry ' + path)
         base.digest_matches(entries[path], digest)
     require(base.parse_json(entries[PROVIDER_CONFIG]) == PROVIDER_CONFIG_VALUE, 'exact required source-owned replacement config')
-    logical = []
-    for line in entries['META-INF/MANIFEST.MF'].decode('utf-8').splitlines():
-        if line.startswith(' '):
-            require(bool(logical), 'bad manifest continuation'); logical[-1] += line[1:]
-        else: logical.append(line)
-    configs = [line.split(': ', 1)[1] for line in logical if line.startswith('MixinConfigs: ')]
-    require(len(configs) == 1 and configs[0].split(',').count(PROVIDER_CONFIG) == 1, 'replacement config must actually be registered')
+    require_provider_registration(entries['META-INF/MANIFEST.MF'])
 
 
 def relocate(data, patch, transfer=None):
@@ -127,7 +147,11 @@ def relocate(data, patch, transfer=None):
 
 
 def load_spec(path=SPEC):
-    spec = base.parse_json(base.read_file(path, base.MAX_JSON))
+    return parse_spec(base.read_file(path, base.MAX_JSON))
+
+
+def parse_spec(data):
+    spec = base.parse_json(data)
     require(spec.get('schema') == 'bc.upstream_interface_runtime_overrides.v1' and
             spec.get('revision') == 'bc-interface.3', 'unsupported independent spec')
     artifacts = spec.get('artifacts')
@@ -161,7 +185,8 @@ def build(inputs, output, spec_path=SPEC, provider_jar=None):
     inputs, output = base.regular_path(inputs), base.regular_path(output)
     require(inputs.is_dir() and not output.exists() and output.parent.is_dir(), 'fresh output / existing inputs required')
     require(inputs != output and inputs not in output.parents and output not in inputs.parents, 'disjoint trees required')
-    spec = load_spec(spec_path); prepared = []; rows = []
+    spec_data = base.read_file(spec_path, base.MAX_JSON)
+    spec = parse_spec(spec_data); prepared = []; rows = []
     for a in spec['artifacts']:
         original = base.read_file(inputs / a['input'])
         base.digest_matches(original, a['sha256']); base.digest_matches(original, a['sha1'], 'sha1')
@@ -186,7 +211,7 @@ def build(inputs, output, spec_path=SPEC, provider_jar=None):
                      'license': a['license'], 'redistribution': a['redistribution']})
         prepared.append((a['output'], revised))
     receipt = {'schema': 'bc.upstream_interface_runtime_receipt.v1', 'revision': spec['revision'],
-               'spec_sha256': sha(base.read_file(spec_path)), 'builder_sha256': sha(base.read_file(__file__)),
+               'spec_sha256': sha(spec_data), 'builder_sha256': sha(base.read_file(__file__)),
                'legacy_builder_sha256': sha(base.read_file(base.__file__)),
                'python': sys.version.split()[0], 'zlib': zlib.ZLIB_RUNTIME_VERSION,
                'artifacts': rows, 'runtime_acceptance': 'NOT_EVALUATED',
@@ -205,9 +230,9 @@ def fetch_originals(directory, spec_path=SPEC):
     spec = load_spec(spec_path); directory.mkdir()
     for a in spec['artifacts']:
         request = Request(a['url'], headers={'User-Agent': 'BetterContent-local-interface-qualification/1'})
-        with urlopen(request, timeout=120) as response:
-            final = urlparse(response.geturl())
-            require(final.scheme == 'https' and final.hostname in ('mediafilez.forgecdn.net', 'media.forgecdn.net', 'edge.forgecdn.net'), 'unreviewed redirect')
+        hosts = FORGE_CDN_HOSTS | {'edge.forgecdn.net'}
+        with urlopen(request, timeout=120, hosts=hosts) as response:
+            require(valid_origin(response.geturl(), hosts), 'unreviewed redirect')
             data = response.read(base.MAX_ARCHIVE + 1)
         require(len(data) <= base.MAX_ARCHIVE, 'download size')
         base.digest_matches(data, a['sha256']); base.digest_matches(data, a['sha1'], 'sha1')

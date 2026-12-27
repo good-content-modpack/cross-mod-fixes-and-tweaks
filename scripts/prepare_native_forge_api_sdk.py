@@ -40,11 +40,15 @@ MODULES = {
 }
 
 
-def write_new(path, data):
+def open_new_output(path):
     path = v2.regular_path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_WRONLY, 0o644)
-    with os.fdopen(fd, 'wb') as stream:
+    return os.fdopen(fd, 'wb')
+
+
+def write_new(path, data):
+    with open_new_output(path) as stream:
         stream.write(data)
         stream.flush()
         os.fsync(stream.fileno())
@@ -93,8 +97,7 @@ def download(url, destination):
             return super().redirect_request(request, fp, code, message, headers, newurl)
     checked(url)
     # Stream into a fresh evidence file: timeout/digest/redirect failures retain received bytes.
-    write_new(destination, b'')
-    with open(destination, 'ab') as output:
+    with open_new_output(destination) as output:
         try:
             with build_opener(Redirects()).open(Request(url, headers={'User-Agent': 'BetterContent-local-pinned-SDK/1'}), timeout=40) as response:
                 checked(response.geturl())

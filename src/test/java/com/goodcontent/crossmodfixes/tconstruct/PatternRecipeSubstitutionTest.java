@@ -2,11 +2,34 @@ package com.goodcontent.crossmodfixes.tconstruct;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import com.google.gson.JsonParser;
 import org.junit.jupiter.api.Test;
 
 final class PatternRecipeSubstitutionTest {
+    @Test
+    void onlyReviewedInputsChangeAndConditionsRemainUntouched() {
+        var original = JsonParser.parseString("""
+                {"type":"forge:conditional","recipes":[{
+                  "conditions":[{"type":"forge:item_exists","item":"tconstruct:pattern"}],
+                  "recipe":{"type":"minecraft:crafting_shapeless",
+                    "ingredients":[[{"item":"tconstruct:pattern"},{"item":"minecraft:stick"}]],
+                    "byproducts":[{"item":"tconstruct:pattern"}],
+                    "metadata":{"item":"tconstruct:pattern"},"result":{"item":"tconstruct:pattern"}}}]}
+                """).getAsJsonObject();
+        var expected = original.deepCopy();
+        expected.getAsJsonArray("recipes").get(0).getAsJsonObject().getAsJsonObject("recipe")
+                .getAsJsonArray("ingredients").get(0).getAsJsonArray().get(0).getAsJsonObject()
+                .addProperty("item", "farmersdelight:canvas");
+        assertEquals(expected, PatternRecipeSubstitution.replaceIngredient(original));
+        assertFalse(original.toString().contains("farmersdelight:canvas"));
+        var unknown = JsonParser.parseString("""
+                {"type":"example:custom","ingredient":{"item":"tconstruct:pattern"},"mod_metadata":{"item":"tconstruct:pattern"}}
+                """);
+        assertEquals(unknown, PatternRecipeSubstitution.replaceIngredient(unknown));
+    }
+
     @Test
     void replacesStandardCraftingAndSpecialSerializerInputsWithoutChangingPatternOutput() {
         var shaped = PatternRecipeSubstitution.replaceIngredient(JsonParser.parseString("""

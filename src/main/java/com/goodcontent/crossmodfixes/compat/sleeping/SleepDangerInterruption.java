@@ -2,12 +2,12 @@ package com.goodcontent.crossmodfixes.compat.sleeping;
 
 import com.goodcontent.crossmodfixes.config.BcFixesConfig;
 import github.cosmicdan.sleepingoverhaul.SleepingOverhaul;
+import java.util.function.BooleanSupplier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraftforge.event.entity.living.LivingChangeTargetEvent;
-import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.ModList;
 
@@ -30,11 +30,7 @@ public final class SleepDangerInterruption {
 
     /** Typed entry point for an owner that has admitted an immediate, player-actionable danger. */
     public static boolean interrupt(final ServerPlayer player, final Reason reason) {
-        if (player == null || reason == null || !player.isSleeping()
-                || !BcFixesConfig.sleepingOverhaulInterruptImmediateDanger()) return false;
-        if (!timelapseActive()) return false;
-        SleepingOverhaul.serverState.stopTimelapseNow(player.serverLevel());
-        return true;
+        return player != null && reason != null && player.isSleeping() && stopIfActive(player);
     }
 
     /** Called from Sleeping Overhaul's recursive server-tick path before another simulated tick. */
@@ -46,10 +42,25 @@ public final class SleepDangerInterruption {
         return false;
     }
 
-    @SubscribeEvent
-    public static void onSleepingPlayerHurt(final LivingHurtEvent event) {
-        if (event.isCanceled() || event.getAmount() <= 0.0F || !(event.getEntity() instanceof ServerPlayer player)) return;
-        interrupt(player, Reason.DAMAGE);
+    /** Called around real LivingEntity.hurt, before vanilla can clear the bed state. */
+    public static boolean recordSleepingDamage(ServerPlayer player, BooleanSupplier original) {
+        if (!player.isSleeping() || !BcFixesConfig.sleepingOverhaulInterruptImmediateDanger() || !timelapseActive()) {
+            return original.getAsBoolean();
+        }
+        float health = player.getHealth(), absorption = player.getAbsorptionAmount();
+        boolean accepted = original.getAsBoolean();
+        if (damageLanded(accepted, health, player.getHealth(), absorption, player.getAbsorptionAmount())) stopIfActive(player);
+        return accepted;
+    }
+
+    private static boolean stopIfActive(ServerPlayer player) {
+        if (!BcFixesConfig.sleepingOverhaulInterruptImmediateDanger() || !timelapseActive()) return false;
+        SleepingOverhaul.serverState.stopTimelapseNow(player.serverLevel());
+        return true;
+    }
+
+    static boolean damageLanded(boolean accepted, float healthBefore, float healthAfter, float absorptionBefore, float absorptionAfter) {
+        return accepted && (healthAfter < healthBefore || absorptionAfter < absorptionBefore);
     }
 
     @SubscribeEvent

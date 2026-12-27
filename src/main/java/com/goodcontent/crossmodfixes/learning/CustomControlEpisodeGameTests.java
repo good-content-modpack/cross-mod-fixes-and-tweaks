@@ -29,7 +29,9 @@ public final class CustomControlEpisodeGameTests {
         MinecraftForge.EVENT_BUS.register(recorder);
         try {
             CustomControlEpisodes.record(player, "parcool:dodge");
+            helper.assertTrue(recorder.events.size() == 1, "First action must publish immediately");
             CustomControlEpisodes.record(player, "parcool:dodge");
+            helper.assertTrue(recorder.events.size() == 1, "Repeating the first action must not publish another boundary");
             CustomControlEpisodes.record(player, "parcool:vault");
 
             helper.assertTrue(recorder.events.size() == 2,
@@ -51,6 +53,14 @@ public final class CustomControlEpisodeGameTests {
             helper.assertTrue(!player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG)
                             .contains(CustomControlEpisodes.PERSISTED_KEY),
                     "a completed episode must not remain persisted");
+            CustomControlEpisodes.record(player, "parcool:dodge");
+            CustomControlEpisodes.record(player, "parcool:vault");
+            helper.assertTrue(recorder.events.size() == 4, "Same-tick second episode must have both boundaries");
+            var firstAgain = recorder.events.get(2);
+            var secondAgain = recorder.events.get(3);
+            helper.assertTrue(!first.episodeId().equals(firstAgain.episodeId())
+                            && firstAgain.episodeId().equals(secondAgain.episodeId()),
+                    "A same-tick episode needs a fresh ID correlated only to its own closing boundary");
             helper.succeed();
         } finally {
             MinecraftForge.EVENT_BUS.unregister(recorder);

@@ -2,6 +2,7 @@ package com.goodcontent.crossmodfixes.deepvoid;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ChunkPos;
@@ -15,12 +16,15 @@ import net.minecraft.world.level.levelgen.structure.TemplateStructurePiece;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
 import net.minecraft.world.level.levelgen.structure.templatesystem.BlockIgnoreProcessor;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
 
 /** Native decoration plus a separate guaranteed bore, so even a three-wide ruin survives. */
 public final class DeepVoidEntrancePiece extends TemplateStructurePiece {
     private final BlockPos bore;
     private final int shaftLimit;
+    private final boolean validMetadata;
+    private final boolean placeable;
 
     private static StructurePlaceSettings settings() {
         return new StructurePlaceSettings().setIgnoreEntities(true).setKnownShape(true)
@@ -32,14 +36,34 @@ public final class DeepVoidEntrancePiece extends TemplateStructurePiece {
                 origin(manager, template, bore));
         this.bore = bore.immutable();
         this.shaftLimit = shaftLimit;
-        expandBounds();
+        validMetadata = plausibleShaft(this.bore, shaftLimit);
+        placeable = validMetadata && usableTemplate(this.template);
+        if (placeable) expandBounds();
     }
 
     public DeepVoidEntrancePiece(StructureTemplateManager manager, CompoundTag tag) {
         super(DeepVoidStructures.PIECE.get(), tag, manager, ignored -> settings());
         bore = BlockPos.of(tag.getLong("Bore"));
         shaftLimit = tag.contains("ShaftLimit") ? tag.getInt("ShaftLimit") : bore.getY();
-        expandBounds();
+        boolean hasTemplate = usableTemplate(template);
+        validMetadata = tag.contains("Bore", Tag.TAG_LONG)
+                && tag.contains("TPX", Tag.TAG_INT) && tag.contains("TPY", Tag.TAG_INT) && tag.contains("TPZ", Tag.TAG_INT)
+                && (!tag.contains("ShaftLimit") || tag.contains("ShaftLimit", Tag.TAG_INT))
+                && plausibleShaft(bore, shaftLimit)
+                && (!hasTemplate || templatePosition.equals(origin(manager, makeTemplateLocation(), bore)));
+        // The vanilla loader creates an empty template when the native provider's file is missing.
+        placeable = validMetadata && hasTemplate;
+        if (placeable) expandBounds();
+    }
+
+    static boolean usableTemplate(StructureTemplate template) {
+        var size = template.getSize();
+        return size.getX() > 0 && size.getY() > 0 && size.getZ() > 0;
+    }
+
+    static boolean plausibleShaft(BlockPos bore, int limit) {
+        // BlockPos's packed Y is signed 12-bit. A valid dimension can't extend a shaft outside it.
+        return limit >= bore.getY() && limit <= 2047;
     }
 
     private static BlockPos origin(StructureTemplateManager manager, ResourceLocation name, BlockPos bore) {
@@ -54,12 +78,15 @@ public final class DeepVoidEntrancePiece extends TemplateStructurePiece {
 
     @Override protected void addAdditionalSaveData(StructurePieceSerializationContext context, CompoundTag tag) {
         super.addAdditionalSaveData(context, tag);
-        tag.putLong("Bore", bore.asLong());
-        tag.putInt("ShaftLimit", shaftLimit);
+        if (validMetadata) {
+            tag.putLong("Bore", bore.asLong());
+            tag.putInt("ShaftLimit", shaftLimit);
+        }
     }
 
     @Override public void postProcess(WorldGenLevel level, StructureManager structures, ChunkGenerator generator,
                                      RandomSource random, BoundingBox clip, ChunkPos chunk, BlockPos pivot) {
+        if (!placeable || level.isOutsideBuildHeight(bore)) return;
         // Do not call TemplateStructurePiece.postProcess: it mutates the shared bounds/settings.
         // Native templates here have no jigsaws/data markers; each chunk gets private placement settings.
         // ChunkGenerator's decoration clip starts one above the legal floor. This piece
@@ -71,9 +98,9 @@ public final class DeepVoidEntrancePiece extends TemplateStructurePiece {
         final int bottom = bore.getY();
         // Floor/chamber around the hole. Connect to the decoration and outside at its far face.
         final int approachStart = templatePosition.getZ() + template.getSize().getZ() / 2;
-        for (int z = approachStart; z <= bore.getZ() + 3; z++) {
+        for (int z = Math.max(approachStart, clip.minZ()); z <= Math.min(bore.getZ() + 3, clip.maxZ()); z++) {
             int radius = z >= bore.getZ() - 3 ? 3 : 1;
-            for (int x = bore.getX() - radius; x <= bore.getX() + radius; x++) {
+            for (int x = Math.max(bore.getX() - radius, clip.minX()); x <= Math.min(bore.getX() + radius, clip.maxX()); x++) {
                 set(level, clip, new BlockPos(x, bottom, z), false);
                 for (int y = bottom + 1; y <= bottom + 4; y++) set(level, clip, new BlockPos(x, y, z), true);
             }
@@ -84,8 +111,9 @@ public final class DeepVoidEntrancePiece extends TemplateStructurePiece {
             if (!clip.isInside(base)) continue;
             int surface = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR,
                     base.getX(), base.getZ()) - 1;
-            int top = Math.max(bottom + Math.max(4, template.getSize().getY() - 1), Math.min(surface, shaftLimit));
-            for (int y = bottom; y <= top; y++) {
+            int top = Math.min(Math.min(clip.maxY(), level.getMaxBuildHeight() - 1),
+                    Math.max(bottom + Math.max(4, template.getSize().getY() - 1), Math.min(surface, shaftLimit)));
+            for (int y = Math.max(bottom, clip.minY()); y <= top; y++) {
                 boolean inside = Math.abs(x) <= 1 && Math.abs(z) <= 1;
                 if (inside || y > bottom + 4) set(level, clip, bore.offset(x, y - bottom, z), inside);
             }

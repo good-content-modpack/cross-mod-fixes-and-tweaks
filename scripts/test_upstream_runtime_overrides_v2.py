@@ -253,15 +253,15 @@ class PureControls(unittest.TestCase):
         spec_path.write_bytes(m.encode_json(dict(schema='bc.upstream_runtime_overrides.v2',
                               revision='bc-runtime.2', artifacts=artifacts, required_compat=contract)))
         first, second = base / 'one', base / 'two'
-        self.assertEqual(m.build(inputs, first, compat_path, spec_path),
-                         m.build(inputs, second, compat_path, spec_path))
+        self.assertEqual(m.build(inputs, first, compat_path, spec_path, fixture_spec=True),
+                         m.build(inputs, second, compat_path, spec_path, fixture_spec=True))
         self.assertEqual(original, (inputs / 'control-0.jar').read_bytes())
         with self.assertRaises(m.Rejected):
-            m.build(inputs, first, compat_path, spec_path)
+            m.build(inputs, first, compat_path, spec_path, fixture_spec=True)
         (inputs / 'control-0.jar').write_bytes(original + b'corrupt')
         failed = base / 'rejected'
         with self.assertRaises(m.Rejected):
-            m.build(inputs, failed, compat_path, spec_path)
+            m.build(inputs, failed, compat_path, spec_path, fixture_spec=True)
         self.assertFalse(failed.exists())
         self.assertEqual(original + b'corrupt', (inputs / 'control-0.jar').read_bytes())
 

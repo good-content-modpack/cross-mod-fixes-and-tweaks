@@ -1,5 +1,6 @@
 package com.goodcontent.crossmodfixes.compat.emi;
 
+import com.goodcontent.crossmodfixes.compat.tconstruct.polymorph.CraftingStationOutputSlot;
 import dev.emi.emi.api.EmiEntrypoint;
 import dev.emi.emi.api.EmiPlugin;
 import dev.emi.emi.api.EmiRegistry;
@@ -36,7 +37,7 @@ public final class CraftingStationEmiPlugin implements EmiPlugin {
         }
 
         @Override public Slot getOutputSlot(CraftingStationContainerMenu menu) {
-            return menu.slots.size() >= 46 ? menu.getSlot(9) : null;
+            return CraftingStationOutputSlot.find(menu);
         }
 
         @Override public List<Slot> getInputSources(CraftingStationContainerMenu menu) {

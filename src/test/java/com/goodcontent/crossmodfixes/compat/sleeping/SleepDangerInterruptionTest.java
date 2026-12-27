@@ -7,6 +7,14 @@ import org.junit.jupiter.api.Test;
 
 final class SleepDangerInterruptionTest {
     @Test
+    void onlyRealAcceptedDamageInterruptsACapturedSleeper() {
+        assertTrue(SleepDangerInterruption.damageLanded(true, 20, 17, 0, 0));
+        assertTrue(SleepDangerInterruption.damageLanded(true, 20, 20, 4, 1));
+        assertFalse(SleepDangerInterruption.damageLanded(false, 20, 17, 0, 0));
+        assertFalse(SleepDangerInterruption.damageLanded(true, 20, 20, 0, 0));
+    }
+
+    @Test
     void onlyAnActiveTimelapseWithAdmittedImmediateDangerStops() {
         assertTrue(SleepDangerInterruption.shouldInterrupt(true, true));
         assertFalse(SleepDangerInterruption.shouldInterrupt(false, true));

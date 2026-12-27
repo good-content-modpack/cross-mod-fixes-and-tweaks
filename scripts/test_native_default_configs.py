@@ -50,9 +50,9 @@ class Controls(unittest.TestCase):
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_bytes((SNAPSHOT / name).read_bytes())
         def git(*args):
-            subprocess.run(['git', '-C', str(self.root), *args], check=True, capture_output=True)
+            subprocess.run(['git', '-C', str(self.root), *args], check=True, capture_output=True, env=f.git_environment())
         self.git = git
-        git('init', '-q'); git('add', '.')
+        git('init', '-q', '--template='); git('add', '.')
         git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@invalid', 'commit', '-qm', 'Retained synthetic tracked-input controls')
         self.snapshot = self.case / 'snapshot'
         f.create_snapshot(self.root, self.snapshot)
@@ -185,10 +185,10 @@ class Controls(unittest.TestCase):
         cli_snapshot = self.case / 'cli-snapshot'
         script = str(Path(f.__file__).resolve())
         subprocess.run([sys.executable, '-B', script, 'snapshot', '--root', str(self.root),
-                        '--snapshot', str(cli_snapshot)], check=True, capture_output=True, timeout=15)
+                        '--snapshot', str(cli_snapshot)], check=True, capture_output=True, timeout=15, env=f.git_environment())
         subprocess.run([sys.executable, '-B', script, 'prepare', '--root', str(self.root),
                         '--snapshot', str(cli_snapshot), '--run', str(self.run), '--base', str(self.base)],
-                       check=True, capture_output=True, timeout=15)
+                       check=True, capture_output=True, timeout=15, env=f.git_environment())
         receipt = json.loads((self.run / 'native-default-config-inputs.json').read_text())
         self.assertEqual(set(EXPECTED_INPUTS), {entry['source'] for entry in receipt['inputs']})
         self.assertEqual(set(EXPECTED_INPUTS), set(receipt['immutable_snapshot_origin']['files']))

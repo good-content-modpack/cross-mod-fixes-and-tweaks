@@ -25,7 +25,7 @@ class Controls(unittest.TestCase):
     def test_exact_production_resource_bytes_and_all_332_classes(self):
         raw = m.v2.read_file(ORIGINAL)
         revised, resources = m.corrected(raw)
-        artifact = m.v2.load_spec(m.FUEL_SPEC)['artifacts'][-1]
+        artifact = m.load_fuel_spec()['artifacts'][-1]
         production, _ = m.v2.transform(raw, artifact['patches'])
         self.assertEqual(production, revised)
         self.assertEqual(m.OUTPUT_SHA256, m.v2.sha(revised))
@@ -82,12 +82,15 @@ class Controls(unittest.TestCase):
     def test_recipe_or_output_drift_cannot_reuse_same_version(self):
         raw = m.v2.read_file(ORIGINAL)
         root = self.root()
-        spec = copy.deepcopy(m.v2.load_spec(m.FUEL_SPEC))
+        spec = copy.deepcopy(m.load_fuel_spec())
         spec['artifacts'][-1]['output'] = 'wrong.jar'
         path = root / 'drift.json'
         path.write_bytes(m.v2.encode_json(spec))
         with self.assertRaises(m.v2.Rejected):
             m.corrected(raw, path)
+        with patch.object(m, 'load_fuel_spec', return_value=spec):
+            with self.assertRaisesRegex(m.v2.Rejected, 'SDK identity drift'):
+                m.corrected(raw)
         with patch.object(m.v2, 'transform', return_value=(b'different SDK bytes', [])):
             with self.assertRaises(m.v2.Rejected):
                 m.corrected(raw)
@@ -122,7 +125,7 @@ class Controls(unittest.TestCase):
         raw = m.v2.read_file(ORIGINAL)
         class Response(io.BytesIO):
             def geturl(self):
-                return m.v2.load_spec(m.FUEL_SPEC)['artifacts'][-1]['url']
+                return m.load_fuel_spec()['artifacts'][-1]['url']
         root = self.root()
         with patch.object(m.v2, 'urlopen', return_value=Response(raw)) as download:
             original = m.pinned_original(root)
@@ -138,7 +141,7 @@ class Controls(unittest.TestCase):
     def test_download_hash_failure_retained_and_not_published(self):
         class Response(io.BytesIO):
             def geturl(self):
-                return m.v2.load_spec(m.FUEL_SPEC)['artifacts'][-1]['url']
+                return m.load_fuel_spec()['artifacts'][-1]['url']
         root = self.root()
         with patch.object(m.v2, 'urlopen', return_value=Response(b'wrong downloaded original')):
             with self.assertRaises(m.v2.Rejected):

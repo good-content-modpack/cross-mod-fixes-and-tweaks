@@ -101,8 +101,7 @@ public final class SourcePorts {
         // AE2 can destroy the grid node before the final chunk save, omitting its proxy
         // entirely. ForgeData survives teardown and the face key separates cable parts.
         public double available() {
-            double credit = host.getPersistentData().getDouble(key);
-            return credit > 0 && credit < 1 ? credit : 0;
+            return usableCredit(host.getPersistentData().getDouble(key));
         }
         void store(double value) {
             if (value > 0) host.getPersistentData().putDouble(key, value);
@@ -118,6 +117,12 @@ public final class SourcePorts {
         public void settle(double reserved, double spent) {
             if (reserved > spent) store(available() + (reserved - spent));
         }
+    }
+
+    static double usableCredit(double credit) {
+        // Reentrant settlement can sum sub-unit refunds past one unit. The
+        // persisted balance is prepaid regardless of how many refunds it contains.
+        return credit > 0 && Double.isFinite(credit) ? credit : 0;
     }
 
     private record Jar(Port port, SourceJarTile jar) implements SourcePayment.Account {

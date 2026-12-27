@@ -1,10 +1,25 @@
 package com.goodcontent.crossmodfixes.learning;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+
+import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 
 final class DistinctControlEpisodeTest {
+    @Test
+    void consecutiveOpeningsForSamePlayerNeedNoTickAdvanceToDiffer() {
+        var player = new UUID(0, 1);
+        var first = CustomControlEpisodes.openingToken(player);
+        var next = CustomControlEpisodes.openingToken(player);
+        assertNotEquals(first, next);
+        assertEquals(DistinctControlEpisode.Transition.DISTINCT_SECOND,
+                DistinctControlEpisode.advance(first, "parcool:dodge", "parcool:vault"));
+        assertEquals(DistinctControlEpisode.Transition.DISTINCT_SECOND,
+                DistinctControlEpisode.advance(next, "parcool:dodge", "parcool:vault"));
+    }
+
     @Test
     void startsWhenNoPersistedEpisodeExists() {
         assertEquals(

@@ -2,6 +2,7 @@ package com.goodcontent.crossmodfixes.learning;
 
 import com.goodcontent.crossmodfixes.api.event.CustomControlEpisodeEvent;
 import com.goodcontent.crossmodfixes.diagnostics.PlaytestDiagnostics;
+import java.util.UUID;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
@@ -42,13 +43,15 @@ final class CustomControlEpisodes {
         }
     }
 
+    static String openingToken(UUID player) { return player + ":custom-control:" + UUID.randomUUID(); }
+
     private static void beginEpisode(
             final ServerPlayer player,
             final CompoundTag persisted,
             final CompoundTag episode,
             final String actionId
     ) {
-        final String token = player.getUUID() + ":custom-control:" + player.server.getTickCount();
+        final String token = openingToken(player.getUUID());
         episode.putString(TOKEN_KEY, token);
         episode.putString(FIRST_ACTION_KEY, actionId);
         persisted.put(PERSISTED_KEY, episode);

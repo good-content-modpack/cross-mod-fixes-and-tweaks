@@ -10,37 +10,46 @@ import javax.imageio.ImageIO;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
-import yesman.epicfight.api.utils.math.OpenMatrix4f;
+import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.Opcodes;
+import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.MethodInsnNode;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class FirstPersonToolPoseTest {
     @Test
-    void ironPickaxeHeadIsVisibleThroughBothEndsOfTheIdleBreath() throws Exception {
+    void rendererLeavesEpicFightJointMatricesUntouched() throws Exception {
+        var renderer = new ClassNode();
+        try (var bytes = getClass().getResourceAsStream(
+                "/com/goodcontent/crossmodfixes/mixin/epicfight/FirstPersonRendererMixin.class")) {
+            assertNotNull(bytes);
+            new ClassReader(bytes).accept(renderer, 0);
+        }
+        for (var method : renderer.methods) {
+            assertFalse(method.desc.endsWith("OpenMatrix4f;"), method.name);
+            for (var instruction : method.instructions) {
+                // The draw wrapper forwards the entire array, never reads individual joints.
+                assertNotEquals(Opcodes.AALOAD, instruction.getOpcode(), method.name);
+                if (instruction instanceof MethodInsnNode call) {
+                    assertFalse(call.owner.endsWith("/OpenMatrix4f"), method.name);
+                    assertFalse(call.desc.contains("[Lyesman/epicfight/api/utils/math/OpenMatrix4f;")
+                            && !call.name.startsWith("lambda$") && !call.name.equals("call"), method.name);
+                }
+            }
+        }
+    }
+
+    @Test
+    void nativeIdleKeepsToolHeadsBelowViewAtBothEndsOfTheBreath() throws Exception {
         try (var epic = new ZipFile(System.getProperty("bc.markerRender.10509594"));
              var tcon = new ZipFile(System.getProperty("bc.tcon.native"))) {
             for (int frame : List.of(0, 1)) {
                 var hand = handAt(epic, "idle", frame);
-                for (String clip : List.of("hold_liechtenauer", "walk_liechtenauer")) {
-                    var original = OpenMatrix4f.importFromMojangMatrix(hand);
-                    var poses = new OpenMatrix4f[] {original, original};
-                    var grip = handAt(epic, clip, frame);
-                    var sampled = OpenMatrix4f.importFromMojangMatrix(grip);
-                    FirstPersonToolPose.apply(poses, 1, sampled);
-                    assertSame(original, poses[0]);
-                    assertEquals(hand, OpenMatrix4f.exportToMojangMatrix(original));
-                    assertEquals(grip, OpenMatrix4f.exportToMojangMatrix(sampled));
-                    var corrected = OpenMatrix4f.exportToMojangMatrix(poses[1]);
-                    assertTrue(corrected.equals(new Matrix4f(grip).rotateZ((float) Math.PI), 0.00001F));
-                    assertEquals(grip.getTranslation(new Vector3f()), corrected.getTranslation(new Vector3f()));
-                    assertTrue(grip.transformDirection(new Vector3f(0, 0, 1)).equals(
-                            corrected.transformDirection(new Vector3f(0, 0, 1)), 0.00001F));
-                    for (String tool : List.of("pickaxe", "hand_axe")) {
-                        var head = ImageIO.read(tcon.getInputStream(tcon.getEntry(
-                                "assets/tconstruct/textures/item/tool/" + tool + "/head_tconstruct_iron.png")));
-                        assertEquals(0, visiblePixels(head, hand));
-                        assertTrue(visiblePixels(head, OpenMatrix4f.exportToMojangMatrix(poses[1])) > 10, tool + " " + clip);
-                    }
+                for (String tool : List.of("pickaxe", "hand_axe")) {
+                    var head = ImageIO.read(tcon.getInputStream(tcon.getEntry(
+                            "assets/tconstruct/textures/item/tool/" + tool + "/head_tconstruct_iron.png")));
+                    assertEquals(0, visiblePixels(head, hand), tool + " frame " + frame);
                 }
             }
         }

@@ -3,29 +3,15 @@ def nativeToken = UUID.randomUUID().toString()
 def nativeDirectory = layout.buildDirectory.dir('gametest/' + nativeToken).get().asFile
 ext.bcNativeGameTestDirectory = nativeDirectory
 minecraft.runs.gameTestServer.workingDirectory(nativeDirectory)
-def expectedBase = project.name == 'rotavision-realistic-block-physics-and-realistic-physics-block-support-preview' ? 6 :
-        project.name == 'rehooked-starter-hooks-and-mob-grappling' ? 4 :
-        project.name == 'per-life-rpg-stats' ? 6 :
-        project.findProperty('colonyWithoutBees') == 'true' ? 79 :
-        project.findProperty('backpackWithoutCurios') == 'true' ? 76 : 79 // Two colony GameTests now run in complicated-bees-visible-foraging.
-// Four real consumption/emission tests and one actual village-pool test are additive in every Compat population;
-// none of the established optional-profile identities or requirements is removed.
-def expected = expectedBase + (project.findProperty('withRegistrateFixture') == 'true' ? 2 : 0) +
-        (project.name == 'cross-mod-fixes-and-tweaks' ? 10 : 0) + // Includes initial tree-cut wear and extended pickup eligibility.
-        (project.name == 'cross-mod-fixes-and-tweaks' && project.findProperty('colonyWithoutBees') != 'true' ? 1 : 0) +
-        (project.findProperty('withNativeForgeApiFixture') == 'true' ? 2 : 0) +
-        (project.findProperty('withMigratedRegressionFixture') == 'true' ? 3 : 0) +
-        (project.findProperty('withTconCombatFirstFixture') == 'true' ? 3 : 0)
+minecraft.runs.gameTestServer.property('cross_mod_fixes.disposableGameTestDirectory', nativeDirectory.absolutePath)
+def countNativeTests = new GroovyShell().evaluate(file('gradle/native-gametest-population.groovy'))
+def expected = countNativeTests(project.ext.bcNativeGameTestProfile)
 
 // These tests author their own bounded scenes/dimensions; incidental random
 // overworld structures are not test inputs. Keep their diagnostics fatal, and
 // use the same deterministic no-feature flat fixture as the resource fixtures.
-def nativeFlat = [layers: [[block: 'minecraft:bedrock', height: 1], [block: 'minecraft:dirt', height: 2],
-                          [block: 'minecraft:grass_block', height: 1]], biome: 'minecraft:plains',
-                  lakes: false, features: false, structure_overrides: []]
-def nativePropertiesText = '# Nonshipping deterministic authored-scene fixture.\n' +
-        'level-type=minecraft:flat\ngenerate-structures=false\nlevel-seed=0\n' +
-        'generator-settings=' + groovy.json.JsonOutput.toJson(nativeFlat) + '\n'
+def fixtureSettings = new GroovyShell().evaluate(file('gradle/native-gametest-settings.groovy'))
+def nativePropertiesText = fixtureSettings.defaults
 def ensureNativeProperties = { File directory ->
     java.nio.file.Files.createDirectories(directory.toPath())
     try {
@@ -91,13 +77,30 @@ def validateNativeLog = { File log, int required ->
         throw new GradleException("Incomplete native profile: expected=${required}; completed=${complete}; passed=${passed}")
 }
 
-tasks.named('syncGameTestStructures').configure { into(new File(nativeDirectory, 'gameteststructures')) }
+tasks.named('resetGameTestMods').configure {
+    doLast {
+        java.nio.file.Files.writeString(nativeDirectory.toPath().resolve('.cross_mod_fixes-owned-gametest'), nativeToken,
+                java.nio.file.StandardOpenOption.CREATE_NEW, java.nio.file.StandardOpenOption.WRITE)
+        java.nio.file.Files.writeString(nativeDirectory.toPath().resolve('eula.txt'), 'eula=true\n',
+                java.nio.file.StandardOpenOption.CREATE_NEW, java.nio.file.StandardOpenOption.WRITE)
+    }
+}
+tasks.named('syncGameTestStructures').configure {
+    dependsOn(tasks.named('resetGameTestMods'))
+    into(new File(nativeDirectory, 'gameteststructures'))
+}
 tasks.matching { it.name == 'runGameTestServer' }.configureEach { nativeTask ->
     finalizedBy(closeNativeConsole)
     doFirst {
         if (file(minecraft.runs.gameTestServer.workingDirectory).canonicalFile != nativeDirectory.canonicalFile)
             throw new GradleException('Configured native RunConfig/setup directory mismatch')
         ensureNativeProperties(nativeDirectory)
+        def nativeProperties = new File(nativeDirectory, 'server.properties')
+        try {
+            fixtureSettings.validate.call(nativeProperties.bytes)
+        } catch (RuntimeException invalid) {
+            throw new GradleException("Unsafe effective fixture settings; preserved ${nativeProperties}: ${invalid.message}", invalid)
+        }
         project.exec {
             commandLine('python3', '-B', project.file('scripts/native_default_configs.py'), 'prepare',
                     '--root', project.file('../../good-content-modpack'),

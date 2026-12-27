@@ -2,6 +2,8 @@ package com.goodcontent.crossmodfixes.compat;
 
 import com.ferreusveritas.dynamictrees.api.TreeHelper;
 import com.ferreusveritas.dynamictrees.tree.species.Species;
+import com.goodcontent.crossmodfixes.gametest.DisposableGameTestWorld;
+import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -36,7 +38,17 @@ public final class DynamicTreesSupportSweep {
     private DynamicTreesSupportSweep() {
     }
 
-    public static List<String> run(final ServerLevel level, final BlockPos rootPos) {
+    public static List<String> run(final GameTestHelper helper) {
+        DisposableGameTestWorld.require(helper);
+        final ServerLevel level = helper.getLevel();
+        final BlockPos relativeRoot = new BlockPos(12, 2, 12);
+        // Verify the entire clear volume is actually in the fixture before writing anything.
+        final var blocks = new java.util.HashSet<BlockPos>();
+        helper.forEveryBlockInStructure(pos -> blocks.add(pos.immutable()));
+        helper.assertTrue(blocks.contains(relativeRoot.offset(-CLEAR_RADIUS, -1, -CLEAR_RADIUS))
+                        && blocks.contains(relativeRoot.offset(CLEAR_RADIUS, CLEAR_HEIGHT, CLEAR_RADIUS)),
+                "Dynamic Trees sweep requires its dedicated 25 x 35 x 25 fixture");
+        final BlockPos rootPos = helper.absolutePos(relativeRoot);
         final BlockPos saplingPos = rootPos.above();
         final List<String> failures = new ArrayList<>();
 

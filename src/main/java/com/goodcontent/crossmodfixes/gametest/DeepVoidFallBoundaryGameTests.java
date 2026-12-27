@@ -84,6 +84,7 @@ public final class DeepVoidFallBoundaryGameTests {
 
     @GameTest(templateNamespace = BetterContentFixes.MOD_ID, template = "empty", batch = "deep_void_placement", timeoutTicks = 200)
     public static void nativeHoleTemplatesAndInlineOpeningsUseExtendedBottom(final GameTestHelper helper) {
+        DisposableGameTestWorld.require(helper);
         // 1.99.6 requires the real Overworld key. The isolated native fixture
         // supplies an extended Overworld dimension type; never alter a live save.
         final var level = helper.getLevel().getServer().overworld();

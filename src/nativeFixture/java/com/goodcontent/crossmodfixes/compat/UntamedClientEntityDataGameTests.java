@@ -18,21 +18,18 @@ public final class UntamedClientEntityDataGameTests {
     public static void absentWhaleSpeciesLoadsBundledDefinitionWithoutReplacingCachedData(GameTestHelper helper) {
         EntityType<?> whale = ForgeRegistries.ENTITY_TYPES.getValue(new ResourceLocation("untamedwilds", "baleen_whale"));
         helper.assertTrue(whale != null && whale != EntityType.PIG, "Pinned whale registry fixture must exist");
-        EntityDataHolder previous = ComplexMob.ENTITY_DATA_HASH.remove(whale);
-        try {
-            helper.assertTrue(UntamedClientEntityData.load(whale, Dist.DEDICATED_SERVER) == null,
-                    "Server must not synthesize client species data");
-            helper.assertTrue(!ComplexMob.ENTITY_DATA_HASH.containsKey(whale), "Server refusal must not populate the cache");
-            helper.assertTrue(UntamedClientEntityData.load(EntityType.PIG, Dist.CLIENT) == null, "Foreign entity types must not receive Untamed data");
-            EntityDataHolder decoded = UntamedClientEntityData.load(whale, Dist.CLIENT);
-            helper.assertTrue(decoded != null && !decoded.getSpeciesData().isEmpty(), "Absent client whale data must decode real bundled species");
-            helper.assertTrue(ComplexMob.ENTITY_DATA_HASH.get(whale) == decoded, "Fallback must populate the production cache");
-            helper.assertTrue(UntamedClientEntityData.load(whale, Dist.CLIENT) == decoded, "Fallback must preserve cached identity");
-            helper.assertTrue(ComplexMob.getEntityData(whale) == decoded, "ComplexMob consumer must see fallback data");
-            helper.succeed();
-        } finally {
-            ComplexMob.ENTITY_DATA_HASH.remove(whale);
-            if (previous != null) ComplexMob.ENTITY_DATA_HASH.put(whale, previous);
-        }
+        EntityDataHolder previous = ComplexMob.ENTITY_DATA_HASH.get(whale);
+        helper.assertTrue(UntamedClientEntityData.load(whale, Dist.DEDICATED_SERVER, true) == null,
+                "A dedicated process must not synthesize client species data");
+        helper.assertTrue(UntamedClientEntityData.load(EntityType.PIG, Dist.CLIENT, true) == null,
+                "Foreign entity types must not receive Untamed data");
+        EntityDataHolder decoded = UntamedClientEntityData.load(whale, Dist.CLIENT, true);
+        helper.assertTrue(decoded != null && !decoded.getSpeciesData().isEmpty(), "Client fallback must still decode real bundled whale data");
+        helper.assertTrue(UntamedClientEntityData.load(whale, Dist.CLIENT, true) == decoded, "Client fallback must preserve cached identity");
+        helper.assertTrue(UntamedClientEntityData.load(whale, Dist.CLIENT, false) == null,
+                "A logical server must not see client fallback even in the same physical process");
+        helper.assertTrue(ComplexMob.ENTITY_DATA_HASH.get(whale) == previous && ComplexMob.getEntityData(whale) == previous,
+                "Client replacement data must not enter the provider's shared registry");
+        helper.succeed();
     }
 }

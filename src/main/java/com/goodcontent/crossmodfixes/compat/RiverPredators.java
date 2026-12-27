@@ -1,5 +1,6 @@
 package com.goodcontent.crossmodfixes.compat;
 
+import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -9,6 +10,8 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.SpawnGroupData;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LightLayer;
@@ -27,7 +30,15 @@ import net.minecraftforge.registries.ForgeRegistries;
 final class RiverPredators {
     static final ResourceLocation PIRANHA = new ResourceLocation("thalassophobia", "megapiranha");
     static final LightLayer SPAWN_LIGHT = LightLayer.BLOCK;
-    private static final int RANGE = 64;
+    static final int RANGE = 96;
+    private static final UUID FOLLOW_BONUS = UUID.fromString("5307c572-a6f8-4d15-a2ea-e6453cb6cbbc");
+
+    // Keep the native base in saves and leave other modifiers intact.
+    static void adjustFollowRange(AttributeInstance follow) {
+        if (follow == null || follow.getModifier(FOLLOW_BONUS) != null) return;
+        follow.addTransientModifier(new AttributeModifier(FOLLOW_BONUS, "Megapiranha follow range",
+                RANGE - follow.getBaseValue(), AttributeModifier.Operation.ADDITION));
+    }
 
     private RiverPredators() {}
 

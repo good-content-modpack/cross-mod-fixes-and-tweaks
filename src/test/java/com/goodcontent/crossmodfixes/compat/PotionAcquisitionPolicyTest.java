@@ -81,6 +81,25 @@ final class PotionAcquisitionPolicyTest {
         assertEquals("preserved", sanitized.getString("Unrelated"));
     }
 
+    @Test
+    void spawnerEquipmentKeepsTheOtherHandInItsOriginalSlot() {
+        final var hands = new ListTag();
+        final var sword = new ItemStack(Items.IRON_SWORD).save(new CompoundTag());
+        hands.add(potion(Items.SPLASH_POTION, Potions.WATER).save(new CompoundTag()));
+        hands.add(sword);
+        final var entity = new CompoundTag();
+        entity.put("HandItems", hands);
+        final var spawner = new CompoundTag();
+        spawner.put("SpawnData", entity);
+
+        final var sanitized = PotionAcquisitionPolicy.sanitizeBlockEntityNbt(spawner)
+                .getCompound("SpawnData").getList("HandItems", CompoundTag.TAG_COMPOUND);
+        assertEquals(2, sanitized.size());
+        assertTrue(sanitized.getCompound(0).isEmpty());
+        assertEquals(sword, sanitized.getCompound(1));
+        assertEquals("minecraft:splash_potion", hands.getCompound(0).getString("id"));
+    }
+
     private static ItemStack potion(final net.minecraft.world.item.Item item,
                                     final net.minecraft.world.item.alchemy.Potion potion) {
         return PotionUtils.setPotion(new ItemStack(item), potion);

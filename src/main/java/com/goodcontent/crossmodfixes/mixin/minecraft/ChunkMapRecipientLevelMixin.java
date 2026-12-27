@@ -1,5 +1,6 @@
 package com.goodcontent.crossmodfixes.mixin.minecraft;
 
+import com.goodcontent.crossmodfixes.compat.QueuedChunkDelivery;
 import com.mojang.logging.LogUtils;
 import java.util.concurrent.atomic.AtomicBoolean;
 import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
@@ -20,12 +21,14 @@ abstract class ChunkMapRecipientLevelMixin {
     // C2ME no-tick view distance queues this call with a captured player. A Font can move
     // them before it executes. Vanilla chunk packets have no level ID: the client would
     // decode the old sections using its NEW level's height. Check at send, not enqueue.
-    @Inject(method = {"playerLoadedChunk", "m_183760_"}, at = @At("HEAD"), cancellable = true, remap = false, require = 1)
+    @Inject(method = {"playerLoadedChunk", "m_183760_"}, at = @At("HEAD"), cancellable = true, remap = false, require = 1, allow = 1)
     private void crossmodfixes$rejectStaleLevel(ServerPlayer player,
             MutableObject<ClientboundLevelChunkWithLightPacket> packet, LevelChunk chunk, CallbackInfo ci) {
-        if (player.serverLevel() == chunk.getLevel()) return;
+        var connection = player.connection;
+        if (QueuedChunkDelivery.matches(player, connection == null ? null : connection.player,
+                player.serverLevel(), chunk.getLevel())) return;
         if (Boolean.getBoolean("bc.pack_test.debug") && crossmodfixes$reportedStaleChunk.compareAndSet(false, true)) {
-            LogUtils.getLogger().info("Skipped stale queued chunk {} from {} after player entered {}",
+            LogUtils.getLogger().info("Skipped stale queued chunk {} from {} for captured recipient in {}",
                     chunk.getPos(), chunk.getLevel().dimension().location(), player.serverLevel().dimension().location());
         }
         ci.cancel();

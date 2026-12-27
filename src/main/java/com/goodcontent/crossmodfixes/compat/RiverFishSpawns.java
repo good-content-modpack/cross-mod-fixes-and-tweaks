@@ -7,8 +7,11 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.biome.MobSpawnSettings.SpawnerData;
+import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.event.entity.living.MobSpawnEvent;
 import net.minecraftforge.event.level.LevelEvent;
 import net.minecraftforge.eventbus.api.Event;
@@ -43,6 +46,14 @@ public final class RiverFishSpawns {
         var lower = ForgeRegistries.BLOCKS.getKey(level.getBlockState(pos).getBlock());
         return (RIVER.equals(lower) || WATER.equals(lower))
                 && riverColumn(lower, ForgeRegistries.BLOCKS.getKey(level.getBlockState(pos.above()).getBlock()));
+    }
+
+    @SubscribeEvent
+    public static void followRange(EntityJoinLevelEvent event) {
+        if (!event.getLevel().isClientSide() && event.getEntity() instanceof Mob mob
+                && RiverPredators.PIRANHA.equals(ForgeRegistries.ENTITY_TYPES.getKey(mob.getType()))) {
+            RiverPredators.adjustFollowRange(mob.getAttribute(Attributes.FOLLOW_RANGE));
+        }
     }
 
     @SubscribeEvent

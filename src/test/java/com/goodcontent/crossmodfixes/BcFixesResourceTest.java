@@ -146,8 +146,8 @@ final class BcFixesResourceTest {
         String source = Files.readString(Path.of(
                 "src/main/java/com/goodcontent/crossmodfixes/mixin/minecraft/FeatureSorterMixin.java"));
 
-        assertTrue(source.contains("@WrapMethod(method = \"m_220603_\", remap = false)"),
-                "the production JAR has no refmap, so the feature sorter hook must use its 1.20.1 SRG name");
+        assertTrue(source.contains("@WrapMethod(method = {\"buildFeaturesPerStep\", \"m_220603_\"}, remap = false, require = 1, allow = 1)"),
+                "the feature sorter requires exactly one matched named fixture or production SRG target");
     }
 
     @Test

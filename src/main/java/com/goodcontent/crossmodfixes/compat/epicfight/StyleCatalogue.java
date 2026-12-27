@@ -40,13 +40,17 @@ public final class StyleCatalogue {
 
     private static final Map<String, Entry> ENTRIES = new LinkedHashMap<>();
     private static boolean scanned;
+    private static long generation;
 
     private StyleCatalogue() {}
 
     public static synchronized void invalidate() {
         ENTRIES.clear();
         scanned = false;
+        generation++;
     }
+
+    static synchronized long generation() { return generation; }
 
     public static synchronized List<Entry> entries(PlayerPatch<?> patch) {
         scan(patch);
@@ -69,6 +73,16 @@ public final class StyleCatalogue {
         var itemId = ForgeRegistries.ITEMS.getKey(stack.getItem());
         if (itemId == null) return null;
         return add(capability, patch, itemId);
+    }
+
+    static synchronized Entry observeLegacyVariant(PlayerPatch<?> patch, ResourceLocation item, CapabilityItem capability, String styleName) {
+        scan(patch);
+        if (!(capability instanceof WeaponCapability weapon)) return null;
+        var variants = ((WeaponCapabilityAccessor) weapon).betterContentFixes$autoAttackMotions();
+        var matching = variants.entrySet().stream().filter(entry -> styleName.equals(entry.getKey().toString())).limit(2).toList();
+        if (matching.size() != 1 || matching.get(0).getValue() == null || matching.get(0).getValue().size() > 32) return null;
+        var variant = matching.get(0);
+        return addMotion(capability, item, variant.getValue(), variant.getKey());
     }
 
     public static boolean melee(CapabilityItem capability) {

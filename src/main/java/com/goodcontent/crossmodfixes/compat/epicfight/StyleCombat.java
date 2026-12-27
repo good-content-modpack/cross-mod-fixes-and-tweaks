@@ -2,6 +2,9 @@ package com.goodcontent.crossmodfixes.compat.epicfight;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Function;
+import java.util.function.Predicate;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
@@ -14,6 +17,7 @@ import yesman.epicfight.world.entity.eventlistener.ComboCounterHandleEvent.Causa
 import yesman.epicfight.api.collider.Collider;
 import yesman.epicfight.world.capabilities.entitypatch.LivingEntityPatch;
 import yesman.epicfight.world.capabilities.entitypatch.player.PlayerPatch;
+import yesman.epicfight.world.capabilities.entitypatch.player.ServerPlayerPatch;
 import yesman.epicfight.world.capabilities.item.CapabilityItem;
 
 /** Changes only basic combo selection and collision resolution, never the held capability. */
@@ -23,40 +27,37 @@ public final class StyleCombat {
     public static List<AnimationAccessor<? extends AttackAnimation>> combo(
             CapabilityItem capability, PlayerPatch<?> patch) {
         var nativeCombo = capability.getAutoAttackMotion(patch);
-        if (!(patch.getOriginal() instanceof ServerPlayer player)
+        if (!(patch instanceof ServerPlayerPatch serverPatch) || !(patch.getOriginal() instanceof ServerPlayer player)
                 || !StyleCatalogue.melee(capability)) return nativeCombo;
-        String id = StyleState.selected(player, (yesman.epicfight.world.capabilities.entitypatch.player.ServerPlayerPatch) patch);
-        if (id.isEmpty()) return nativeCombo;
-        var entry = StyleCatalogue.get(patch, id);
-        if (entry == null) return nativeCombo;
-        var alternate = new ArrayList<AnimationAccessor<? extends AttackAnimation>>();
-        for (var key : entry.animations()) {
-            AnimationAccessor<? extends AttackAnimation> accessor = AnimationManager.byKey(key);
-            if (accessor == null || !(accessor.get() instanceof AttackAnimation)) return nativeCombo;
-            alternate.add(accessor);
+        var alternate = playable(StyleState.selectedEntry(player, serverPatch));
+        return alternate.isEmpty() ? nativeCombo : alternate;
+    }
+
+    static List<AnimationAccessor<? extends AttackAnimation>> playable(StyleCatalogue.Entry entry) {
+        if (entry == null) return List.of();
+        return resolveAll(entry.animations(), AnimationManager::<AttackAnimation>byKey,
+                accessor -> (Object) accessor.get() instanceof AttackAnimation);
+    }
+
+    static <T> List<T> resolveAll(List<ResourceLocation> keys, Function<ResourceLocation, T> resolve, Predicate<T> usable) {
+        if (keys.size() < 3 || keys.size() > StyleSnapshotLimits.MAX_MOTIONS) return List.of();
+        var resolved = new ArrayList<T>(keys.size());
+        for (var key : keys) {
+            T motion = resolve.apply(key);
+            if (motion == null || !usable.test(motion)) return List.of();
+            resolved.add(motion);
         }
-        return alternate.size() >= 3 ? List.copyOf(alternate) : nativeCombo;
+        return List.copyOf(resolved);
     }
 
     /** The native capability handler validates against the held weapon, not the selected style. */
     public static int counter(CapabilityItem capability, Causal cause, PlayerPatch<?> patch,
             AnimationAccessor<? extends MainFrameAnimation> animation, int next) {
         if (cause != Causal.TIME_EXPIRED && StyleCatalogue.melee(capability)
-                && patch.getOriginal() instanceof ServerPlayer player) {
-            String id = StyleState.selected(player,
-                    (yesman.epicfight.world.capabilities.entitypatch.player.ServerPlayerPatch) patch);
-            var entry = id.isEmpty() ? null : StyleCatalogue.get(patch, id);
-            // Resolve the full list through the same validation as playback. Invalid/restored
-            // entries must fall back to native handling, not preserve an unplayable combo.
-            if (entry != null) {
-                var motions = combo(capability, patch);
-                if (motions != null && motions.size() == entry.animations().size()
-                        && java.util.stream.IntStream.range(0, motions.size()).allMatch(index ->
-                                entry.animations().get(index).equals(motions.get(index).registryName()))) {
-                    Integer selected = StyleComboPolicy.counter(motions, animation, next);
-                    if (selected != null) return selected;
-                }
-            }
+                && patch instanceof ServerPlayerPatch serverPatch && patch.getOriginal() instanceof ServerPlayer player) {
+            var motions = playable(StyleState.selectedEntry(player, serverPatch));
+            Integer selected = StyleComboPolicy.counter(motions, animation, next);
+            if (selected != null) return selected;
         }
         // Keep weapon-specific handling for unrelated actions, default style and timeouts.
         return capability.handleComboCounter(cause, patch, animation, next);
@@ -65,12 +66,9 @@ public final class StyleCombat {
     public static List<Entity> collide(Collider authored, LivingEntityPatch<?> patch,
             AttackAnimation animation, float prev, float current, Joint joint, float partial) {
         Collider used = authored;
-        if (patch instanceof PlayerPatch<?> playerPatch
-                && patch.getOriginal() instanceof ServerPlayer player) {
-            var serverPatch = (yesman.epicfight.world.capabilities.entitypatch.player.ServerPlayerPatch) playerPatch;
-            String id = StyleState.selected(player, serverPatch);
-            var entry = id.isEmpty() ? null : StyleCatalogue.get(playerPatch, id);
-            if (entry != null && entry.animations().contains(animation.getRegistryName())) {
+        if (patch instanceof ServerPlayerPatch serverPatch && patch.getOriginal() instanceof ServerPlayer player) {
+            var entry = StyleState.selectedEntry(player, serverPatch);
+            if (!playable(entry).isEmpty() && entry.animations().contains(animation.getRegistryName())) {
                 Collider held = patch.getColliderMatching(InteractionHand.MAIN_HAND);
                 if (held != null) used = held;
             }

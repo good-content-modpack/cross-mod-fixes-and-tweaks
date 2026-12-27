@@ -10,7 +10,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(LevelRenderer.class)
 public abstract class LevelRendererMixin {
     @Inject(
-            method = "m_109703_",
+            method = {
+                    "renderSnowAndRain(Lnet/minecraft/client/renderer/LightTexture;FDDD)V",
+                    "m_109703_(Lnet/minecraft/client/renderer/LightTexture;FDDD)V"
+            },
             at = @At(
                     value = "INVOKE",
                     target = "Lcom/mojang/blaze3d/systems/RenderSystem;setShaderTexture(ILnet/minecraft/resources/ResourceLocation;)V",
@@ -18,6 +21,7 @@ public abstract class LevelRendererMixin {
                     remap = false
             ),
             require = 2,
+            allow = 2,
             remap = false
     )
     private void betterContentFixes$selectAcidRainTexture(final CallbackInfo ci) {

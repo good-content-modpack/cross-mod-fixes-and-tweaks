@@ -80,13 +80,17 @@ final class PrettyPipesPneumaticTest {
         String menu = Files.readString(MAIN.resolve("mixin/prettypipes/PressurizerContainerMixin.java"));
         String plugin = Files.readString(MAIN.resolve("compat/plugin/BetterContentMixinPlugin.java"));
         String config = Files.readString(Path.of("src/main/resources/cross_mod_fixes.mixins.json"));
-        assertTrue(be.contains("createTierOneAirHandler(PressurizerAirPolicy.VOLUME)"));
+        String handler = Files.readString(MAIN.resolve("compat/prettypipes/PressurizerAirHandler.java"));
+        assertTrue(be.contains("new PressurizerAirHandler(this::bc$airChanged)"));
+        assertTrue(handler.contains("extends MachineAirHandler"));
+        assertTrue(handler.contains("super(PressureTier.TIER_ONE, PressurizerAirPolicy.VOLUME)"));
         assertTrue(be.contains("cap == ForgeCapabilities.ENERGY") && be.contains("cir.setReturnValue(LazyOptional.empty())"));
         assertTrue(be.contains("!simulate") && be.contains("synchronized (air)"));
         assertTrue(be.contains("level.isClientSide") && be.contains("getChunkNow("));
         assertFalse(be.contains("getChunk("));
         assertTrue(be.contains("super.invalidateCaps()") && be.contains("super.reviveCaps()"));
-        assertTrue(be.contains("air.tick(tile)") && be.contains("serializeNBT()") && be.contains("deserializeNBT("));
+        assertTrue(be.contains("air.tick(tile)") && be.contains("serializeNBT()") && be.contains("loadPersisted("));
+        assertTrue(handler.contains("super.deserializeNBT(tag)"));
         assertTrue(be.contains("tag.remove(\"energy\")") && be.contains("ci.cancel()"));
         assertTrue(menu.contains("addDataSlot(new PressurizerAirDataSlot("));
         assertTrue(menu.contains("PressurizerAirPolicy.low(") && menu.contains("PressurizerAirPolicy.high("));
@@ -96,12 +100,14 @@ final class PrettyPipesPneumaticTest {
             assertFalse(gui.contains(forbidden), forbidden);
         assertTrue(gui.contains("createTierOneAirHandler(PressurizerAirPolicy.VOLUME)"));
         assertTrue(gui.contains("bc$displayAir.deserializeNBT(state)"));
-        assertTrue(plugin.contains("hasVersion(mods, \"prettypipes\", \"1.15.0\") && hasMods(mods, \"pneumaticcraft\")"));
+        assertTrue(plugin.contains("hasVersion(mods, \"prettypipes\", \"1.15.0\") && hasVersion(mods, \"pneumaticcraft\", \"6.0.23+mc1.20.1\")"));
         var json = JsonParser.parseString(config).getAsJsonObject();
         assertTrue(json.getAsJsonArray("client").asList().stream().anyMatch(v -> v.getAsString().equals("prettypipes.PressurizerGuiMixin")));
         assertFalse(json.getAsJsonArray("mixins").asList().stream().anyMatch(v -> v.getAsString().equals("prettypipes.PressurizerGuiMixin")));
         String entry = Files.readString(MAIN.resolve("BetterContentFixes.java"));
-        assertTrue(entry.contains("isLoaded(\"prettypipes\") && ModList.get().isLoaded(\"pneumaticcraft\")"));
+        assertTrue(plugin.contains("return supportsPrettyPipesPneumatic(mods);"));
+        assertTrue(entry.contains("BetterContentMixinPlugin.supportsPrettyPipesPneumatic(FMLLoader.getLoadingModList())"));
+        assertFalse(com.goodcontent.crossmodfixes.compat.plugin.BetterContentMixinPlugin.supportsPrettyPipesPneumatic(null));
         assertTrue(entry.contains("PrettyPipesPneumaticGameTests.class"));
     }
 }

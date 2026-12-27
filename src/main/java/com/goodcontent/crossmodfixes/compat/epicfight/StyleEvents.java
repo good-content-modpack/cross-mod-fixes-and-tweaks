@@ -1,9 +1,8 @@
 package com.goodcontent.crossmodfixes.compat.epicfight;
 
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.event.AddReloadListenerEvent;
+import net.minecraftforge.event.OnDatapackSyncEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import yesman.epicfight.world.capabilities.EpicFightCapabilities;
@@ -26,14 +25,15 @@ public final class StyleEvents {
 
     @SubscribeEvent
     public static void clone(PlayerEvent.Clone event) {
-        CompoundTag old = event.getOriginal().getPersistentData()
-                .getCompound(Player.PERSISTED_NBT_TAG);
-        if (!old.isEmpty()) event.getEntity().getPersistentData()
-                .put(Player.PERSISTED_NBT_TAG, old.copy());
+        StyleState.copyOwnedForClone(event.getOriginal().getPersistentData(), event.getEntity().getPersistentData());
     }
 
     @SubscribeEvent
-    public static void reload(AddReloadListenerEvent event) {
-        StyleCatalogue.invalidate();
+    public static void reload(AddReloadListenerEvent event) { StyleCatalogue.invalidate(); }
+
+    @SubscribeEvent(priority = net.minecraftforge.eventbus.api.EventPriority.LOWEST)
+    public static void reloadCommitted(OnDatapackSyncEvent event) {
+        // Null is the post-reload broadcast, not the individual player's login.
+        if (event.getPlayer() == null) StyleCatalogue.invalidate();
     }
 }

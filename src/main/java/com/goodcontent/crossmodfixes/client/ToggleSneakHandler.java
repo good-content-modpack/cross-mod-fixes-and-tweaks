@@ -18,21 +18,39 @@ import org.lwjgl.glfw.GLFW;
  */
 @Mod.EventBusSubscriber(value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class ToggleSneakHandler {
-    private static boolean toggled;
-    private static boolean physicalKeyWasDown;
+    private static final LandCrouchLatch LATCH = new LandCrouchLatch();
     private static boolean wasSurvival;
+    private static boolean wasCustomOwner;
 
     private ToggleSneakHandler() {}
+
+    public interface RawShift {
+        void crossModFixes$writeCrouchState(boolean down);
+    }
+
+    public static boolean containsCustomLatch(Minecraft minecraft) {
+        return minecraft.player != null && minecraft.gameMode != null
+                && minecraft.gameMode.getPlayerMode() == GameType.SURVIVAL && BcFixesConfig.toggleSneak();
+    }
+
+    public static boolean holdAfterWater(boolean vanillaLandToggle, boolean customLandToggle, boolean physicallyDown) {
+        return !vanillaLandToggle && !customLandToggle && physicallyDown;
+    }
+
+    private static void writeCrouch(KeyMapping sneak, boolean down) {
+        if (sneak instanceof RawShift raw) raw.crossModFixes$writeCrouchState(down);
+        else sneak.setDown(down);
+    }
 
     @SubscribeEvent
     public static void onClientTick(final TickEvent.ClientTickEvent event) {
         final Minecraft minecraft = Minecraft.getInstance();
         if (event.phase == TickEvent.Phase.START) {
-            if (toggled && minecraft.player != null && minecraft.screen == null
+            if (LATCH.latched() && minecraft.player != null && minecraft.screen == null
                     && (minecraft.options.keyJump.isDown() || minecraft.options.keySprint.isDown()
                         || minecraft.player.isSprinting() || minecraft.player.isInWaterOrBubble())) {
-                toggled = false;
-                minecraft.options.keyShift.setDown(false);
+                LATCH.clearLatch();
+                writeCrouch(minecraft.options.keyShift, false);
             }
             return;
         }
@@ -41,52 +59,46 @@ public final class ToggleSneakHandler {
         final boolean survival = minecraft.player != null && minecraft.gameMode != null
                 && minecraft.gameMode.getPlayerMode() == GameType.SURVIVAL;
         if (!survival) {
-            toggled = false;
-            physicalKeyWasDown = false;
+            LATCH.seed(false);
             if (wasSurvival) {
                 KeyMapping sneak = minecraft.options.keyShift;
-                sneak.setDown(minecraft.player != null && minecraft.screen == null
+                writeCrouch(sneak, minecraft.player != null && minecraft.screen == null
                         && physicalKeyDown(minecraft, sneak.getKey()));
             }
             wasSurvival = false;
+            wasCustomOwner = false;
             notifyDynamicHudCancel();
             return;
         }
         wasSurvival = true;
 
-        if (!BcFixesConfig.toggleSneak()) {
-            toggled = false;
-            physicalKeyWasDown = false;
-            return;
+        final KeyMapping sneak = minecraft.options.keyShift;
+        final boolean physicalKeyDown = minecraft.screen == null && physicalKeyDown(minecraft, sneak.getKey());
+        final boolean water = minecraft.player.isInWaterOrBubble();
+        final boolean customOwner = BcFixesConfig.toggleSneak();
+        if (customOwner != wasCustomOwner) {
+            LATCH.seed(physicalKeyDown);
+            // Never hand a synthetic down state to a newly selected native toggle.
+            writeCrouch(sneak, water ? physicalKeyDown
+                    : holdAfterWater(minecraft.options.toggleCrouch().get(), customOwner, physicalKeyDown));
+            wasCustomOwner = customOwner;
         }
-
-        if (minecraft.player == null || minecraft.screen != null) {
-            physicalKeyWasDown = false;
+        if (minecraft.screen != null) {
             notifyDynamicHudCancel();
             return;
         }
-        final KeyMapping sneak = minecraft.options.keyShift;
-        final InputConstants.Key key = sneak.getKey();
-        final boolean physicalKeyDown = physicalKeyDown(minecraft, key);
         notifyDynamicHud(physicalKeyDown);
-        if (physicalKeyDown && !physicalKeyWasDown) {
-            toggled = !toggled;
-        }
-        physicalKeyWasDown = physicalKeyDown;
+        if (!customOwner) return;
 
-        // Water uses hold-to-descend; never retain a land crouch latch there.
-        if (minecraft.player.isInWaterOrBubble()) {
-            toggled = false;
-            sneak.setDown(physicalKeyDown);
+        // Water uses hold-to-descend. Seed the edge detector, but never latch while underwater.
+        if (water) {
+            LATCH.seed(physicalKeyDown);
+            writeCrouch(sneak, physicalKeyDown);
             return;
         }
-
-        // Movement intent exits crouch before vanilla attempts to start sprinting.
-        if (minecraft.player.isPassenger() || minecraft.options.keyJump.isDown()
-                || minecraft.options.keySprint.isDown() || minecraft.player.isSprinting()) {
-            toggled = false;
-        }
-        sneak.setDown(toggled);
+        final boolean movementClearsLatch = minecraft.player.isPassenger() || minecraft.options.keyJump.isDown()
+                || minecraft.options.keySprint.isDown() || minecraft.player.isSprinting();
+        writeCrouch(sneak, LATCH.update(physicalKeyDown, movementClearsLatch));
     }
 
     public static boolean physicalKeyDown(final Minecraft minecraft, final InputConstants.Key key) {

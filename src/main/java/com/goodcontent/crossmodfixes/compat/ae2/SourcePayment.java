@@ -21,31 +21,31 @@ public final class SourcePayment {
                               DoubleUnaryOperator extract) {
         if (!(request > 0 && rate > 0 && Double.isFinite(rate))) return 0;
         double price = request * rate;
-        if (!(price > 0)) return 0;
-        double available = 0;
+        if (!(price > 0 && Double.isFinite(price))) return 0;
+        double budget = 0;
         for (Account account : supply) {
-            available += account.available();
-            if (available >= price) break;
+            double amount = account.available();
+            if (amount > 0 && Double.isFinite(amount)) budget = Math.min(price, budget + amount);
+            if (budget >= price) break;
         }
-        if (!(available > 0)) return 0;
-        double limit = available >= price ? request : available / rate;
-        if (simulate) return extract.applyAsDouble(limit);
+        if (!(budget > 0)) return 0;
+        double limit = budget >= price ? request : Math.min(request, budget / rate);
+        if (simulate) return boundedOutput(extract.applyAsDouble(limit), limit);
 
         List<Hold> holds = new ArrayList<>();
         double reserved = 0, spent = 0;
         try {
-            double budget = Math.min(price, available);
             for (Account account : supply) {
                 double amount = account.reserve(budget - reserved);
-                if (amount > 0) {
+                if (amount > 0 && Double.isFinite(amount)) {
                     holds.add(new Hold(account, amount));
                     reserved += amount;
                 }
                 if (reserved >= budget) break;
             }
             if (reserved < budget) return 0;
-            double result = extract.applyAsDouble(limit);
-            spent = result * rate;
+            double result = boundedOutput(extract.applyAsDouble(limit), limit);
+            spent = Math.min(budget, result * rate);
             return result;
         } finally {
             for (Hold hold : holds) {
@@ -54,5 +54,10 @@ public final class SourcePayment {
                 spent -= used;
             }
         }
+    }
+
+    private static double boundedOutput(double result, double limit) {
+        if (!(result > 0 && Double.isFinite(result))) return 0;
+        return Math.min(result, limit);
     }
 }

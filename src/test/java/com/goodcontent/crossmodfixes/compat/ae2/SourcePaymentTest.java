@@ -18,7 +18,10 @@ class SourcePaymentTest {
             value -= held;
             return held;
         }
-        public void settle(double held, double spent) { value += held - spent; }
+        public void settle(double held, double spent) {
+            assertTrue(Double.isFinite(spent) && spent >= 0 && spent <= held, "invalid settlement " + spent);
+            value += held - spent;
+        }
     }
 
     @Test void fractionalIdleAndOutage() {
@@ -43,6 +46,21 @@ class SourcePaymentTest {
         }));
         assertEquals(0, first.value);
         assertEquals(2.75, second.value);
+    }
+
+    @Test void invalidProviderReturnsCannotCreateCreditOrReportUnfundedWork() {
+        var jar = new Balance(1);
+        var supply = List.<SourcePayment.Account>of(jar);
+        for (double result : new double[] {-1, Double.NaN, Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY}) {
+            assertEquals(0, SourcePayment.draw(64, RATE, true, supply, limit -> result));
+            assertEquals(0, SourcePayment.draw(64, RATE, false, supply, limit -> result));
+            assertEquals(1, jar.value);
+        }
+        assertEquals(16, SourcePayment.draw(64, RATE, true, supply, limit -> 100));
+        assertEquals(1, jar.value);
+        assertEquals(16, SourcePayment.draw(64, RATE, false, supply, limit -> 100));
+        assertEquals(0, jar.value);
+        assertEquals(0, SourcePayment.draw(Double.POSITIVE_INFINITY, RATE, false, supply, limit -> fail("infinite request")));
     }
 
     @Test void noPowerAndInterruptedOperationRefund() {

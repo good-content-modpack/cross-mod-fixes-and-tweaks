@@ -13,6 +13,11 @@ public final class CausalMobSpawns {
     private static final ActorScopes<Entity> ACTOR = new ActorScopes<>();
     private CausalMobSpawns() {}
 
+    /** Internal control flow between the conversion injection and its enclosing native call. */
+    public static final class ConversionRejected extends RuntimeException {
+        public ConversionRejected() { super(null, null, false, false); }
+    }
+
     public static Entity actor() { return ACTOR.current(); }
 
     public static <T> T as(Entity actor, Supplier<T> action) { return ACTOR.call(actor, action); }

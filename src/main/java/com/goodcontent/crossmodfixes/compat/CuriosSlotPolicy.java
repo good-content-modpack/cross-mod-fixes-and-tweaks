@@ -19,6 +19,7 @@ import top.theillusivec4.curios.api.SlotResult;
 
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 
 /** One functional slot per approved type, with legacy item tags mapped by physical placement. */
 public final class CuriosSlotPolicy {
@@ -45,12 +46,16 @@ public final class CuriosSlotPolicy {
 
     @SubscribeEvent
     public static void onEquip(CurioEquipEvent event) {
-        if (!(event.getSlotContext().entity() instanceof Player)) return;
-        final String slot = event.getSlotContext().identifier();
-        final ItemStack stack = event.getStack();
-        if (event.getSlotContext().index() != 0 || event.getSlotContext().cosmetic() || !valid(event.getSlotContext(), stack)) {
-            event.setResult(Event.Result.DENY);
-        }
+        if (!preserveNativeAdmission(true, event.getSlotContext(), event.getStack())) event.setResult(Event.Result.DENY);
+    }
+
+    public static boolean preserveNativeAdmission(boolean nativeResult, SlotContext context, ItemStack stack) {
+        if (!(context.entity() instanceof Player)) return nativeResult;
+        return ordinaryPlacement(nativeResult, context.index(), context.cosmetic(), () -> valid(context, stack));
+    }
+
+    static boolean ordinaryPlacement(boolean nativeResult, int index, boolean cosmetic, BooleanSupplier valid) {
+        return nativeResult && index == 0 && !cosmetic && valid.getAsBoolean();
     }
 
     public static boolean valid(SlotContext context, ItemStack stack) {

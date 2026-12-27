@@ -38,6 +38,7 @@ public final class DeepVoidBonePlacementGameTests {
     @GameTest(templateNamespace = BetterContentFixes.MOD_ID, template = "empty",
             batch = "deep_void_bone_placement", timeoutTicks = 200)
     public static void brokenBonesFitWholeTemplatesInsideNativeWriteRegion(GameTestHelper helper) {
+        DisposableGameTestWorld.require(helper);
         var level = helper.getLevel();
         var center = new ChunkPos(helper.absolutePos(BlockPos.ZERO));
         var chunks = new ArrayList<ChunkAccess>();
@@ -62,17 +63,28 @@ public final class DeepVoidBonePlacementGameTests {
             var context = new FeaturePlaceContext<>(Optional.empty(), region, level.getChunkSource().getGenerator(),
                     RandomSource.create(42L), origin, config);
             var feature = new StructureFeature(StructureFeatureConfiguration.CODEC);
-            helper.assertTrue(feature.place(context), "Actual upstream feature must complete: " + id);
-            int observed = 0;
+            var before = new java.util.LinkedHashMap<BlockPos, net.minecraft.world.level.block.state.BlockState>();
+            var expected = new java.util.LinkedHashMap<BlockPos, net.minecraft.world.level.block.state.BlockState>();
             for (var block : metadata.cross_mod_fixes$palettes().get(0).blocks()) {
-                var expected = block.state();
                 var target = block.pos().offset(origin).offset(shift.x(), 0, shift.z());
                 helper.assertTrue(region.ensureCanWrite(target), "Translated payload escaped native write envelope");
-                helper.assertTrue(level.getBlockState(target).equals(expected),
-                        "Whole native bone payload was clipped/moved incorrectly: " + id + " at " + target);
-                observed++;
+                var oldState = level.getBlockState(target);
+                helper.assertTrue(oldState.isAir() && level.getBlockEntity(target) == null,
+                        "Bone fixture requires a fresh unoccupied footprint: " + target);
+                before.put(target, oldState);
+                helper.assertTrue(expected.putIfAbsent(target, block.state()) == null, "Duplicate template target: " + target);
             }
-            helper.assertTrue(observed > 0, "Native placement must inspect a nonempty payload");
+            helper.assertTrue(expected.values().stream().anyMatch(state -> !state.isAir()),
+                    "At least one payload block must visibly change this fixture");
+            try {
+                helper.assertTrue(feature.place(context), "Actual upstream feature must complete: " + id);
+                expected.forEach((target, state) -> helper.assertTrue(level.getBlockState(target).equals(state),
+                        "Whole native bone payload was clipped/moved incorrectly: " + id + " at " + target));
+            } finally {
+                before.forEach((target, state) -> {
+                    if (level.getBlockState(target) != state) level.setBlock(target, state, 2);
+                });
+            }
         }
         helper.succeed();
     }

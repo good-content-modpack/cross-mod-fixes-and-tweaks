@@ -11,6 +11,16 @@ class RiverFishSpawnsTest {
         for (int light = 1; light <= 15; light++) assertFalse(RiverPredators.unlit(light));
     }
 
+    @Test void followRangeMatchesCapRadiusWithoutStackingOrChangingSavedBase() {
+        var attr = new net.minecraft.world.entity.ai.attributes.RangedAttribute("test.follow", 25, 0, 2048);
+        var follow = new net.minecraft.world.entity.ai.attributes.AttributeInstance(attr, ignored -> {});
+        RiverPredators.adjustFollowRange(follow);
+        RiverPredators.adjustFollowRange(follow);
+        assertEquals(96, RiverPredators.RANGE);
+        assertEquals(96.0, follow.getValue());
+        assertEquals(25.0, follow.getBaseValue());
+    }
+
     @Test void refillChecksAreStaggeredEveryTenTicks() {
         for (int tick = 0; tick < 40; tick++) {
             assertEquals(tick % 10 == 0, RiverPredators.refillDue(tick, 10));

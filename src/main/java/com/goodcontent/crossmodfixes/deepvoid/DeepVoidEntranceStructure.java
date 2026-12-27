@@ -22,7 +22,7 @@ public final class DeepVoidEntranceStructure extends Structure {
     @Override public Optional<GenerationStub> findGenerationPoint(GenerationContext context) {
         final var name = new ResourceLocation("the_deep_void", TEMPLATES.get(context.random().nextInt(TEMPLATES.size())));
         // The structure registry remains valid without the optional native mod, but no missing-template starts are made.
-        if (context.structureTemplateManager().get(name).isEmpty()) return Optional.empty();
+        if (context.structureTemplateManager().get(name).filter(DeepVoidEntrancePiece::usableTemplate).isEmpty()) return Optional.empty();
         final BlockPos bore = new BlockPos(context.chunkPos().getMiddleBlockX(),
                 context.heightAccessor().getMinBuildHeight(), context.chunkPos().getMiddleBlockZ());
         return Optional.of(new GenerationStub(bore, pieces -> pieces.addPiece(

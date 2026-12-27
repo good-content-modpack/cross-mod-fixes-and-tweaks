@@ -69,6 +69,7 @@ public final class MigratedCompatRegressionGameTests {
 
     @GameTest(templateNamespace = BetterContentFixes.MOD_ID, template = "empty", batch = "migrated_compat", timeoutTicks = 400)
     public static void pyramidMarkersRespectCurrentChunkAndNativePlacement(GameTestHelper helper) throws Exception {
+        DisposableGameTestWorld.require(helper);
         Class<?> pieceType = Class.forName("com.github.L_Ender.cataclysm.structures.Cursed_Pyramid_Structure$Piece");
         TemplateStructurePiece piece = (TemplateStructurePiece) pieceType.getConstructor(
                 net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager.class,
@@ -88,11 +89,23 @@ public final class MigratedCompatRegressionGameTests {
         BoundingBox bounds = new BoundingBox(chunk.getMinBlockX(), helper.getLevel().getMinBuildHeight(), chunk.getMinBlockZ(),
                 chunk.getMaxBlockX(), helper.getLevel().getMaxBuildHeight() - 1, chunk.getMaxBlockZ());
         BlockPos outside = inside.offset(16, 0, 0);
-        for (BlockPos pos : List.of(inside, outside)) helper.getLevel().setBlock(pos, Blocks.STONE.defaultBlockState(), 2);
-        marker.invoke(piece, "sus", outside, helper.getLevel(), RandomSource.create(0xC0FFEE), bounds);
-        helper.assertTrue(helper.getLevel().getBlockState(outside).is(Blocks.STONE), "Out-of-chunk marker must not write");
-        marker.invoke(piece, "sus", inside, helper.getLevel(), RandomSource.create(0xC0FFEE), bounds);
-        helper.assertTrue(helper.getLevel().getBlockState(inside).is(Blocks.SUSPICIOUS_SAND), "In-chunk marker must still place native suspicious sand");
+        var level = helper.getLevel();
+        var beforeInside = level.getBlockState(inside);
+        var beforeOutside = level.getBlockState(outside);
+        helper.assertTrue(level.getBlockEntity(inside) == null && level.getBlockEntity(outside) == null,
+                "Marker sentinels must not replace an occupied block entity");
+        try {
+            for (BlockPos pos : List.of(inside, outside)) level.setBlock(pos, Blocks.STONE.defaultBlockState(), 2);
+            marker.invoke(piece, "sus", outside, level, RandomSource.create(0xC0FFEE), bounds);
+            helper.assertTrue(level.getBlockState(outside).is(Blocks.STONE), "Out-of-chunk marker must not write");
+            marker.invoke(piece, "sus", inside, level, RandomSource.create(0xC0FFEE), bounds);
+            helper.assertTrue(level.getBlockState(inside).is(Blocks.SUSPICIOUS_SAND), "In-chunk marker must still place native suspicious sand");
+        } finally {
+            level.setBlock(inside, beforeInside, 2);
+            level.setBlock(outside, beforeOutside, 2);
+        }
+        helper.assertTrue(level.getBlockState(inside).equals(beforeInside) && level.getBlockState(outside).equals(beforeOutside),
+                "Both marker sentinels must restore their original blocks");
         // Real template placement, with fixed RNG, not a synthetic replacement callback.
         BoundingBox box = piece.getBoundingBox();
         ChunkPos placementChunk = new ChunkPos(box.getCenter());

@@ -7,10 +7,9 @@ import com.ferreusveritas.dynamictrees.entity.FallingTreeEntity;
 import com.ferreusveritas.dynamictrees.util.BranchDestructionData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.LevelAccessor;
-import net.minecraft.world.level.Level;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
@@ -22,16 +21,13 @@ import net.minecraftforge.event.level.ChunkEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 
-import java.util.ArrayDeque;
-import java.util.HashSet;
-import java.util.Objects;
-import java.util.Queue;
-import java.util.Set;
+import java.util.LinkedHashSet;
+import java.util.Map;
+import java.util.WeakHashMap;
 
 public final class DynamicTreesUnsupportedTreeFallover {
     private static final int MAX_CHUNK_SWEEPS_PER_TICK = 2;
-    private static final Queue<QueuedChunkSweep> PENDING_CHUNK_SWEEPS = new ArrayDeque<>();
-    private static final Set<QueuedChunkSweep> PENDING_CHUNK_SWEEP_KEYS = new HashSet<>();
+    private static final PendingSweeps<ServerLevel> PENDING = new PendingSweeps<>();
 
     private DynamicTreesUnsupportedTreeFallover() {
     }
@@ -55,7 +51,12 @@ public final class DynamicTreesUnsupportedTreeFallover {
         if (!(event.getChunk() instanceof LevelChunk chunk)) {
             return;
         }
-        enqueueChunkSweep(level, chunk);
+        PENDING.offer(level, chunk.getPos());
+    }
+
+    @SubscribeEvent
+    public static void onLevelUnload(final net.minecraftforge.event.level.LevelEvent.Unload event) {
+        if (event.getLevel() instanceof ServerLevel level) PENDING.clear(level);
     }
 
     @SubscribeEvent
@@ -63,29 +64,15 @@ public final class DynamicTreesUnsupportedTreeFallover {
         if (event.phase != TickEvent.Phase.END || !(event.level instanceof ServerLevel level)) {
             return;
         }
-        if (!BcFixesConfig.dynamicTreesDestroyUnsupportedTrees() || PENDING_CHUNK_SWEEPS.isEmpty()) {
+        if (!BcFixesConfig.dynamicTreesDestroyUnsupportedTrees()) {
+            PENDING.clear(level);
             return;
         }
 
-        int processed = 0;
-        while (processed < MAX_CHUNK_SWEEPS_PER_TICK) {
-            final QueuedChunkSweep sweep = PENDING_CHUNK_SWEEPS.peek();
-            if (sweep == null) {
-                return;
-            }
-            if (!sweep.dimension().equals(level.dimension())) {
-                return;
-            }
-
-            PENDING_CHUNK_SWEEPS.poll();
-            PENDING_CHUNK_SWEEP_KEYS.remove(sweep);
-            processed++;
-
-            if (!level.hasChunk(sweep.chunkX(), sweep.chunkZ())) {
-                continue;
-            }
-
-            final ChunkAccess chunkAccess = level.getChunkSource().getChunkNow(sweep.chunkX(), sweep.chunkZ());
+        for (int processed = 0; processed < MAX_CHUNK_SWEEPS_PER_TICK; processed++) {
+            final ChunkPos sweep = PENDING.poll(level);
+            if (sweep == null) return;
+            final ChunkAccess chunkAccess = level.getChunkSource().getChunkNow(sweep.x, sweep.z);
             if (!(chunkAccess instanceof LevelChunk chunk)) {
                 continue;
             }
@@ -170,16 +157,25 @@ public final class DynamicTreesUnsupportedTreeFallover {
         return belowState.isFaceSturdy(level, belowPos, Direction.UP);
     }
 
-    private static void enqueueChunkSweep(final ServerLevel level, final LevelChunk chunk) {
-        final QueuedChunkSweep sweep = new QueuedChunkSweep(level.dimension(), chunk.getPos().x, chunk.getPos().z);
-        if (PENDING_CHUNK_SWEEP_KEYS.add(sweep)) {
-            PENDING_CHUNK_SWEEPS.offer(sweep);
-        }
-    }
+    static final class PendingSweeps<L> {
+        private final Map<L, LinkedHashSet<ChunkPos>> byLevel = new WeakHashMap<>();
 
-    private record QueuedChunkSweep(ResourceKey<Level> dimension, int chunkX, int chunkZ) {
-        private QueuedChunkSweep {
-            Objects.requireNonNull(dimension, "dimension");
+        synchronized void offer(L level, ChunkPos position) {
+            byLevel.computeIfAbsent(level, ignored -> new LinkedHashSet<>()).add(position);
+        }
+
+        synchronized ChunkPos poll(L level) {
+            var chunks = byLevel.get(level);
+            if (chunks == null || chunks.isEmpty()) return null;
+            var next = chunks.iterator();
+            var result = next.next();
+            next.remove();
+            if (chunks.isEmpty()) byLevel.remove(level);
+            return result;
+        }
+
+        synchronized void clear(L level) {
+            byLevel.remove(level);
         }
     }
 }
