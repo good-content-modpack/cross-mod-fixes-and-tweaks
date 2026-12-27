@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.WeakHashMap;
+import java.util.concurrent.CompletableFuture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
@@ -34,7 +35,13 @@ public final class DeepVoidCompassSearch {
     private DeepVoidCompassSearch() { }
 
     public static boolean eligible(ItemStack stack, ResourceKey<Level> dimension, double y) {
-        return dimension.equals(Level.OVERWORLD) && y < 0 && stack.is(Items.COMPASS) && !CompassItem.isLodestoneCompass(stack);
+        return inSearchArea(dimension, y) && plainCompass(stack);
+    }
+    private static boolean inSearchArea(ResourceKey<Level> dimension, double y) {
+        return dimension.equals(Level.OVERWORLD) && y < 0;
+    }
+    private static boolean plainCompass(ItemStack stack) {
+        return stack.is(Items.COMPASS) && !CompassItem.isLodestoneCompass(stack);
     }
     public static long horizontalDistanceSquared(BlockPos a, BlockPos b) {
         long x = (long) a.getX() - b.getX(), z = (long) a.getZ() - b.getZ();
@@ -80,16 +87,21 @@ public final class DeepVoidCompassSearch {
         }
     }
 
-    public static java.util.concurrent.CompletableFuture<java.util.Optional<BlockPos>> requestStart(
+    public static CompletableFuture<java.util.Optional<BlockPos>> requestStart(
             ServerLevel level, ChunkPos candidate, net.minecraft.world.level.levelgen.structure.Structure structure) {
-        return level.getChunkSource().getChunkFuture(candidate.x, candidate.z, ChunkStatus.STRUCTURE_STARTS, true)
-                .thenApply(result -> {
+        var chunks = level.getChunkSource();
+        // On the server thread getChunkFuture itself waits via managedBlock. Its off-thread
+        // branch only enqueues the request. Read the resulting chunk back on the server.
+        return CompletableFuture.supplyAsync(() ->
+                        chunks.getChunkFuture(candidate.x, candidate.z, ChunkStatus.STRUCTURE_STARTS, true))
+                .thenCompose(future -> future)
+                .thenApplyAsync(result -> {
                     var chunk = result.left().orElseThrow(() -> new IllegalStateException("Structure metadata unavailable: " + candidate));
                     var start = chunk.getStartForStructure(structure);
                     return start != null && start.isValid()
                             ? java.util.Optional.of(new BlockPos(candidate.getMiddleBlockX(), level.getMinBuildHeight(), candidate.getMiddleBlockZ()))
                             : java.util.Optional.empty();
-                });
+                }, level.getServer());
     }
 
     private static final class Job {
@@ -98,7 +110,6 @@ public final class DeepVoidCompassSearch {
         final int created;
         int next;
         boolean complete;
-        BlockPos target;
         Job(BlockPos origin, List<ChunkPos> candidates, int created) {
             this.origin = origin; this.candidates = candidates; this.created = created;
         }
@@ -112,6 +123,10 @@ public final class DeepVoidCompassSearch {
         int epoch;
 
         void tick(MinecraftServer server) {
+            var roster = server.getPlayerList();
+            var players = roster.getPlayers();
+            jobs.keySet().removeIf(id -> roster.getPlayer(id) == null);
+            if (players.isEmpty()) return;
             final ServerLevel level = server.overworld();
             final var registry = level.registryAccess().registryOrThrow(Registries.STRUCTURE);
             final var holder = registry.getHolder(DeepVoidStructures.KEY);
@@ -120,11 +135,10 @@ public final class DeepVoidCompassSearch {
             final var placement = placements.stream().filter(RandomSpreadStructurePlacement.class::isInstance)
                     .map(RandomSpreadStructurePlacement.class::cast).findFirst();
             if (placement.isEmpty()) return;
-            final var players = server.getPlayerList().getPlayers();
-            jobs.keySet().removeIf(id -> players.stream().noneMatch(player -> player.getUUID().equals(id)));
             for (ServerPlayer player : players) {
-                boolean active = player.getInventory().items.stream().anyMatch(stack -> eligible(stack, player.level().dimension(), player.getY()))
-                        || player.getInventory().offhand.stream().anyMatch(stack -> eligible(stack, player.level().dimension(), player.getY()));
+                boolean active = inSearchArea(player.level().dimension(), player.getY())
+                        && (player.getInventory().items.stream().anyMatch(DeepVoidCompassSearch::plainCompass)
+                        || player.getInventory().offhand.stream().anyMatch(DeepVoidCompassSearch::plainCompass));
                 if (!active) {
                     if (jobs.remove(player.getUUID()) != null) DeepVoidCompassNetwork.send(player, player.blockPosition(), null);
                     continue;
@@ -140,7 +154,7 @@ public final class DeepVoidCompassSearch {
                     DeepVoidCompassNetwork.send(player, job.origin, null);
                 }
             }
-            if (inFlight || players.isEmpty()) return;
+            if (inFlight || jobs.isEmpty()) return;
             // Round-robin across players; one global in-flight request, at most one new request / 10 ticks.
             for (int i = 0; i < players.size(); i++) {
                 ServerPlayer player = players.get(Math.floorMod(cursor++, players.size()));
@@ -179,7 +193,6 @@ public final class DeepVoidCompassSearch {
             }
         }
         void finish(ServerPlayer player, Job job, BlockPos target) {
-            job.target = target;
             job.complete = true;
             DeepVoidCompassNetwork.send(player, job.origin, target);
         }

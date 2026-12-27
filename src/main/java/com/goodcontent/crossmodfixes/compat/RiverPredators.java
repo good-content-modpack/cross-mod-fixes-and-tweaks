@@ -14,6 +14,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraftforge.event.ForgeEventFactory;
@@ -31,7 +32,7 @@ final class RiverPredators {
     private RiverPredators() {}
 
     static int maximum(ResourceLocation id) {
-        return PIRANHA.equals(id) ? 20 : 0;
+        return PIRANHA.equals(id) ? RiverFishSpawns.limit(id) : 0;
     }
 
     static int missing(ResourceLocation id, int present) {
@@ -46,17 +47,19 @@ final class RiverPredators {
         return blockLight == 0;
     }
 
-    private static boolean river(ServerLevel level, BlockPos pos) {
-        if (!level.hasChunkAt(pos)) return false;
-        var state = level.getBlockState(pos);
+    private static boolean river(ServerLevel level, BlockPos pos, BlockState state) {
         return RiverFishSpawns.RIVER.equals(ForgeRegistries.BLOCKS.getKey(state.getBlock()))
                 || (state.is(Blocks.WATER) && level.getBiome(pos).is(Biomes.RIVER));
     }
 
     private static boolean habitat(ServerLevel level, BlockPos pos) {
-        var upper = pos.above();
-        return (river(level, pos) && (river(level, upper) || level.getBlockState(upper).is(Blocks.WATER)))
-                || (level.getBlockState(pos).is(Blocks.WATER) && river(level, upper));
+        if (!level.hasChunkAt(pos)) return false;
+        var lower = level.getBlockState(pos);
+        boolean lowerRiver = river(level, pos, lower);
+        if (!lowerRiver && !lower.is(Blocks.WATER)) return false;
+        var upperPos = pos.above();
+        var upper = level.getBlockState(upperPos);
+        return (lowerRiver && upper.is(Blocks.WATER)) || river(level, upperPos, upper);
     }
 
     private static int count(ServerLevel level, EntityType<?> type, BlockPos pos) {
@@ -98,7 +101,7 @@ final class RiverPredators {
             var sample = player.offset((int) (radius * Math.cos(angle)), 0, (int) (radius * Math.sin(angle)));
             if (!level.hasChunkAt(sample) || !level.isPositionEntityTicking(sample)) continue;
             var surface = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, sample).below();
-            if (Math.abs(surface.getY() - player.getY()) > 16 || !river(level, surface)) continue;
+            if (Math.abs(surface.getY() - player.getY()) > 16 || !river(level, surface, level.getBlockState(surface))) continue;
             var center = surface.below();
             if (!unlit(level.getBrightness(SPAWN_LIGHT, center)) || !habitat(level, center)) continue;
             int size = missing(PIRANHA, count(level, type, center));

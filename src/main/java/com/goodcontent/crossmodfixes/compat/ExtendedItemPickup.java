@@ -18,23 +18,17 @@ public final class ExtendedItemPickup {
         if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer player)) {
             return;
         }
-        collectExtraItems(player, BcFixesConfig.itemsExtraPickupHorizontalRadius());
-    }
-
-    public static int collectExtraItems(final ServerPlayer player, final double extraHorizontalRadius) {
-        if (extraHorizontalRadius <= 0.0D) {
-            return 0;
-        }
+        // ItemEntity.playerTouch relies on Player.aiStep to enforce pickup eligibility.
+        if (!player.isAlive() || player.isSpectator()) return;
+        final double extraHorizontalRadius = BcFixesConfig.itemsExtraPickupHorizontalRadius();
+        if (extraHorizontalRadius <= 0.0D) return;
         final AABB vanilla = vanillaPickupBounds(player);
         final AABB extended = extendHorizontally(vanilla, extraHorizontalRadius);
-        int touched = 0;
         for (ItemEntity item : player.level().getEntitiesOfClass(ItemEntity.class, extended)) {
             if (!item.getBoundingBox().intersects(vanilla)) {
                 item.playerTouch(player);
-                touched++;
             }
         }
-        return touched;
     }
 
     public static AABB vanillaPickupBounds(final ServerPlayer player) {

@@ -47,12 +47,13 @@ public final class SourcePorts {
         if (!(amount > 0 && rate > 0)) return 0;
         List<SourcePayment.Account> supply = new ArrayList<>();
         double funds = 0;
-        for (Network grid : grids) {
+        credit: for (Network grid : grids) {
             for (Port port : grid.gc$ports().ports.values()) {
-                if (port.available() > 0 && port.live()) {
-                    supply.add(port);
-                    funds += port.available();
-                }
+                double balance = port.available();
+                if (balance <= 0 || !port.live()) continue;
+                supply.add(port);
+                funds += balance;
+                if (funds >= needed) break credit;
             }
         }
         if (funds < needed) {
@@ -66,9 +67,11 @@ public final class SourcePorts {
                         BlockEntity tile = port.level.getBlockEntity(pos);
                         if (tile == null || tile.isRemoved() || tile.getClass() != SourceJarTile.class) continue;
                         SourceJarTile jar = (SourceJarTile) tile;
-                        if (jar.getSource() <= 0 || seen.put(jar, true) != null) continue;
+                        if (seen.put(jar, true) != null) continue;
+                        int balance = jar.getSource();
+                        if (balance <= 0) continue;
                         supply.add(new Jar(port, jar));
-                        funds += jar.getSource();
+                        funds += balance;
                         if (funds >= needed) break search;
                     }
                 }

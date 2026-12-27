@@ -325,6 +325,7 @@ def inventory(data, prefix=(), budget=None):
 
 def check_compat(data, contract):
     _, entries = archive(data)
+    require(contract['config'] in entries, 'Compat production config missing')
     config = parse_json(entries[contract['config']])
     require(config.get('plugin') == contract['plugin'] and isinstance(config.get('package'), str),
             'Compat production plugin missing')
@@ -347,7 +348,7 @@ def load_spec(path=SPEC):
     spec = parse_json(read_file(path, MAX_JSON))
     if path == SUCCESSOR_SPEC:
         require(isinstance(spec, dict) and set(spec) ==
-                {'schema', 'revision', 'parent_sha256', 'plugin_sha256'}, 'unsupported successor fields')
+                {'schema', 'revision', 'parent_sha256', 'plugin_sha256', 'renamed_classes'}, 'unsupported successor fields')
         require(spec['schema'] == 'bc.upstream_runtime_overrides.v3' and
                 spec['revision'] == 'bc-runtime.3', 'unsupported successor spec')
         require(spec['parent_sha256'] == FROZEN_V2_SHA256 and
@@ -356,7 +357,14 @@ def load_spec(path=SPEC):
                 all(c in '0123456789abcdef' for c in spec['plugin_sha256']), 'invalid successor plugin digest')
         parent = load_spec(SPEC)
         parent['schema'], parent['revision'] = spec['schema'], spec['revision']
-        parent['required_compat']['plugin_sha256'] = spec['plugin_sha256']
+        provider = parent['required_compat']
+        classes = spec['renamed_classes']
+        require(isinstance(classes, dict) and classes.keys() == provider['classes'].keys() and
+                all(isinstance(value, str) and re.fullmatch('[0-9a-f]{64}', value) for value in classes.values()),
+                'invalid renamed provider classes')
+        provider.update(config='cross_mod_fixes.mixins.json',
+                        plugin='com.goodcontent.crossmodfixes.compat.plugin.BetterContentMixinPlugin',
+                        plugin_sha256=spec['plugin_sha256'], classes=classes)
         spec = parent
     else:
         require(isinstance(spec, dict) and spec.get('schema') == 'bc.upstream_runtime_overrides.v2' and

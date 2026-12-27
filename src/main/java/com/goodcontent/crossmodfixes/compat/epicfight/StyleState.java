@@ -34,18 +34,26 @@ public final class StyleState {
     }
 
     public static Set<String> learned(ServerPlayer player, ServerPlayerPatch patch) {
-        migrate(player, patch);
-        var list = persisted(player).getList(LEARNED, Tag.TAG_STRING);
+        var list = migrated(player, patch).getList(LEARNED, Tag.TAG_STRING);
         var result = new LinkedHashSet<String>();
         for (int i = 0; i < list.size(); i++) result.add(list.getString(i));
         return result;
     }
 
+    static boolean hasLearned(ServerPlayer player, ServerPlayerPatch patch, String id) {
+        return hasLearned(migrated(player, patch), id);
+    }
+
+    private static boolean hasLearned(CompoundTag data, String id) {
+        return data.getList(LEARNED, Tag.TAG_STRING).contains(StringTag.valueOf(id));
+    }
+
     public static String selected(ServerPlayer player, ServerPlayerPatch patch) {
-        migrate(player, patch);
-        String id = persisted(player).getString(SELECTED);
-        if (id.isEmpty() || !learned(player, patch).contains(id)) return "";
-        if (StyleCatalogue.get(patch, id) == null) restoreEntries(player, patch);
+        var data = migrated(player, patch);
+        String id = data.getString(SELECTED);
+        if (id.isEmpty() || !hasLearned(data, id)) return "";
+        if (StyleCatalogue.get(patch, id) != null) return id;
+        restoreEntries(player, patch);
         return StyleCatalogue.get(patch, id) == null ? "" : id;
     }
 
@@ -53,7 +61,7 @@ public final class StyleState {
         var known = learned(player, patch);
         saveEntry(player, entry);
         if (!known.add(entry.id())) return false;
-        writeLearned(player, known);
+        writeLearned(player, persisted(player), known);
         return true;
     }
 
@@ -125,7 +133,7 @@ public final class StyleState {
     public static boolean select(ServerPlayer player, ServerPlayerPatch patch, String id) {
         if (id == null || id.length() > 64) return false;
         if (!id.isEmpty() && StyleCatalogue.get(patch, id) == null) restoreEntries(player, patch);
-        if (!id.isEmpty() && (!learned(player, patch).contains(id)
+        if (!id.isEmpty() && (!hasLearned(player, patch, id)
                 || StyleCatalogue.get(patch, id) == null)) return false;
         var data = persisted(player);
         data.putString(SELECTED, id);
@@ -133,17 +141,16 @@ public final class StyleState {
         return true;
     }
 
-    private static void writeLearned(ServerPlayer player, Set<String> known) {
-        var data = persisted(player);
+    private static void writeLearned(ServerPlayer player, CompoundTag data, Set<String> known) {
         var list = new ListTag();
         for (var id : known) list.add(StringTag.valueOf(id));
         data.put(LEARNED, list);
         save(player, data);
     }
 
-    private static void migrate(ServerPlayer player, ServerPlayerPatch patch) {
+    private static CompoundTag migrated(ServerPlayer player, ServerPlayerPatch patch) {
         var data = persisted(player);
-        if (data.getBoolean(MIGRATED)) return;
+        if (data.getBoolean(MIGRATED)) return data;
         var known = new LinkedHashSet<String>();
         var oldNew = data.getList(LEARNED, Tag.TAG_STRING);
         for (int i = 0; i < oldNew.size(); i++) known.add(oldNew.getString(i));
@@ -162,10 +169,8 @@ public final class StyleState {
             var entry = StyleCatalogue.observe(patch, stack, capability);
             if (entry != null) known.add(entry.id());
         }
-        var list = new ListTag();
-        for (var id : known) list.add(StringTag.valueOf(id));
-        data.put(LEARNED, list);
         data.putBoolean(MIGRATED, true);
-        save(player, data);
+        writeLearned(player, data, known);
+        return data;
     }
 }

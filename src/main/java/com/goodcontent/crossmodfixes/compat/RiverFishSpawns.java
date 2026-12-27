@@ -1,7 +1,6 @@
 package com.goodcontent.crossmodfixes.compat;
 
 import java.util.Collections;
-import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
 import net.minecraft.core.BlockPos;
@@ -40,8 +39,10 @@ public final class RiverFishSpawns {
     }
 
     private static boolean riverColumn(LevelAccessor level, BlockPos pos) {
-        return level != null && riverColumn(ForgeRegistries.BLOCKS.getKey(level.getBlockState(pos).getBlock()),
-                ForgeRegistries.BLOCKS.getKey(level.getBlockState(pos.above()).getBlock()));
+        if (level == null || !level.hasChunkAt(pos)) return false;
+        var lower = ForgeRegistries.BLOCKS.getKey(level.getBlockState(pos).getBlock());
+        return (RIVER.equals(lower) || WATER.equals(lower))
+                && riverColumn(lower, ForgeRegistries.BLOCKS.getKey(level.getBlockState(pos.above()).getBlock()));
     }
 
     @SubscribeEvent
@@ -56,12 +57,19 @@ public final class RiverFishSpawns {
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void schools(LevelEvent.PotentialSpawns event) {
-        if (event.getMobCategory() != MobCategory.WATER_CREATURE || !riverColumn(event.getLevel(), event.getPos())) return;
-        for (var entry : List.copyOf(event.getSpawnerDataList())) {
+        if (event.getMobCategory() != MobCategory.WATER_CREATURE) return;
+        var entries = event.getSpawnerDataList();
+        if (entries.isEmpty() || !riverColumn(event.getLevel(), event.getPos())) return;
+        // Forge exposes a live view. Replacements are appended after the remaining originals.
+        for (int index = 0, remaining = entries.size(); remaining > 0; remaining--) {
+            var entry = entries.get(index);
             int cap = limit(ForgeRegistries.ENTITY_TYPES.getKey(entry.type));
-            if (cap == 0 || entry.maxCount <= cap) continue;
-            var small = SCHOOLS.computeIfAbsent(entry, key -> new SpawnerData(key.type, key.getWeight(), 1, cap));
-            if (event.removeSpawnerData(entry)) event.addSpawnerData(small);
+            if (cap > 0 && entry.maxCount > cap && event.removeSpawnerData(entry)) {
+                event.addSpawnerData(SCHOOLS.computeIfAbsent(entry,
+                        key -> new SpawnerData(key.type, key.getWeight(), 1, cap)));
+            } else {
+                index++;
+            }
         }
     }
 

@@ -62,6 +62,22 @@ class Controls(unittest.TestCase):
     def prepare(self):
         return f.prepare(self.root, self.snapshot, self.run, self.base)
 
+    def test_cold_launch_preserves_policy_and_only_adds_observed_defaults(self):
+        animal = self.root / f.ANIMAL
+        animal.parent.mkdir(parents=True)
+        animal.write_bytes((SNAPSHOT.parents[3] / 'good-content-modpack' / f.ANIMAL).read_bytes())
+        self.git('add', f.ANIMAL)
+        self.git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@invalid', 'commit', '-qm', 'Animal defaults')
+        receipt = f.prepare(self.root, self.snapshot, self.run, self.base, complete=True)
+        self.assertEqual(4, len(receipt['inputs']))
+        self.assertEqual(f.ANIMAL_SHA, f.digest((self.run / f.ANIMAL).read_bytes()))
+        data = (self.run / SOPHISTICATED).read_bytes()
+        self.assertEqual('26454573604f2f4a32b09e186cac9194194c55ec79bc8101a5c1c70e400c046e', f.digest(data))
+        entries = tomllib.loads(data.decode())['common']['enabledItems']
+        self.assertEqual(215, len(entries))
+        self.assertEqual(tomllib.loads((SNAPSHOT / SOPHISTICATED).read_text())['common']['enabledItems'], entries[:182])
+        self.assertTrue(all(item.endswith('|true') for item in entries[182:]))
+
     def test_absent_creation_and_pre_native_receipt(self):
         receipt = self.prepare()
         self.assertEqual(3, len(receipt['inputs']))

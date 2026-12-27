@@ -35,7 +35,7 @@ public final class StyleDiscovery {
         var capability = patch.getHoldingItemCapability(InteractionHand.MAIN_HAND);
         if (capability == null || capability.isEmpty()) return;
         var entry = StyleCatalogue.observe(patch, held, capability);
-        if (entry != null && !StyleState.learned(player, patch).contains(entry.id())) {
+        if (entry != null && !StyleState.hasLearned(player, patch, entry.id())) {
             var secondary = hand == InteractionHand.MAIN_HAND ? player.getOffhandItem() : player.getMainHandItem();
             ATTACKS.put(patch, new Attack(entry, player.getItemInHand(hand), secondary, player.level().getGameTime()));
         }

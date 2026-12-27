@@ -9,6 +9,7 @@ import net.minecraft.world.entity.monster.Enemy;
 import net.minecraftforge.event.entity.living.LivingChangeTargetEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.ModList;
 
 /** Stops only Sleeping Overhaul's current timelapse when a sleeping player needs to respond. */
 public final class SleepDangerInterruption {
@@ -21,18 +22,24 @@ public final class SleepDangerInterruption {
         DAMAGE, HOSTILE_TARGET, DIRECTOR_WARNING, INJURY, FONT_WINDOW
     }
 
+    // Other mods call interrupt directly even when our Forge listeners aren't registered.
+    private static boolean timelapseActive() {
+        return ModList.get().isLoaded("sleepingoverhaul") && SleepingOverhaul.serverState != null
+                && SleepingOverhaul.serverState.isTimelapseActive();
+    }
+
     /** Typed entry point for an owner that has admitted an immediate, player-actionable danger. */
     public static boolean interrupt(final ServerPlayer player, final Reason reason) {
         if (player == null || reason == null || !player.isSleeping()
                 || !BcFixesConfig.sleepingOverhaulInterruptImmediateDanger()) return false;
-        if (SleepingOverhaul.serverState == null || !SleepingOverhaul.serverState.isTimelapseActive()) return false;
+        if (!timelapseActive()) return false;
         SleepingOverhaul.serverState.stopTimelapseNow(player.serverLevel());
         return true;
     }
 
     /** Called from Sleeping Overhaul's recursive server-tick path before another simulated tick. */
     public static boolean interruptIfImmediateDanger(final MinecraftServer server) {
-        if (server == null || SleepingOverhaul.serverState == null || !SleepingOverhaul.serverState.isTimelapseActive()) return false;
+        if (server == null || !timelapseActive()) return false;
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             if (player.isSleeping() && hasImmediateHostile(player)) return interrupt(player, Reason.HOSTILE_TARGET);
         }

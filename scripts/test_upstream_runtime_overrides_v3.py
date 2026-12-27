@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Successor contract: retain historical v2 verbatim; requalify only current provider plugin."""
+"""Successor contract: retain historical v2 verbatim; requalify the renamed provider and plugin."""
 import argparse
 import copy
 import json
@@ -17,14 +17,17 @@ OUTPUT_ROOT = None
 
 
 class SuccessorControls(unittest.TestCase):
-    def test_frozen_parent_and_only_plugin_digest_migrated(self):
+    def test_frozen_parent_and_only_provider_identity_migrated(self):
         self.assertEqual(m.FROZEN_V2_SHA256, m.sha(m.SPEC.read_bytes()))
         delta = json.loads(m.SUCCESSOR_SPEC.read_text())
         self.assertEqual(m.FROZEN_V2_SHA256, delta['parent_sha256'])
         original, successor = m.load_spec(), m.load_spec(m.SUCCESSOR_SPEC)
         expected = copy.deepcopy(original)
         expected['schema'], expected['revision'] = delta['schema'], delta['revision']
-        expected['required_compat']['plugin_sha256'] = delta['plugin_sha256']
+        self.assertEqual(original['required_compat']['classes'].keys(), delta['renamed_classes'].keys())
+        expected['required_compat'].update(config='cross_mod_fixes.mixins.json',
+            plugin='com.goodcontent.crossmodfixes.compat.plugin.BetterContentMixinPlugin',
+            plugin_sha256=delta['plugin_sha256'], classes=delta['renamed_classes'])
         self.assertEqual(expected, successor)
         self.assertNotEqual(original['required_compat']['plugin_sha256'], delta['plugin_sha256'])
 
@@ -32,7 +35,7 @@ class SuccessorControls(unittest.TestCase):
         delta = json.loads(m.SUCCESSOR_SPEC.read_text())
         with tempfile.TemporaryDirectory(dir=OUTPUT_ROOT) as temp:
             for field, value in [('parent_sha256', '0' * 64), ('plugin_sha256', 'not-a-digest'),
-                                 ('extra', 'unreviewed')]:
+                                 ('renamed_classes', {}), ('extra', 'unreviewed')]:
                 changed = dict(delta, **{field: value})
                 path = Path(temp) / 'bad.json'
                 path.write_text(json.dumps(changed))
@@ -51,8 +54,23 @@ class SuccessorControls(unittest.TestCase):
         plugin = current['required_compat']['plugin'].replace('.', '/') + '.class'
         with zipfile.ZipFile(COMPAT) as staged:
             self.assertEqual(current['required_compat']['plugin_sha256'], m.sha(staged.read(plugin)))
+            # Only the two constant-pool UTF8 self references may differ from frozen V2.
+            def utf8(text):
+                raw = text.encode('ascii')
+                return b'\x01' + len(raw).to_bytes(2, 'big') + raw
+            for name, digest in m.load_spec()['required_compat']['classes'].items():
+                owner = 'com/goodcontent/crossmodfixes/mixin/' + name.replace('.', '/')
+                data = staged.read(owner + '.class')
+                for token in (owner, 'L' + owner + ';'):
+                    self.assertEqual(1, data.count(utf8(token)))
+                    old = token.replace('goodcontent/crossmodfixes', 'bettercontent/bettercompatfixes')
+                    data = data.replace(utf8(token), utf8(old))
+                self.assertEqual(digest, m.sha(data), name)
         with self.assertRaises(m.Rejected):
             m.check_compat(m.read_file(COMPAT), m.load_spec()['required_compat'])
+        wrong_plugin = dict(current['required_compat'], plugin_sha256=m.load_spec()['required_compat']['plugin_sha256'])
+        with self.assertRaises(m.Rejected):
+            m.check_compat(m.read_file(COMPAT), wrong_plugin)
         with tempfile.TemporaryDirectory(dir=OUTPUT_ROOT) as temp:
             output = Path(temp) / 'qualified'
             receipt = m.build(ORIGINALS, output, COMPAT, m.SUCCESSOR_SPEC)

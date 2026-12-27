@@ -132,7 +132,9 @@ public final class DeepVoidEntranceGameTests {
                     "Compass query must not populate biomes/terrain");
             // Author an old-chunk negative fixture, then create a real start through native Structure.generate.
             chunk.setStartForStructure(structure, net.minecraft.world.level.levelgen.structure.StructureStart.INVALID_START);
-            return DeepVoidCompassSearch.requestStart(level, candidate, structure).thenComposeAsync(absent -> {
+            var lookup = DeepVoidCompassSearch.requestStart(level, candidate, structure);
+            helper.assertFalse(lookup.isDone(), "Even cached lookups must submit through the off-thread branch");
+            return lookup.thenComposeAsync(absent -> {
                 helper.assertTrue(absent.isEmpty(), "Existing chunk without start must retain normal compass behavior");
                 var generator = level.getChunkSource().getGenerator();
                 var start = structure.generate(level.registryAccess(), generator, generator.getBiomeSource(),

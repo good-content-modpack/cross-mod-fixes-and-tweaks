@@ -30,9 +30,10 @@ public final class StyleCatalogue {
     private static final String TINKERS_MELEE_CAPABILITY =
             "com.minhhjjj.epicfighttinkercompat.tool.capabilities.TCWeaponCapability";
     public record Entry(String id, String name, List<ResourceLocation> animations, Set<ResourceLocation> sources) {
-        Entry withSource(ResourceLocation source) {
+        Entry withSources(Set<ResourceLocation> additions) {
+            if (sources.containsAll(additions)) return this;
             var merged = new LinkedHashSet<>(sources);
-            merged.add(source);
+            merged.addAll(additions);
             return new Entry(id, name, animations, Collections.unmodifiableSet(merged));
         }
     }
@@ -59,13 +60,7 @@ public final class StyleCatalogue {
 
     public static synchronized void restore(PlayerPatch<?> patch, Entry entry) {
         scan(patch);
-        var existing = ENTRIES.get(entry.id());
-        if (existing == null) {
-            ENTRIES.put(entry.id(), entry);
-        } else {
-            for (var source : entry.sources()) existing = existing.withSource(source);
-            ENTRIES.put(entry.id(), existing);
-        }
+        ENTRIES.merge(entry.id(), entry, (existing, saved) -> existing.withSources(saved.sources()));
     }
 
     public static synchronized Entry observe(PlayerPatch<?> patch, ItemStack stack, CapabilityItem capability) {
@@ -90,8 +85,8 @@ public final class StyleCatalogue {
         for (var item : ForgeRegistries.ITEMS.getValues()) {
             var id = ForgeRegistries.ITEMS.getKey(item);
             if (id == null) continue;
-            var stack = new ItemStack(item);
             try {
+                var stack = new ItemStack(item);
                 var capability = EpicFightCapabilities.getItemStackCapability(stack);
                 if (!melee(capability)) continue;
                 add(capability, patch, id);
@@ -126,7 +121,8 @@ public final class StyleCatalogue {
         String id = idFor(animations);
         var existing = ENTRIES.get(id);
         if (existing != null) {
-            var merged = existing.withSource(source);
+            if (existing.sources().contains(source)) return existing;
+            var merged = existing.withSources(Set.of(source));
             ENTRIES.put(id, merged);
             return merged;
         }
