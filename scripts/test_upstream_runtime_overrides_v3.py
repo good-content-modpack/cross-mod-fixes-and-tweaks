@@ -68,6 +68,10 @@ class SuccessorControls(unittest.TestCase):
                 self.assertEqual(digest, m.sha(data), name)
         with self.assertRaises(m.Rejected):
             m.check_compat(m.read_file(COMPAT), m.load_spec()['required_compat'])
+        # The previous V3 plugin predates the reviewed Pretty Pipes, head and water wheel guards.
+        prior = dict(current['required_compat'], plugin_sha256='819aca05ae2b40242b8008b13915e24e55fbffc143ce1c7f7cc8e9cd79260e6a')
+        with self.assertRaises(m.Rejected):
+            m.check_compat(m.read_file(COMPAT), prior)
         wrong_plugin = dict(current['required_compat'], plugin_sha256=m.load_spec()['required_compat']['plugin_sha256'])
         with self.assertRaises(m.Rejected):
             m.check_compat(m.read_file(COMPAT), wrong_plugin)

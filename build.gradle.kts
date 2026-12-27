@@ -466,6 +466,7 @@ dependencies {
     compileOnly(fg.deobf("curse.maven:yungs-better-caves-340583:10245873"))
     compileOnly(fg.deobf("curse.maven:fallout-wastelands-431248:7127023"))
     compileOnly(fg.deobf("curse.maven:untamed-wilds-au-naturel-1399279:7441092"))
+    testRuntimeOnly(fg.deobf("curse.maven:untamed-wilds-au-naturel-1399279:7441092"))
     compileOnly(fg.deobf("curse.maven:the-twilight-forest-227639:5468648"))
     compileOnly(fg.deobf("curse.maven:explosion-overhaul-a-new-level-of-destruction-1296203:7659431"))
     compileOnly(fg.deobf("curse.maven:valkyrien-skies-258371:7906689"))
