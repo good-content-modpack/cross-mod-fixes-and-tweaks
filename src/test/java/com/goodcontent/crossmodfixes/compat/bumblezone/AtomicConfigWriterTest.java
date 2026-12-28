@@ -99,9 +99,61 @@ final class AtomicConfigWriterTest {
         var writer = new AtomicConfigWriter(TomlFormat.instance().createWriter(), path);
         assertThrows(IllegalArgumentException.class, () -> writer.write(Config.inMemory(), path, WritingMode.APPEND));
         assertThrows(IllegalArgumentException.class, () -> writer.write(Config.inMemory(), other, WritingMode.REPLACE));
-        Path link = root.resolve("link.toml"); Files.createSymbolicLink(link, path);
-        assertThrows(IllegalArgumentException.class, () -> new AtomicConfigWriter(TomlFormat.instance().createWriter(), link));
         assertEquals(OLD, Files.readString(path)); assertEquals(OLD, Files.readString(other));
+    }
+    @Test void rejectsSymlinkWhenFileSystemSupportsCreation(@TempDir Path root) throws Exception {
+        Path path = seeded(root, "target.toml"), link = root.resolve("link.toml");
+        try {
+            Files.createSymbolicLink(link, path);
+        } catch (UnsupportedOperationException unsupported) {
+            org.junit.jupiter.api.Assumptions.assumeTrue(false, "Filesystem has no symlink support");
+        } catch (java.nio.file.FileSystemException denied) {
+            if (!System.getProperty("os.name").startsWith("Windows")) throw denied;
+            org.junit.jupiter.api.Assumptions.assumeTrue(false, "Windows user could not create test symlink: " + denied.getReason());
+        }
+        assertThrows(IllegalArgumentException.class, () -> new AtomicConfigWriter(TomlFormat.instance().createWriter(), link));
+        assertEquals(OLD, Files.readString(path));
+    }
+    @Test void notificationFailureReportsPublishedTargetRatherThanNonexistentTemp(@TempDir Path root) throws Exception {
+        Path path = seeded(root, "notification.toml");
+        Config config = Config.inMemory(); config.set("changed", 7);
+        var writer = new AtomicConfigWriter(TomlFormat.instance().createWriter(), path,
+                ignored -> { throw new java.io.IOException("mock watcher metadata failure"); });
+        var err = assertThrows(WritingException.class, () -> writer.write(config, path, WritingMode.REPLACE));
+        assertTrue(err.getMessage().contains("published at " + path) && err.getMessage().contains("reload state unknown"));
+        assertEquals(7, read(path).<Integer>get("changed"));
+    }
+    @Test void temporaryInodeMustMatchTargetOwnerGroupAndModeBeforePublication() throws Exception {
+        java.nio.file.attribute.UserPrincipal owner = () -> "operator";
+        java.nio.file.attribute.UserPrincipal service = () -> "server";
+        java.nio.file.attribute.GroupPrincipal originalGroup = () -> "admin-group";
+        java.nio.file.attribute.GroupPrincipal tempGroup = () -> "server-group";
+        var expected = java.nio.file.attribute.PosixFilePermissions.fromString("rw-rw----");
+        var mode = new java.util.concurrent.atomic.AtomicReference<>(java.nio.file.attribute.PosixFilePermissions.fromString("rw-------"));
+        var currentGroup = new java.util.concurrent.atomic.AtomicReference<>(tempGroup);
+        var currentOwner = new java.util.concurrent.atomic.AtomicReference<>(service);
+        var staging = (java.nio.file.attribute.PosixFileAttributeView) java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),
+                new Class<?>[]{java.nio.file.attribute.PosixFileAttributeView.class}, (proxy, method, args) -> switch (method.getName()) {
+                    case "readAttributes" -> attrs(currentOwner.get(), currentGroup.get(), mode.get());
+                    case "setGroup" -> { currentGroup.set((java.nio.file.attribute.GroupPrincipal) args[0]); yield null; }
+                    case "setOwner" -> { currentOwner.set((java.nio.file.attribute.UserPrincipal) args[0]); yield null; }
+                    case "setPermissions" -> { if (args[0].equals(expected)) mode.set(expected); yield null; }
+                    default -> throw new AssertionError(method);
+                });
+        AtomicConfigWriter.retainAccess(attrs(owner, originalGroup, expected), staging);
+        assertSame(owner, currentOwner.get());
+        assertSame(originalGroup, currentGroup.get());
+        assertEquals(expected, mode.get());
+    }
+    private java.nio.file.attribute.PosixFileAttributes attrs(java.nio.file.attribute.UserPrincipal owner,
+            java.nio.file.attribute.GroupPrincipal group, java.util.Set<java.nio.file.attribute.PosixFilePermission> mode) {
+        return (java.nio.file.attribute.PosixFileAttributes) java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),
+                new Class<?>[]{java.nio.file.attribute.PosixFileAttributes.class}, (proxy, method, args) -> switch (method.getName()) {
+                    case "owner" -> owner;
+                    case "group" -> group;
+                    case "permissions" -> mode;
+                    default -> throw new AssertionError(method);
+                });
     }
     @Test void firstRunReaderCreatesDefaultsBeforeAtomicReplacement(@TempDir Path root) throws Exception {
         Path path = root.resolve("general.toml");
@@ -141,7 +193,13 @@ final class AtomicConfigWriterTest {
                     } catch (Exception e) { throw new IllegalStateException(e); }
                     var builder = CommentedFileConfig.builder(path).sync().preserveInsertionOrder();
                     if (autosave) builder.autosave();
-                    var file = (CommentedFileConfig) builder.build(); file.load(); return file;
+                    var file = (CommentedFileConfig) builder.build();
+                    assertSame(TomlFormat.instance(), com.electronwill.nightconfig.core.file.FormatDetector.detectByName("later.toml"));
+                    try (var other = CommentedFileConfig.builder(root.resolve("later.toml")).sync().build()) {
+                        other.load();
+                        other.set("independent", true); other.save();
+                    }
+                    file.load(); return file;
                 });
                 try (var file = built.file()) {
                     assertNotNull(built.writer());

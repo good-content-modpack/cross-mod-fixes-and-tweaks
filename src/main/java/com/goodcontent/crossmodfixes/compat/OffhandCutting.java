@@ -6,6 +6,10 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.function.Supplier;
+import java.util.function.Function;
+import java.util.function.Predicate;
+import java.util.Objects;
+import java.util.stream.Stream;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -95,11 +99,20 @@ public final class OffhandCutting {
     private static Cut find(Player player, ItemStack tool, RecipeWrapper board) {
         Cut fd = ModList.get().isLoaded("farmersdelight") ? Farmers.find(player, tool, board) : null;
         if (!tool.is(KNIVES) || !ModList.get().isLoaded("kaleidoscope_cookery") || Cookery.TYPE == null) return fd;
-        var recipe = player.level().getRecipeManager().getAllRecipesFor(Cookery.TYPE).stream()
-                .filter(r -> r.matches(board, player.level()))
-                .min(Comparator.comparing(Recipe::getId)).orElse(null);
-        if (recipe == null || fd != null && fd.recipe().getId().compareTo(recipe.getId()) <= 0) return fd;
-        return chopping(player, tool, recipe);
+        var matches = player.level().getRecipeManager().getAllRecipesFor(Cookery.TYPE).stream()
+                .filter(r -> r.matches(board, player.level()));
+        return firstValid(matches, Recipe::getId, fd == null ? null : fd.recipe().getId(), fd,
+                recipe -> chopping(player, tool, recipe));
+    }
+
+    static <R, C> C firstValid(Stream<R> candidates, Function<R, ResourceLocation> id, ResourceLocation fallbackId,
+                               C fallback, Function<R, C> validate) {
+        return candidates.filter(r -> fallbackId == null || id.apply(r).compareTo(fallbackId) < 0)
+                .sorted(Comparator.comparing(id)).map(validate).filter(Objects::nonNull).findFirst().orElse(fallback);
+    }
+
+    static <T> boolean validFixedResults(List<T> results, Predicate<T> usable) {
+        return results != null && results.stream().allMatch(Objects::nonNull) && results.stream().anyMatch(usable);
     }
 
     // KC 1.7 creates a RecipeType.simple singleton without registering it in RECIPE_TYPE.
@@ -124,9 +137,12 @@ public final class OffhandCutting {
     @SuppressWarnings("unchecked")
     private static Cut chopping(Player player, ItemStack tool, Recipe<RecipeWrapper> recipe) {
         try {
-            List<ItemStack> results = (List<ItemStack>) recipe.getClass().getMethod("getResults").invoke(recipe);
-            int cuts = (int) recipe.getClass().getMethod("getCutCount").invoke(recipe);
-            if (results.isEmpty() || cuts < 1 || cuts > 1024) return null;
+            Object raw = recipe.getClass().getMethod("getResults").invoke(recipe);
+            Object cutCount = recipe.getClass().getMethod("getCutCount").invoke(recipe);
+            if (!(raw instanceof List<?> entries) || !entries.stream().allMatch(ItemStack.class::isInstance)
+                    || !(cutCount instanceof Integer cuts) || cuts < 1 || cuts > 1024) return null;
+            List<ItemStack> results = (List<ItemStack>) entries;
+            if (!validFixedResults(results, stack -> !stack.isEmpty())) return null;
             var quick = BuiltInRegistries.ENCHANTMENT.get(QUICK_KNIFE);
             int level = quick == null ? 0 : Math.min(quick.getMaxLevel(), Math.max(0, tool.getEnchantmentLevel(quick)));
             // Each stroke advances 2^level stages. KC also rolls wear on the collection click.

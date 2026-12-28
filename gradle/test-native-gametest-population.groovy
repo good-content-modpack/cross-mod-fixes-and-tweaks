@@ -3,13 +3,13 @@ Closure count = new GroovyShell().evaluate(new File('gradle/native-gametest-popu
 def defaultProfile = [backpackWithoutCurios: false, colonyWithoutBees: false, spoilageWithoutHeat: false,
                       withRegistrateFixture: false, withNativeForgeApiFixture: false,
                       withMigratedRegressionFixture: false, withTconCombatFirstFixture: false]
-assert count(defaultProfile) == 90
-assert count(defaultProfile + [backpackWithoutCurios: true]) == 87
-assert count(defaultProfile + [colonyWithoutBees: true]) == 89
-assert count(defaultProfile + [backpackWithoutCurios: true, colonyWithoutBees: true]) == 86
-assert count(defaultProfile + [spoilageWithoutHeat: true]) == 90
+assert count(defaultProfile) == 91
+assert count(defaultProfile + [backpackWithoutCurios: true]) == 88
+assert count(defaultProfile + [colonyWithoutBees: true]) == 90
+assert count(defaultProfile + [backpackWithoutCurios: true, colonyWithoutBees: true]) == 87
+assert count(defaultProfile + [spoilageWithoutHeat: true]) == 91
 assert count(defaultProfile + [withRegistrateFixture: true, withNativeForgeApiFixture: true,
-                               withMigratedRegressionFixture: true, withTconCombatFirstFixture: true]) == 100
+                               withMigratedRegressionFixture: true, withTconCombatFirstFixture: true]) == 101
 for (Map invalid : [defaultProfile.findAll { key, value -> key != 'backpackWithoutCurios' },
                     defaultProfile + [backpackWithoutCurios: 'ture'], defaultProfile + [extra: false]]) {
     boolean rejected = false

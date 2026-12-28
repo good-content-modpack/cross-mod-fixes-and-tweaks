@@ -59,7 +59,7 @@ public abstract class TFTHIncubatorSpawnMixin {
         }
         if (!level.getBlockState(base).is(flesh)) {
             BlockPos below = base.below();
-            result.setReturnValue(!level.isOutsideBuildHeight(below) && level.getBlockState(below).is(flesh)
+            result.setReturnValue(BoundedIncubatorSpawnSearch.hasSpawnHeight(level, below) && level.getBlockState(below).is(flesh)
                 ? below : null);
             return;
         }
@@ -68,8 +68,8 @@ public abstract class TFTHIncubatorSpawnMixin {
         // most 100 columns; include the base read in this 32-read column budget.
         for (int i = 1; i < 32; i++) {
             BlockPos above = top.above();
-            if (level.isOutsideBuildHeight(above)) {
-                result.setReturnValue(top);
+            if (!BoundedIncubatorSpawnSearch.hasSpawnHeight(level, top)) {
+                result.setReturnValue(null);
                 return;
             }
             if (!level.getBlockState(above).is(flesh)) {

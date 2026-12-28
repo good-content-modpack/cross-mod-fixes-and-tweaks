@@ -19,17 +19,20 @@ class StyleInventoryPolicyTest {
                 "net.minecraft.client.gui.screens.inventory.ContainerScreen", "net.p3pp3rf1y.sophisticatedbackpacks.client.gui.BackpackScreen"})
             assertFalse(StyleInventoryPolicy.accepts(false, type, true));
     }
-    @Test void placementTracksNativeOriginAndStaysAboveFrame() {
+    @Test void placementTracksNativeOriginAndUsesMinimumWhenClearanceCannotFit() {
         assertEquals(148, StyleInventoryPolicy.buttonX(100));
         assertEquals(48, StyleInventoryPolicy.buttonX(0));
         assertEquals(60, StyleInventoryPolicy.buttonY(80));
-        assertEquals(2, StyleInventoryPolicy.buttonY(10));
+        assertEquals(2, StyleInventoryPolicy.buttonY(10)); // Intentional clamp, not clearance.
+        assertEquals(20, StyleInventoryPolicy.buttonY(20) + 18);
+        assertTrue(StyleInventoryPolicy.buttonY(19) + 18 > 19);
         String source;
         try {
             source = Files.readString(Path.of("src/main/java/com/goodcontent/crossmodfixes/compat/epicfight/StyleInventoryEntry.java"));
         } catch (java.io.IOException error) { throw new AssertionError(error); }
         assertTrue(source.contains("screen.getGuiLeft()"));
         assertTrue(source.contains("screen.getGuiTop()"));
+        assertTrue(source.contains("ScreenEvent.Render.Pre") && source.contains("ScreenEvent.MouseButtonPressed.Pre"));
         assertFalse(source.contains("screen.width - 176"));
         assertEquals(1, source.split("event.addListener", -1).length - 1);
         assertTrue(source.contains("new StyleScreen()"));

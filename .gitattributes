@@ -1,3 +1,5 @@
 # Hash-pinned native fixture copies retain the canonical files' final blank lines.
 gradle/native-default-configs/config/adpother-common.toml whitespace=-blank-at-eof
 gradle/native-default-configs/config/forgeendertech-common.toml whitespace=-blank-at-eof
+# The native Forge API witness independently checks these exact bytes.
+src/nativeForgeApiFixture/resources/data/cross_mod_fixes/native_forge_api/probe.json text eol=lf

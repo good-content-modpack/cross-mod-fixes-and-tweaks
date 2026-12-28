@@ -1,29 +1,20 @@
 package com.goodcontent.crossmodfixes.mixin.dynamictrees;
 
+import com.ferreusveritas.dynamictrees.compat.season.NormalSeasonManager;
+import com.goodcontent.crossmodfixes.compat.DynamicTreesSeasonContexts;
 import com.goodcontent.crossmodfixes.config.BcFixesConfig;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import net.minecraft.resources.ResourceLocation;
-import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Mutable;
-import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+@Pseudo
 @Mixin(targets = "com.ferreusveritas.dynamictrees.compat.season.NormalSeasonManager", remap = false)
 public abstract class NormalSeasonManagerMixin {
-    @Mutable
-    @Final
-    @Shadow(remap = false)
-    private Map<ResourceLocation, Object> seasonContextMap;
-
-    @Inject(method = "<init>*", at = @At("RETURN"), remap = false)
+    @Inject(method = "<init>*", at = @At("RETURN"), remap = false, require = 0)
     private void cross_mod_fixes$useConcurrentSeasonContextMap(final CallbackInfo ci) {
-        if (!BcFixesConfig.dynamicTreesSeasonContextConcurrentMap()) {
-            return;
-        }
-        this.seasonContextMap = new ConcurrentHashMap<>(this.seasonContextMap);
+        DynamicTreesSeasonContexts.install(this, NormalSeasonManager.class,
+                BcFixesConfig.dynamicTreesSeasonContextConcurrentMap());
     }
 }

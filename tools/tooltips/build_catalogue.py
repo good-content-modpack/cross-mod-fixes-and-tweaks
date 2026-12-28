@@ -7,13 +7,14 @@ on these development paths. Native registry coverage must be checked separately.
 """
 import json, re, zipfile
 from pathlib import Path
-from catalogue_inputs import require_catalogue_inputs
+from catalogue_inputs import combat_items, require_catalogue_inputs
 
 ROOT = Path(__file__).resolve().parents[2]
 CACHE = Path('/home/dev/.cache/bc/packwiz-downloads/mods')
 AUDIT = Path('/tmp/tcon-tooltip-audit')
 PACK = Path('/home/dev/good-content-modpack')
 jars, registrations, combat_input = require_catalogue_inputs(CACHE, AUDIT, PACK)
+items = combat_items(combat_input)
 modules, lang, evidence, descriptors = {}, {}, {}, {}
 # Only concrete data-driven definitions and actual modifier registrations are candidates.
 for path in jars:
@@ -144,10 +145,6 @@ for key, facts in overrides.items():
 for key, mods in modules.items():
     if mods and all(m.get('type') == 'tconstruct:stat_boost' for m in mods): descriptors[key] = []
 
-combat = json.loads(combat_input.read_text())
-items = combat['tools'] + combat['weapons']
-if len(items) != 44 or len({tool['item'] for tool in items}) != 44:
-    raise ValueError(f'Expected 44 distinct authored entries in {combat_input}')
 # All 44 entries are recorded for coverage, not mining classification. Innates come from the
 # resolved capability's item-only skill map, so this list never chooses a combat/mining policy.
 actions = {tool['item']: [] for tool in items}

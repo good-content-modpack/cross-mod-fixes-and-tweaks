@@ -114,6 +114,9 @@ public final class BetterContentMixinPlugin implements IMixinConfigPlugin {
             }
             return true;
         }
+        if (mixinClassName.endsWith(".thalassophobia.RiverWaterPlacementMixin")) {
+            return hasVersion(mods, "thalassophobia", "1.0.0") && hasMods(mods, "dynamicwaters");
+        }
         if (mixinClassName.endsWith(".c2me.StorageThreadPendingReadMixin")) {
             return hasVersion(mods, "c2me_rewrites_chunkio", "0.2.0+alpha.13");
         }
@@ -137,6 +140,9 @@ public final class BetterContentMixinPlugin implements IMixinConfigPlugin {
                 throw new IllegalStateException("Ingredient-first EMI integration requires pinned EMI 1.1.24+1.20.1+forge; revalidate native APIs");
             }
             return true;
+        }
+        if (mixinClassName.startsWith("com.goodcontent.crossmodfixes.mixin.tconstruct.PartBuilder")) {
+            return hasMods(mods, "tconstruct");
         }
         if (mixinClassName.equals("com.goodcontent.crossmodfixes.mixin.tconstruct.ArmoredSlimeCausalMixin")) {
             return hasMods(mods, "tconstruct");
@@ -172,7 +178,7 @@ public final class BetterContentMixinPlugin implements IMixinConfigPlugin {
             return hasVersion(mods, "fowlplay", "1.2.4");
         }
         if (mixinClassName.startsWith("com.goodcontent.crossmodfixes.mixin.forgeendertech.")) {
-            return hasVersion(mods, "forgeendertech", "11.1.12.0");
+            return supportsForgeEndertechReadiness(mods);
         }
         if (mixinClassName.endsWith(".sereneseasons.RandomUpdateHandlerMixin")) {
             return hasVersion(mods, "sereneseasons", "9.1.0.3");
@@ -181,8 +187,7 @@ public final class BetterContentMixinPlugin implements IMixinConfigPlugin {
             return hasVersion(mods, "bettergrass", "1.4.4+forge.1.20.1");
         }
         if (mixinClassName.equals("com.goodcontent.crossmodfixes.mixin.weather2.CoroUtilCompatibilityMixin")) {
-            return hasVersion(mods, "weather2", "1.20.1-2.8.3")
-                    && hasVersion(mods, "coroutil", "1.20.1-1.3.7");
+            return supportsSeasonalWeather2(mods);
         }
         if (mixinClassName.equals("com.goodcontent.crossmodfixes.mixin.weather2.WeatherUtilBlockMixin")
                 || mixinClassName.equals("com.goodcontent.crossmodfixes.mixin.weather2.CloudParticleRangeMixin")
@@ -375,6 +380,14 @@ public final class BetterContentMixinPlugin implements IMixinConfigPlugin {
             return hasVersion(mods, "tacz", "1.2.0-hotfix2");
         }
         return true;
+    }
+
+    public static boolean supportsForgeEndertechReadiness(final LoadingModList mods) {
+        return hasVersion(mods, "forgeendertech", "11.1.12.0");
+    }
+
+    public static boolean supportsSeasonalWeather2(final LoadingModList mods) {
+        return hasVersion(mods, "weather2", "1.20.1-2.8.3") && hasVersion(mods, "coroutil", "1.20.1-1.3.7");
     }
 
     public static boolean supportsPrettyPipesPneumatic(final LoadingModList mods) {

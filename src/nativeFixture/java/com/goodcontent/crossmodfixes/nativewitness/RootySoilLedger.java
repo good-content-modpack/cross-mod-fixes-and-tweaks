@@ -22,7 +22,7 @@ public final class RootySoilLedger {
         private List<Caller> callers = List.of();
         private SetArgs set;
         private Boolean setResult, returned;
-        private boolean finished;
+        private boolean finished, setCompleted;
         private Call(Generation generation) { this.generation = generation; }
     }
 
@@ -76,16 +76,25 @@ public final class RootySoilLedger {
     public synchronized Call setStart(SetArgs args) {
         Call call = current();
         if (call == null || call.warnings == 0) return null;
-        if (++call.sets != 1) doubleForward++;
+        if (++call.sets != 1) { doubleForward++; return null; }
         if (args == null || args.pos() == null) { missing++; return call; }
         call.set = new SetArgs(args.pos(), identifier(args.block()), args.stateId(), args.flags());
         return call;
     }
+    private boolean completeSet(Call call) {
+        if (call == null) return false;
+        if (call.finished || call != current() || call.sets == 0 || call.setCompleted) {
+            doubleForward++;
+            return false;
+        }
+        call.setCompleted = true;
+        return true;
+    }
     public synchronized void setReturn(Call call, boolean returned) {
-        if (call != null) call.setResult = returned;
+        if (completeSet(call)) call.setResult = returned;
     }
     public synchronized void setThrown(Call call, String exceptionClass) {
-        if (call != null) { call.exception = symbol(exceptionClass); exceptions++; }
+        if (completeSet(call)) { call.exception = symbol(exceptionClass); exceptions++; }
     }
     public synchronized void finish(Call call, Boolean returned, String exceptionClass) {
         if (call == null) {

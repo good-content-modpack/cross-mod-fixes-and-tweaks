@@ -2,6 +2,7 @@ package com.goodcontent.crossmodfixes.compat;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.block.Block;
 
 import java.util.Objects;
@@ -25,11 +26,16 @@ public final class BoundedIncubatorSpawnSearch {
     public static BlockPos find(BlockPos origin, int radius, ServerLevel level, Block flesh) {
         return find(origin, radius, new Random(level.random.nextLong()), new WorldProbe() {
             @Override public boolean loaded(BlockPos pos) {
-                return level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4) != null;
+                return !level.isOutsideBuildHeight(pos)
+                        && level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4) != null;
             }
             @Override public boolean flesh(BlockPos pos) { return level.getBlockState(pos).is(flesh); }
             @Override public boolean clear(BlockPos pos) { return level.isEmptyBlock(pos); }
         });
+    }
+
+    public static boolean hasSpawnHeight(LevelHeightAccessor level, BlockPos support) {
+        return !level.isOutsideBuildHeight(support) && !level.isOutsideBuildHeight(support.above());
     }
 
     public static BlockPos find(BlockPos origin, int radius, Random random, WorldProbe world) {

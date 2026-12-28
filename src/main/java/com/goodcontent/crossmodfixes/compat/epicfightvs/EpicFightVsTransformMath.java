@@ -38,6 +38,15 @@ public final class EpicFightVsTransformMath {
                 .add(epicEye);
     }
 
+    public record CameraAngles(float yaw, float pitch) {}
+
+    /** Invert Camera.setRotation's yaw sign and use the rendered forward vector. */
+    public static CameraAngles cameraAngles(double x, double y, double z, float verticalYaw) {
+        double horizontal = Math.hypot(x, z);
+        float yaw = horizontal < 1e-6 ? verticalYaw : (float) Math.toDegrees(Math.atan2(-x, z));
+        return new CameraAngles(yaw, (float) Math.toDegrees(Math.atan2(-y, horizontal)));
+    }
+
     public static Quaterniond cameraRotationToWorld(
             final Quaterniondc epicRotation,
             final Quaterniondc shipRotation

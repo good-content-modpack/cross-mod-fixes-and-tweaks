@@ -55,9 +55,19 @@ public final class LadderRunGameTests {
                 new BlockProcessingOptions(BlockProcessingDetail.NORMAL), ignored -> {}) == ProcessedBlockOperation.FALL,
                 "Isolated regolith was treated as a load-bearing root");
         place(test, root, Direction.UP, iron);
+        place(test, root.above(2), Direction.UP, Blocks.LADDER); // Weak-backed intermediate rung, open air above.
         world.removeBlock(wall,false); // Leave the weak regolith in place: it must not prop up the run.
         test.runAfterDelay(5, () -> {
-            for (int i=-1;i<=1;i++) test.assertTrue(world.getBlockState(root.above(i)).isAir(), "Detached rung survived at offset " + i);
+            for (int i : new int[]{-1, 0, 1, 3}) {
+                test.assertTrue(world.getBlockState(root.above(i)).isAir(), "Detached rung survived at offset " + i);
+            }
+            // A sturdy but zero-strength rung may be mounted itself without admitting an unbacked extension.
+            var stack = new ItemStack(Blocks.LADDER, 2);
+            var player = FakePlayerFactory.getMinecraft(world);
+            var hit = new BlockHitResult(Vec3.atCenterOf(root.above(2)).add(0, .5, 0), Direction.UP, root.above(2), false);
+            var rejected = ((BlockItem) stack.getItem()).place(new BlockPlaceContext(player, InteractionHand.MAIN_HAND, stack, hit));
+            test.assertTrue(!rejected.consumesAction() && stack.getCount() == 2 && world.getBlockState(root.above(3)).isAir(),
+                    "Weak-only extension must not place or consume inventory on the server");
             world.removeBlock(wall.above(2),false);
             test.assertTrue(world.getBlockState(root.above(2)).isAir(), "Last rung remained without any backing");
             test.succeed();

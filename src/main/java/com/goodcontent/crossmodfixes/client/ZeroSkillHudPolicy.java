@@ -16,6 +16,19 @@ import yesman.epicfight.skill.weaponinnate.WeaponInnateSkill;
 
 /** Hides skill widgets whose displayed numeric state would be zero. */
 public final class ZeroSkillHudPolicy {
+    // Only the inherited native PassiveSkill implementation is known to draw a deficit.
+    private static final ClassValue<Boolean> DEFICIT_RENDERER = new ClassValue<>() {
+        @Override protected Boolean computeValue(Class<?> type) {
+            try {
+                return type.getMethod("drawOnGui", yesman.epicfight.client.gui.BattleModeGui.class,
+                        SkillContainer.class, net.minecraft.client.gui.GuiGraphics.class,
+                        float.class, float.class, float.class).getDeclaringClass() == PassiveSkill.class;
+            } catch (ReflectiveOperationException | LinkageError | SecurityException unavailable) {
+                return false;
+            }
+        }
+    };
+
     private ZeroSkillHudPolicy() {
     }
 
@@ -40,7 +53,7 @@ public final class ZeroSkillHudPolicy {
             if (container.isActivated()) return roundedPositive(container.getRemainDuration() / 20.0F);
             return container.getStack() > 0 || container.getResource() > 0.0F;
         }
-        if (skill instanceof PassiveSkill) {
+        if (skill instanceof PassiveSkill && DEFICIT_RENDERER.get(skill.getClass())) {
             return roundedPositive(container.getMaxResource() - container.getResource());
         }
         return true;

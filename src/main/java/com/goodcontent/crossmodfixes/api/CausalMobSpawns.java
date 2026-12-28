@@ -29,14 +29,29 @@ public final class CausalMobSpawns {
     /** Wrap the real insertion result, not merely EntityJoinLevelEvent's preliminary admission. */
     public static boolean insert(Entity child, BooleanSupplier insertion) {
         Entity parent = actor();
-        if (parent == null || parent == child || !(child instanceof Mob mob) || child.level().isClientSide()) {
-            return insertion.getAsBoolean();
-        }
+        if (parent == null || parent == child || child.level().isClientSide()) return insertion.getAsBoolean();
+        // A projectile or other non-mob may synchronously produce join callbacks of its own.
+        // Preserve that causal boundary without publishing a non-mob admission event.
+        if (!(child instanceof Mob mob)) return as(child, insertion::getAsBoolean);
         MobOffspringAdmissionEvent event = new MobOffspringAdmissionEvent(parent, mob);
+        return completeInsertion(() -> !MinecraftForge.EVENT_BUS.post(event) && as(child, insertion::getAsBoolean), event);
+    }
+
+    static boolean completeInsertion(BooleanSupplier attempt, MobOffspringAdmissionEvent event) {
         boolean inserted = false;
+        Throwable primary = null;
         try {
-            if (!MinecraftForge.EVENT_BUS.post(event)) inserted = as(child, insertion::getAsBoolean);
+            inserted = attempt.getAsBoolean();
             return inserted;
-        } finally { event.complete(inserted); }
+        } catch (RuntimeException | Error failure) {
+            primary = failure;
+            throw failure;
+        } finally {
+            try { event.complete(inserted); }
+            catch (RuntimeException | Error completionFailure) {
+                if (primary == null) throw completionFailure;
+                if (completionFailure != primary) primary.addSuppressed(completionFailure);
+            }
+        }
     }
 }

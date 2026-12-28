@@ -21,13 +21,13 @@ public abstract class ChoppingProgressMixin {
     @Shadow @Final private Minecraft minecraft;
     @Shadow private float destroyProgress;
     @Unique private final ChoppingProgress bc$chips = new ChoppingProgress();
-    @Unique private net.minecraft.world.level.block.state.BlockState bc$material;
+    @Unique private net.minecraft.world.level.block.Block bc$material;
 
     @Inject(method = "startDestroyBlock(Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)Z",
             at = @At("HEAD"), require = 1, allow = 1)
     private void bc$newTarget(BlockPos pos, Direction face, CallbackInfoReturnable<Boolean> ci) {
         bc$chips.reset();
-        bc$material = minecraft.level == null ? null : minecraft.level.getBlockState(pos);
+        bc$material = minecraft.level == null ? null : minecraft.level.getBlockState(pos).getBlock();
     }
 
     @Inject(method = "stopDestroyBlock()V", at = @At("HEAD"), require = 1, allow = 1)
@@ -41,7 +41,7 @@ public abstract class ChoppingProgressMixin {
     private void bc$progress(BlockPos pos, Direction face, CallbackInfoReturnable<Boolean> ci) {
         if (minecraft.level == null) { bc$chips.reset(); return; }
         var state = minecraft.level.getBlockState(pos);
-        if (state != bc$material) {
+        if (state.getBlock() != bc$material) {
             bc$chips.reset();
             bc$material = null; // Wait for a fresh native start; do not charge old completion to new material.
             return;

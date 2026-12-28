@@ -15,6 +15,6 @@ public abstract class ForgeConfigSpecMixin {
             final CommentedConfig config,
             final CallbackInfoReturnable<Boolean> callback
     ) {
-        ComplicatedBeesConfigCompat.normalizeResearchBonus(config);
+        ComplicatedBeesConfigCompat.normalizeResearchBonus((ForgeConfigSpec) (Object) this, config);
     }
 }

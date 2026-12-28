@@ -27,10 +27,10 @@ public final class SleepTimelapseEventGameTests {
         final Recorder recorder = new Recorder();
         MinecraftForge.EVENT_BUS.register(recorder);
         try {
-            SleepThreadEpisodes.start(player);
-            SleepThreadEpisodes.start(player);
-            SleepThreadEpisodes.finish(player);
-            SleepThreadEpisodes.finish(player);
+            SleepThreadEpisodes.start(player, "first");
+            SleepThreadEpisodes.start(player, "first");
+            SleepThreadEpisodes.finish(player, "first");
+            SleepThreadEpisodes.finish(player, "first");
 
             helper.assertTrue(recorder.events.size() == 2,
                     "duplicate updates must publish one start and one finish");
@@ -49,13 +49,15 @@ public final class SleepTimelapseEventGameTests {
                             && started.respawnAngle() == finished.respawnAngle()
                             && started.respawnForced() == finished.respawnForced(),
                     "the respawn contract must remain stable across the timelapse");
-            SleepThreadEpisodes.start(player);
+            SleepThreadEpisodes.start(player, "second");
+            helper.assertTrue(!started.episodeId().equals(recorder.events.get(2).episodeId()),
+                    "distinct episodes in the same server tick need unique IDs");
             var persisted = player.getPersistentData().getCompound(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG);
             persisted.getCompound("BetterContentSleepThreadEpisode").remove("token");
             recorder.events.clear();
-            SleepThreadEpisodes.start(player);
-            SleepThreadEpisodes.start(player);
-            SleepThreadEpisodes.finish(player);
+            SleepThreadEpisodes.start(player, "second");
+            SleepThreadEpisodes.start(player, "second");
+            SleepThreadEpisodes.finish(player, "second");
             helper.assertTrue(recorder.events.size() == 2
                             && recorder.events.get(0).kind() == SleepTimelapseEvent.Kind.STARTED
                             && recorder.events.get(1).kind() == SleepTimelapseEvent.Kind.FINISHED

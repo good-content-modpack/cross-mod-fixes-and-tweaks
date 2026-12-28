@@ -108,8 +108,11 @@ public final class PrettyPipesPneumaticGameTests {
         var restored = (PressurizerBlockEntity) BlockEntity.loadStatic(tile.getBlockPos(), tile.getBlockState(), saved);
         helper.assertTrue(restored != null && air(restored).getAir() == 3300, "Native air NBT survives reload");
         var cap = tile.getCapability(PNCCapabilities.AIR_HANDLER_MACHINE_CAPABILITY);
+        var oldPipe = tile.getCapability(Registry.pipeConnectableCapability);
+        helper.assertTrue(oldPipe.isPresent(), "Native pipe capability exists before teardown");
         tile.invalidateCaps();
         helper.assertTrue(!cap.isPresent(), "Invalidate old air capability");
+        helper.assertTrue(!oldPipe.isPresent(), "Invalidate the original native pipe optional too");
         tile.reviveCaps();
         helper.assertTrue(tile.getCapability(PNCCapabilities.AIR_HANDLER_MACHINE_CAPABILITY).isPresent(), "Revive air capability");
         helper.assertTrue(tile.getCapability(Registry.pipeConnectableCapability).isPresent(), "Revive native pipe capability");
@@ -168,26 +171,33 @@ public final class PrettyPipesPneumaticGameTests {
         var player = FakePlayerFactory.getMinecraft(helper.getLevel());
         var first = new PressurizerContainer(Registry.pressurizerContainer, 1, player, tile.getBlockPos());
         var second = new PressurizerContainer(Registry.pressurizerContainer, 2, player, tile.getBlockPos());
-        int[] firstData = new int[2];
-        int[] secondData = new int[2];
+        var firstData = new PressurizerAirSnapshot();
+        var secondData = new PressurizerAirSnapshot();
         first.addSlotListener(listener(firstData));
         second.addSlotListener(listener(secondData));
         for (int value : new int[] {0, 2000, 32768, 70000, -1000}) {
             setAir(air(tile), value);
             first.broadcastChanges();
             second.broadcastChanges();
-            helper.assertTrue(PressurizerAirPolicy.combine(firstData[0], firstData[1]) == value, "Full signed air snapshot");
-            helper.assertTrue(PressurizerAirPolicy.combine(secondData[0], secondData[1]) == value, "Independent viewer snapshot");
+            helper.assertTrue(firstData.received() == value, "Full signed air snapshot");
+            helper.assertTrue(secondData.received() == value, "Independent viewer snapshot");
         }
         helper.assertTrue(first.slots.size() == 36 && second.slots.size() == 36, "Native player slots stay unchanged");
         setAir(air(tile), 0); // High values test the wire width only, not overpressure bypass.
         helper.succeed();
     }
 
-    private static ContainerListener listener(int[] data) {
+    private static ContainerListener listener(PressurizerAirSnapshot data) {
         return new ContainerListener() {
             @Override public void slotChanged(AbstractContainerMenu menu, int slot, ItemStack stack) {}
-            @Override public void dataChanged(AbstractContainerMenu menu, int index, int value) { data[index] = (short) value; }
+            @Override public void dataChanged(AbstractContainerMenu menu, int index, int value) {
+                switch (index) {
+                    case 0 -> data.receiveLow((short) value);
+                    case 1 -> data.receiveHigh((short) value);
+                    case 2 -> data.commit((short) value);
+                    default -> throw new AssertionError("Unexpected pressurizer data slot " + index);
+                }
+            }
         };
     }
 }

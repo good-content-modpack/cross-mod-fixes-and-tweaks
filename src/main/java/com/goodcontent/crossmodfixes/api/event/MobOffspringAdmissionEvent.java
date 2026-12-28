@@ -7,6 +7,7 @@ import net.minecraftforge.eventbus.api.Event;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Consumer;
 
 /** Causal, fresh insertion only. Completion is delivered once, including vetoes and exceptions. */
@@ -23,7 +24,7 @@ public final class MobOffspringAdmissionEvent extends Event {
 
     public void onCompletion(Consumer<Boolean> completion) {
         if (completed) throw new IllegalStateException("Offspring insertion has already completed");
-        completions.add(completion);
+        completions.add(Objects.requireNonNull(completion, "completion"));
     }
 
     public void complete(boolean inserted) {

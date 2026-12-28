@@ -8,6 +8,11 @@ import net.minecraft.world.entity.MobSpawnType;
 import org.junit.jupiter.api.Test;
 
 final class AmbientSurfaceSpawnControlTest {
+    @Test void fractionalHeightUsesTheOccupiedBlockForTheLegacyCeiling() {
+        assertTrue(AmbientSurfaceSpawnControl.legacyUndergroundBand(true, MobSpawnType.NATURAL, 62.5));
+        assertFalse(AmbientSurfaceSpawnControl.legacyUndergroundBand(true, MobSpawnType.NATURAL, 63));
+        assertFalse(AmbientSurfaceSpawnControl.legacyUndergroundBand(true, MobSpawnType.CHUNK_GENERATION, 62.5));
+    }
     @Test
     void deniesNaturalAndChunkGenerationMonstersThroughInclusiveSurfaceBand() {
         assertTrue(AmbientSurfaceSpawnControl.shouldDeny(

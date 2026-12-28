@@ -21,8 +21,9 @@ public final class RegistrateMixinPlugin implements IMixinConfigPlugin {
         } catch (IOException failure) { throw new IllegalStateException("Cannot inspect present Registrate ABI", failure); }
     }
     private static byte[] read(ClassLoader loader, String name) throws IOException {
-        try (InputStream input = loader.getResourceAsStream(name)) {
-            if (input == null) return null;
+        var location = loader.getResource(name);
+        if (location == null) return null;
+        try (InputStream input = location.openStream()) {
             byte[] bytes = input.readNBytes(2 * 1024 * 1024 + 1);
             if (bytes.length > 2 * 1024 * 1024) throw new IOException("Oversized Registrate class resource");
             return bytes;

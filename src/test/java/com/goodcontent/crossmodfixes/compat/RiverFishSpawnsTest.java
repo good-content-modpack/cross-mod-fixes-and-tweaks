@@ -16,9 +16,22 @@ class RiverFishSpawnsTest {
         var follow = new net.minecraft.world.entity.ai.attributes.AttributeInstance(attr, ignored -> {});
         RiverPredators.adjustFollowRange(follow);
         RiverPredators.adjustFollowRange(follow);
-        assertEquals(96, RiverPredators.RANGE);
-        assertEquals(96.0, follow.getValue());
+        assertEquals(25, RiverPredators.RANGE);
+        assertEquals(25.0, follow.getValue());
         assertEquals(25.0, follow.getBaseValue());
+        follow = new net.minecraft.world.entity.ai.attributes.AttributeInstance(attr, ignored -> {});
+        follow.setBaseValue(16);
+        RiverPredators.adjustFollowRange(follow);
+        RiverPredators.adjustFollowRange(follow);
+        assertEquals(25.0, follow.getValue());
+        assertEquals(16.0, follow.getBaseValue());
+    }
+
+    @Test void refillRespectsPlayerClearanceAndFollowRangeAfterSchoolScatter() {
+        assertFalse(RiverPredators.inRefillBand(24 * 24));
+        assertTrue(RiverPredators.inRefillBand(24.5 * 24.5));
+        assertTrue(RiverPredators.inRefillBand(25 * 25));
+        assertFalse(RiverPredators.inRefillBand(25 * 25 + 1));
     }
 
     @Test void refillChecksAreStaggeredEveryTenTicks() {

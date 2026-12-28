@@ -13,7 +13,9 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.Difficulty;
@@ -61,51 +63,64 @@ public final class TooltipClientSmoke {
     }
 
     private static final class SmokeScreen extends Screen {
-        private final List<ItemStack> fixtures = new ArrayList<>();
+        private record Fixture(String id, ItemStack stack, CompoundTag beforeFirstHover) {}
+        private final List<Fixture> fixtures;
         private final List<Map<String, Object>> report = new ArrayList<>();
         private int frame, index;
+        private TooltipFixtureReceipt capture;
         SmokeScreen() {
             super(Component.literal("TCon native hover smoke — not full pack acceptance"));
+            var stacks = new LinkedHashMap<String, ItemStack>();
             for (String id : List.of("tconstruct:sword", "tconstruct:pickaxe", "tconstruct:crossbow", "tconstruct:plate_chestplate", "tconstruct:travelers_shield", "tconstruct:arrow")) {
-                var item = BuiltInRegistries.ITEM.get(new ResourceLocation(id));
-                if (!(item instanceof IModifiable modifiable)) continue;
-                var stack = ToolBuildHandler.buildItemRandomMaterials(modifiable, RandomSource.create(12345));
-                if (!stack.isEmpty()) fixtures.add(stack);
+                stacks.put(id, requireStack(id, ToolBuildHandler.buildItemRandomMaterials(requireItem(id), RandomSource.create(12345))));
             }
-            if (!fixtures.isEmpty()) {
-                var broken = fixtures.get(0).copy();
-                broken.getOrCreateTag().putBoolean(ToolStack.TAG_BROKEN, true);
-                broken.setHoverName(Component.literal("Named broken sword"));
-                fixtures.add(broken);
-                var upgraded = ToolStack.copyFrom(fixtures.get(0));
-                upgraded.addModifier(new ModifierId("tconstruct", "stonebound"), 1);
-                upgraded.addModifier(new ModifierId("tconstruct", "necrotic"), 2);
-                upgraded.addModifier(new ModifierId("tconstruct", "jagged"), 1);
-                fixtures.add(upgraded.createStack());
-                var sign = (IModifiable)BuiltInRegistries.ITEM.get(new ResourceLocation("tconstruct", "battlesign"));
-                var combatOnly = ToolBuildHandler.buildToolRandomMaterials(sign, RandomSource.create(12345));
-                combatOnly.addModifier(new ModifierId("tconstruct", "jagged"), 1);
-                combatOnly.addModifier(new ModifierId("tconstruct", "fortune"), 1);
-                fixtures.add(combatOnly.createStack());
-                var unbreakable = ToolStack.copyFrom(fixtures.get(0));
-                unbreakable.addModifier(new ModifierId("tconstruct", "unbreakable"), 1);
-                fixtures.add(unbreakable.createStack());
-                var loaded = ToolStack.copyFrom(fixtures.get(2));
-                loaded.getPersistentData().put(new ResourceLocation("tconstruct", "crossbow_ammo"),
-                        new ItemStack(net.minecraft.world.item.Items.ARROW, 3).save(new net.minecraft.nbt.CompoundTag()));
-                fixtures.add(loaded.createStack());
-                var tank = ToolStack.copyFrom(fixtures.get(0));
-                tank.addModifier(new ModifierId("tconstruct", "tank"), 1);
-                slimeknights.tconstruct.library.tools.capability.fluid.ToolTankHelper.TANK_HELPER.setFluid(tank,
-                        new net.minecraftforge.fluids.FluidStack(net.minecraft.world.level.material.Fluids.WATER, 250));
-                fixtures.add(tank.createStack());
-                var iron = slimeknights.tconstruct.library.materials.definition.MaterialVariant.of(
-                        slimeknights.tconstruct.library.materials.MaterialRegistry.getMaterial(new slimeknights.tconstruct.library.materials.definition.MaterialId("tconstruct", "iron")));
-                for (String id : List.of("sword", "pickaxe")) {
-                    var ordinary = ToolBuildHandler.createSingleMaterial((IModifiable)BuiltInRegistries.ITEM.get(new ResourceLocation("tconstruct", id)), iron);
-                    if (!ordinary.isEmpty()) fixtures.add(ordinary);
-                }
+            var sword = stacks.get("tconstruct:sword");
+            var broken = sword.copy();
+            broken.getOrCreateTag().putBoolean(ToolStack.TAG_BROKEN, true);
+            broken.setHoverName(Component.literal("Named broken sword"));
+            stacks.put("broken_sword", broken);
+            var upgraded = ToolStack.copyFrom(sword);
+            upgraded.addModifier(new ModifierId("tconstruct", "stonebound"), 1);
+            upgraded.addModifier(new ModifierId("tconstruct", "necrotic"), 2);
+            upgraded.addModifier(new ModifierId("tconstruct", "jagged"), 1);
+            stacks.put("upgraded_sword", upgraded.createStack());
+            var combatOnly = ToolBuildHandler.buildToolRandomMaterials(requireItem("tconstruct:battlesign"), RandomSource.create(12345));
+            combatOnly.addModifier(new ModifierId("tconstruct", "jagged"), 1);
+            combatOnly.addModifier(new ModifierId("tconstruct", "fortune"), 1);
+            stacks.put("combat_battlesign", combatOnly.createStack());
+            var unbreakable = ToolStack.copyFrom(sword);
+            unbreakable.addModifier(new ModifierId("tconstruct", "unbreakable"), 1);
+            stacks.put("unbreakable_sword", unbreakable.createStack());
+            var loaded = ToolStack.copyFrom(stacks.get("tconstruct:crossbow"));
+            loaded.getPersistentData().put(new ResourceLocation("tconstruct", "crossbow_ammo"),
+                    new ItemStack(net.minecraft.world.item.Items.ARROW, 3).save(new CompoundTag()));
+            stacks.put("loaded_crossbow", loaded.createStack());
+            var tank = ToolStack.copyFrom(sword);
+            tank.addModifier(new ModifierId("tconstruct", "tank"), 1);
+            slimeknights.tconstruct.library.tools.capability.fluid.ToolTankHelper.TANK_HELPER.setFluid(tank,
+                    new net.minecraftforge.fluids.FluidStack(net.minecraft.world.level.material.Fluids.WATER, 250));
+            stacks.put("water_tank_sword", tank.createStack());
+            var iron = slimeknights.tconstruct.library.materials.definition.MaterialVariant.of(
+                    slimeknights.tconstruct.library.materials.MaterialRegistry.getMaterial(new slimeknights.tconstruct.library.materials.definition.MaterialId("tconstruct", "iron")));
+            for (String id : List.of("sword", "pickaxe")) {
+                stacks.put("iron_" + id, ToolBuildHandler.createSingleMaterial(requireItem("tconstruct:" + id), iron));
             }
+            // All fixture mutations are complete and the screen has never rendered any item yet.
+            fixtures = stacks.entrySet().stream().map(entry -> {
+                var stack = requireStack(entry.getKey(), entry.getValue());
+                return new Fixture(entry.getKey(), stack, stack.save(new CompoundTag()));
+            }).toList();
+        }
+
+        private static IModifiable requireItem(String id) {
+            var item = BuiltInRegistries.ITEM.get(new ResourceLocation(id));
+            if (!(item instanceof IModifiable modifiable)) throw new IllegalStateException("Missing modifiable fixture " + id);
+            return modifiable;
+        }
+
+        private static ItemStack requireStack(String id, ItemStack stack) {
+            if (stack.isEmpty()) throw new IllegalStateException("Could not build required fixture " + id);
+            return stack;
         }
         private static void assertNativeModifierNames(ItemStack stack, List<Component> rows) {
             var tool = ToolStack.copyFrom(stack);
@@ -118,7 +133,8 @@ public final class TooltipClientSmoke {
         }
         @Override public boolean isPauseScreen() { return false; }
         @Override public void tick() {
-            if (fixtures.isEmpty()) throw new IllegalStateException("No assembled native fixtures");
+            if (index >= fixtures.size() * 2) return;
+            var fixture = fixtures.get(index % fixtures.size());
             frame++;
             if (frame == 1) {
                 minecraft.options.guiScale().set(index < fixtures.size() ? 2 : 3);
@@ -126,8 +142,7 @@ public final class TooltipClientSmoke {
                 minecraft.resizeDisplay();
             }
             if (frame == 40) {
-                var stack = fixtures.get(index % fixtures.size());
-                var before = stack.save(new net.minecraft.nbt.CompoundTag());
+                var stack = fixture.stack();
                 var normal = stack.getTooltipLines(minecraft.player, TooltipFlag.NORMAL);
                 var advanced = stack.getTooltipLines(minecraft.player, TooltipFlag.ADVANCED);
                 assertNativeModifierNames(stack, normal);
@@ -142,23 +157,35 @@ public final class TooltipClientSmoke {
                 minecraft.player.removeEffect(net.minecraft.world.effect.MobEffects.DAMAGE_BOOST);
                 var indexed = java.util.concurrent.CompletableFuture.supplyAsync(() -> stack.getTooltipLines(null, TooltipFlag.ADVANCED)).join();
                 assertNativeModifierNames(stack, indexed);
-                if (!before.equals(stack.save(new net.minecraft.nbt.CompoundTag()))) throw new IllegalStateException("Hover changed NBT");
+                TooltipFixtureReceipt.requireUnchanged(fixture.beforeFirstHover(), stack.save(new CompoundTag()), fixture.id());
                 var row = new LinkedHashMap<String, Object>();
+                row.put("fixture", fixture.id());
                 row.put("item", BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
                 row.put("gui_scale", minecraft.options.guiScale().get());
                 row.put("rows", normal.stream().map(Component::getString).toList());
                 row.put("rendered_lines_at_300", normal.stream().mapToInt(c -> font.split(c, Math.min(300, width - 24)).size()).sum());
                 row.put("nbt_unchanged", true);
                 row.put("native_modifier_names_checked", true);
+                String name = "tooltip-smoke-" + index + ".png";
+                row.put("capture", name);
                 report.add(row);
-                Screenshot.grab(minecraft.gameDirectory, "tooltip-smoke-" + index + ".png", minecraft.getMainRenderTarget(), message -> {});
+                var pending = new TooltipFixtureReceipt(minecraft.gameDirectory.toPath().resolve("screenshots").resolve(name), frame);
+                capture = pending;
+                Screenshot.grab(minecraft.gameDirectory, name, minecraft.getMainRenderTarget(), message -> {
+                    boolean success = message != null && message.getContents() instanceof TranslatableContents translated
+                            && translated.getKey().equals("screenshot.success");
+                    pending.complete(success, String.valueOf(message));
+                });
             }
-            if (frame > 80) {
+            if (frame > 80 && capture.ready(frame)) {
+                TooltipFixtureReceipt.requireUnchanged(fixture.beforeFirstHover(), fixture.stack().save(new CompoundTag()), fixture.id());
+                capture = null;
                 frame = 0;
                 if (++index >= fixtures.size() * 2) {
                     try {
                         Files.writeString(Path.of(minecraft.gameDirectory.toString(), "tooltip-smoke.json"),
-                                new GsonBuilder().setPrettyPrinting().create().toJson(Map.of("scope", "Native generic-hover smoke only; inventory, EMI screens, physical keys and benches NOT VERIFIED", "fixtures", report)));
+                                new GsonBuilder().setPrettyPrinting().create().toJson(Map.of("scope", "Native generic-hover smoke only; inventory, EMI screens, physical keys and benches NOT VERIFIED", "fixtures", report)),
+                                java.nio.file.StandardOpenOption.CREATE_NEW);
                     } catch (java.io.IOException e) { throw new IllegalStateException(e); }
                     minecraft.stop();
                 }
@@ -168,7 +195,8 @@ public final class TooltipClientSmoke {
             renderBackground(graphics);
             graphics.drawString(font, title, 12, 12, 0xFFFFFF);
             graphics.drawString(font, "Fixture " + (index + 1) + " / " + (fixtures.size() * 2), 12, 26, 0xAAAAAA);
-            var stack = fixtures.get(index % fixtures.size());
+            if (index >= fixtures.size() * 2) return;
+            var stack = fixtures.get(index % fixtures.size()).stack();
             graphics.renderItem(stack, 30, 65);
             graphics.renderTooltip(font, stack, 52, 65);
         }

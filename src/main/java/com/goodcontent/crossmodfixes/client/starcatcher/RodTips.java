@@ -133,7 +133,8 @@ public final class RodTips {
         void capture(P player, R rod, Matrix4fc modelView) {
             var tip = modelTip(modelView);
             inverseView.transformPosition(tip);
-            current.put(player, new Tip<>(rod, camera.add(tip.x, tip.y, tip.z)));
+            // A bad current capture must not publish NaN or reuse an unrelated prior pose.
+            current.put(player, new Tip<>(rod, tip.isFinite() ? camera.add(tip.x, tip.y, tip.z) : null));
         }
 
         Vec3 lookup(P player, R rod) {

@@ -50,7 +50,7 @@ public class CombatMiningBoundaryTest {
             }
             assertTrue(foundContains);
         }
-        try (var z = new ZipFile(Path.of("build/libs/cross-mod-fixes-and-tweaks-0.1.9.jar").toFile())) {
+        try (var z = StagedRuntimeArtifact.open()) {
             var adapter = read(z, "com/goodcontent/crossmodfixes/client/CombatMiningRouting.class");
             var current = adapter.methods.stream().filter(m -> m.name.equals("current")).findFirst().orElseThrow();
             boolean usesSharedPolicy = false;

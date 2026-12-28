@@ -4,12 +4,12 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import os
 from pathlib import Path
 import struct
 import sys
 from types import ModuleType
 import zlib
+from qualification_bundle import ensure_originals, publish_fresh_files
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = ROOT / 'src/upstreamRuntime/startup-overrides-v1.json'
@@ -43,6 +43,7 @@ class ClassFile:
         self.minor, self.major = self.u2(), self.u2()
         require(45 <= self.major <= 65, 'class version')
         self.cp, self.utf_locations, self.references = {}, {}, []
+        self.annotation_strings, self.annotations = [], []
         count, index = self.u2(), 1
         while index < count:
             tag = self.u1()
@@ -78,7 +79,6 @@ class ClassFile:
         for _ in range(self.u2()):
             self.u2(); name, descriptor = self.u2(), self.u2()
             self.references.extend((name, descriptor)); self.attributes()
-        self.annotation_strings, self.annotations = [], []
         self.attributes(class_level=True)
         require(self.pos == len(data), 'trailing class bytes')
 
@@ -98,9 +98,19 @@ class ClassFile:
         for _ in range(self.u2()):
             name = self.utf(self.u2()); size = self.u4(); end = self.pos + size
             require(end <= len(self.data), 'attribute extent')
-            if class_level and name == 'RuntimeVisibleAnnotations':
-                for _ in range(self.u2()): self.annotations.append(self.annotation())
+            if name in ('RuntimeVisibleAnnotations', 'RuntimeInvisibleAnnotations'):
+                for _ in range(self.u2()):
+                    annotation = self.annotation()
+                    if class_level and name == 'RuntimeVisibleAnnotations':
+                        self.annotations.append(annotation)
                 require(self.pos == end, 'annotation attribute extent')
+            elif name in ('RuntimeVisibleParameterAnnotations', 'RuntimeInvisibleParameterAnnotations'):
+                for _ in range(self.u1()):
+                    for _ in range(self.u2()): self.annotation()
+                require(self.pos == end, 'parameter annotation attribute extent')
+            elif name == 'AnnotationDefault':
+                self.element()
+                require(self.pos == end, 'annotation default attribute extent')
             else:
                 self.take(size)
 
@@ -148,7 +158,11 @@ def patch_class(data, contract):
 
 
 def load_spec(path=SPEC):
-    spec = parse_json(read_file(path, legacy.MAX_JSON))
+    return parse_spec(read_file(path, legacy.MAX_JSON))
+
+
+def parse_spec(data):
+    spec = parse_json(data)
     require(set(spec) == {'schema', 'revision', 'legacy_builder_sha256', 'artifact', 'citadel', 'patch', 'scope'}, 'spec fields')
     require(spec['schema'] == 'bc.upstream_startup_runtime_overrides.v1' and spec['revision'] == 'bc-startup.1', 'spec identity')
     require(spec['legacy_builder_sha256'] == LEGACY_SHA, 'legacy helper pin')
@@ -169,7 +183,8 @@ def build(inputs, output, spec_path=SPEC):
     inputs, output = legacy.regular_path(inputs), legacy.regular_path(output)
     require(inputs.is_dir() and not output.exists() and output.parent.is_dir(), 'existing originals/fresh output required')
     require(inputs != output and inputs not in output.parents and output not in inputs.parents, 'disjoint trees required')
-    spec = load_spec(spec_path); artifact, citadel, patch = spec['artifact'], spec['citadel'], spec['patch']
+    spec_data = read_file(spec_path, legacy.MAX_JSON)
+    spec = parse_spec(spec_data); artifact, citadel, patch = spec['artifact'], spec['citadel'], spec['patch']
     originals = {}
     for item in (artifact, citadel):
         body = read_file(inputs / item['input']); legacy.digest_matches(body, item['sha256']); legacy.digest_matches(body, item['sha1'], 'sha1')
@@ -193,42 +208,43 @@ def build(inputs, output, spec_path=SPEC):
            'after_class_inventory_sha256': sha(legacy.encode_json(after_classes)),
            'license': artifact['license'], 'redistribution': artifact['redistribution']}
     receipt = {'schema': 'bc.upstream_startup_runtime_receipt.v1', 'revision': spec['revision'],
-               'spec_sha256': sha(read_file(spec_path, legacy.MAX_JSON)), 'builder_sha256': sha(read_file(__file__)),
+               'spec_sha256': sha(spec_data), 'builder_sha256': sha(read_file(__file__)),
                'legacy_builder_sha256': LEGACY_SHA, 'python': sys.version.split()[0], 'zlib': zlib.ZLIB_RUNTIME_VERSION,
                'citadel_abi': {'input': citadel['input'], 'sha256': citadel['sha256'], 'class_sha256': sha(abi),
                                'field_names': fields, 'dataMap_present': False}, 'artifacts': [row],
                'runtime_acceptance': 'NOT_EVALUATED', 'publication': 'NOT_AUTHORIZED_BY_THIS_RECEIPT'}
-    output.mkdir()
-    for name, body in ((artifact['output'], corrected), ('receipt.json', legacy.encode_json(receipt))):
-        fd = os.open(output / name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644)
-        with os.fdopen(fd, 'wb') as stream: stream.write(body); stream.flush(); os.fsync(stream.fileno())
+    publish_fresh_files(output, [(artifact['output'], corrected), ('receipt.json', legacy.encode_json(receipt))])
     return receipt
 
 
-def fetch_originals(directory, spec_path=SPEC):
+def fetch_originals(directory, spec_path=SPEC, *, reuse=False, offline=False):
     from urllib.request import Request
     from pinned_https import open_pinned_https, valid_origin
     directory = legacy.regular_path(directory)
-    require(not directory.exists() and directory.parent.is_dir(), 'fresh original directory required')
-    spec = load_spec(spec_path); directory.mkdir()
-    for item in (spec['artifact'], spec['citadel']):
+    require(reuse or not directory.exists(), 'fresh fetch directory required')
+    spec = load_spec(spec_path)
+    def download(item):
+        require(not offline, 'offline startup qualification needs cached original: ' + item['input'])
         request = Request(item['url'], headers={'User-Agent': 'BetterContent-local-pinned-startup/1'})
         with open_pinned_https(request, timeout=20) as response:
             require(valid_origin(response.geturl()), 'unreviewed redirect')
             data = response.read(legacy.MAX_ARCHIVE + 1)
-        legacy.digest_matches(data, item['sha256']); legacy.digest_matches(data, item['sha1'], 'sha1')
-        fd = os.open(directory / item['input'], os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644)
-        with os.fdopen(fd, 'wb') as stream: stream.write(data); stream.flush(); os.fsync(stream.fileno())
+        require(len(data) <= legacy.MAX_ARCHIVE, 'download size limit')
+        return data
+    return ensure_originals(directory, (spec['artifact'], spec['citadel']), download, read_file, legacy.digest_matches)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--inputs', type=Path); parser.add_argument('--output', type=Path)
-    parser.add_argument('--fetch-originals', type=Path)
+    fetch = parser.add_mutually_exclusive_group()
+    fetch.add_argument('--fetch-originals', type=Path); fetch.add_argument('--ensure-originals', type=Path)
+    parser.add_argument('--offline', action='store_true')
     args = parser.parse_args()
-    if args.fetch_originals:
+    cache_path = args.fetch_originals or args.ensure_originals
+    if cache_path:
         if args.inputs or args.output: parser.error('fetch is separate from offline build')
-        fetch_originals(args.fetch_originals)
+        fetch_originals(cache_path, reuse=bool(args.ensure_originals), offline=args.offline)
     else:
         if not args.inputs or not args.output: parser.error('--inputs and --output required')
         print(json.dumps(build(args.inputs, args.output), sort_keys=True))

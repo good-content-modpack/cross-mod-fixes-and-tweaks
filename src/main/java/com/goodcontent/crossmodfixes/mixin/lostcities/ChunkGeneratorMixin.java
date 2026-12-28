@@ -11,22 +11,19 @@ import org.spongepowered.asm.mixin.Mixin;
 
 @Mixin(ChunkGenerator.class)
 public abstract class ChunkGeneratorMixin {
-    @WrapMethod(method = "m_213609_")
+    @WrapMethod(method = {"applyBiomeDecoration", "m_213609_"}, remap = false, require = 1, allow = 1)
     private void cross_mod_fixes$serializeLostCityBiomeDecoration(
             final WorldGenLevel level,
             final ChunkAccess chunk,
             final StructureManager structureManager,
             final Operation<Void> original) {
-        if (LostCitiesC2meDhSerialization.shouldSkipGeneration(level)) {
-            return;
-        }
-
-        if (!LostCitiesC2meDhSerialization.shouldSerialize(level)) {
-            original.call(level, chunk, structureManager);
-            return;
-        }
-
-        LostCitiesC2meDhSerialization.runSerialized(
-                () -> original.call(level, chunk, structureManager));
+        LostCitiesC2meDhSerialization.withGenerationLifetime(level, () -> {
+            if (LostCitiesC2meDhSerialization.shouldSerialize(level)) {
+                LostCitiesC2meDhSerialization.runSerialized(() -> original.call(level, chunk, structureManager));
+            } else {
+                original.call(level, chunk, structureManager);
+            }
+            return null;
+        });
     }
 }

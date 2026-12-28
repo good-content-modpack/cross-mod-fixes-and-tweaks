@@ -3,6 +3,7 @@
 import argparse
 import importlib.util
 import io
+import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -33,6 +34,49 @@ class DownloadFileTests(unittest.TestCase):
                 m.download(url, target)
             opener.assert_not_called()
             self.assertEqual(b'disposable unit fixture', target.read_bytes())
+
+
+class IsolatedSdkControls(unittest.TestCase):
+    def test_timeout_retains_partial_renamer_diagnostics(self):
+        with TemporaryDirectory() as tmp:
+            run = Path(tmp) / 'run'
+            timeout = subprocess.TimeoutExpired('fake renamer', 60, output=b'partial out\n', stderr=b'partial err\n')
+            with patch.object(m.subprocess, 'run', side_effect=timeout), self.assertRaises(subprocess.TimeoutExpired):
+                m.rename(b'synthetic', run, 'fake.jar', 'fake.zip', 'test')
+            self.assertEqual(b'partial out\npartial err\n', (run / 'renamer.log').read_bytes())
+
+    def test_published_input_and_output_cannot_mutate_attempt_evidence(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for role in ('input', 'output'):
+                staged, published = root / role, root / 'cache' / role
+                m.write_new(staged, b'original bytes')
+                m.install(staged, published, b'original bytes')
+                self.assertFalse(staged.samefile(published))
+                published.write_bytes(b'operator edit')
+                self.assertEqual(b'original bytes', staged.read_bytes())
+
+    def test_last_install_failure_retains_no_final_receipt(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            def stage(_root, _tool, _mapping, _raw, _moon, attempt, *, offline):
+                m.publish_outputs(root, attempt, {'base': b'1', 'resource': b'2'}, {'claimed': True})
+            with patch.object(m, '_prepare', side_effect=stage), patch.object(m, 'install', side_effect=[None, OSError('disk')]):
+                with self.assertRaisesRegex(OSError, 'disk'):
+                    m.prepare(root, root / 'tool', root / 'mapping')
+            attempt = next((root / 'attempts').iterdir())
+            self.assertTrue((attempt / 'failure.txt').is_file())
+            self.assertFalse((attempt / 'sdk-receipt.json').exists())
+            self.assertEqual(b'2', (attempt / 'resource.jar').read_bytes())
+
+    def test_offline_missing_renamer_never_calls_transport(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            mapping = root / 'mapping'; mapping.write_bytes(b'synthetic mapping')
+            with patch.object(m.v2, 'digest_matches'), patch.object(m, 'download') as transport:
+                with self.assertRaisesRegex(m.v2.Rejected, 'offline.*renamer'):
+                    m.prepare(root, root / 'missing-tool', mapping, offline=True)
+                transport.assert_not_called()
 
 
 class Controls(unittest.TestCase):

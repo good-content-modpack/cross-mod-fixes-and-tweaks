@@ -52,9 +52,11 @@ public final class TconCompatGameTests {
         helper.assertTrue(
                 !TconLoginToolSync.rebuildStack(new ItemStack(Items.IRON_PICKAXE)),
                 "Non-TCon tools must not be changed");
-        helper.assertTrue(
-                !TconLoginToolSync.rebuildStack(new ItemStack(item)),
-                "Unmaterialized TCon templates must not be changed");
+        var template = new ItemStack(item);
+        var templateBytes = template.save(new CompoundTag());
+        helper.assertTrue(!TconLoginToolSync.rebuildStack(template), "Unmaterialized TCon templates must not be changed");
+        helper.assertTrue(template.getTag() == null && templateBytes.equals(template.save(new CompoundTag())),
+                "An unmaterialized template must stay tagless and serialize identically");
 
         final ItemStack stack = new ItemStack(item);
         final CompoundTag tag = new CompoundTag();

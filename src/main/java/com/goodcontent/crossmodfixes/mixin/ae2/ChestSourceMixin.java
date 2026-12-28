@@ -3,6 +3,8 @@ package com.goodcontent.crossmodfixes.mixin.ae2;
 import appeng.api.config.Actionable;
 import appeng.blockentity.storage.ChestBlockEntity;
 import com.goodcontent.crossmodfixes.compat.ae2.SourcePorts;
+import com.goodcontent.crossmodfixes.compat.ae2.SourcePayment;
+import java.util.function.DoubleUnaryOperator;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import org.spongepowered.asm.mixin.Mixin;
@@ -22,7 +24,11 @@ public abstract class ChestSourceMixin {
             require = 1, allow = 1)
     private double gc$local(ChestBlockEntity chest, double amount, Actionable action, Operation<Double> original) {
         var network = gc$network();
-        return network == null ? 0 : network.gc$draw(amount, action, 1, limit -> original.call(chest, limit, action));
+        if (network == null) return 0;
+        double available = SourcePayment.capLocalDraw(amount, wanted -> original.call(chest, wanted, Actionable.SIMULATE));
+        if (available <= 0) return 0;
+        return network.gc$draw(available, action, 1, action == Actionable.SIMULATE ? DoubleUnaryOperator.identity()
+                : limit -> original.call(chest, limit, action));
     }
 
     @WrapOperation(method = "isPowered", at = @At(value = "INVOKE",

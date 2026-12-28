@@ -9,7 +9,6 @@ Never publishes, edits original caches, or substitutes the global Mixin bootstra
 from __future__ import annotations
 import argparse
 import copy
-import os
 from pathlib import Path
 import struct
 import sys
@@ -19,6 +18,7 @@ from urllib.request import Request
 from pinned_https import FORGE_CDN_HOSTS, open_pinned_https as urlopen, valid_origin
 import zlib
 import build_upstream_runtime_overrides as base
+from qualification_bundle import ensure_originals, publish_fresh_files
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = ROOT / 'src/upstreamRuntime/interface-overrides-v1.json'
@@ -119,20 +119,30 @@ def require_provider_registration(data):
     require(configs.split(',').count(PROVIDER_CONFIG) == 1, 'replacement config must actually be registered')
 
 
+def json_exact(actual, expected):
+    if type(actual) is not type(expected):
+        return False
+    if isinstance(actual, dict):
+        return actual.keys() == expected.keys() and all(json_exact(v, expected[k]) for k, v in actual.items())
+    if isinstance(actual, list):
+        return len(actual) == len(expected) and all(json_exact(a, b) for a, b in zip(actual, expected))
+    return actual == expected
+
+
 def validate_provider(provider, transfer):
     require(provider is not None and provider.name == PROVIDER, 'exact source-owned provider JAR required')
     _, entries = base.archive(base.read_file(provider))
     for path, digest in transfer['provider_entries'].items():
         require(path in entries, 'missing source-owned provider entry ' + path)
         base.digest_matches(entries[path], digest)
-    require(base.parse_json(entries[PROVIDER_CONFIG]) == PROVIDER_CONFIG_VALUE, 'exact required source-owned replacement config')
+    require(json_exact(base.parse_json(entries[PROVIDER_CONFIG]), PROVIDER_CONFIG_VALUE), 'exact required source-owned replacement config')
     require_provider_registration(entries['META-INF/MANIFEST.MF'])
 
 
 def relocate(data, patch, transfer=None):
     base.digest_matches(data, patch['sha256'])
     old = base.parse_json(data)
-    require(old == patch['before'] and isinstance(old, dict), 'exact old config required')
+    require(isinstance(old, dict) and json_exact(old, patch['before']), 'exact old config required')
     moved = patch['move_to_client']
     require(isinstance(moved, list) and len(moved) == 1 and isinstance(moved[0], str), 'one exact side relocation')
     require(isinstance(old.get('mixins'), list) and old['mixins'].count(moved[0]) == 1, 'common mixin occurrence')
@@ -216,39 +226,37 @@ def build(inputs, output, spec_path=SPEC, provider_jar=None):
                'python': sys.version.split()[0], 'zlib': zlib.ZLIB_RUNTIME_VERSION,
                'artifacts': rows, 'runtime_acceptance': 'NOT_EVALUATED',
                'publication': 'NOT_AUTHORIZED_BY_THIS_RECEIPT'}
-    output.mkdir()
-    for name, body in prepared + [('receipt.json', base.encode_json(receipt))]:
-        fd = os.open(output / name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644)
-        with os.fdopen(fd, 'wb') as stream:
-            stream.write(body); stream.flush(); os.fsync(stream.fileno())
+    publish_fresh_files(output, [*prepared, ('receipt.json', base.encode_json(receipt))])
     return receipt
 
 
-def fetch_originals(directory, spec_path=SPEC):
+def fetch_originals(directory, spec_path=SPEC, *, reuse=False):
     directory = base.regular_path(directory)
-    require(not directory.exists() and directory.parent.is_dir(), 'fresh fetch directory required')
-    spec = load_spec(spec_path); directory.mkdir()
-    for a in spec['artifacts']:
+    require(reuse or not directory.exists(), 'fresh fetch directory required')
+    spec = load_spec(spec_path)
+    def download(a):
         request = Request(a['url'], headers={'User-Agent': 'BetterContent-local-interface-qualification/1'})
         hosts = FORGE_CDN_HOSTS | {'edge.forgecdn.net'}
         with urlopen(request, timeout=120, hosts=hosts) as response:
             require(valid_origin(response.geturl(), hosts), 'unreviewed redirect')
             data = response.read(base.MAX_ARCHIVE + 1)
         require(len(data) <= base.MAX_ARCHIVE, 'download size')
-        base.digest_matches(data, a['sha256']); base.digest_matches(data, a['sha1'], 'sha1')
-        with (directory / a['input']).open('xb') as stream: stream.write(data)
-    return directory
+        return data
+    return ensure_originals(directory, spec['artifacts'], download, base.read_file, base.digest_matches)
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--inputs', type=Path); parser.add_argument('--output', type=Path)
     parser.add_argument('--provider-jar', type=Path)
-    parser.add_argument('--fetch-originals', type=Path); parser.add_argument('--spec', type=Path, default=SPEC)
+    fetch = parser.add_mutually_exclusive_group()
+    fetch.add_argument('--fetch-originals', type=Path); fetch.add_argument('--ensure-originals', type=Path)
+    parser.add_argument('--spec', type=Path, default=SPEC)
     args = parser.parse_args()
-    if args.fetch_originals:
+    cache_path = args.fetch_originals or args.ensure_originals
+    if cache_path:
         require(args.inputs is None and args.output is None, 'fetch is a separate operation')
-        fetch_originals(args.fetch_originals, args.spec)
+        fetch_originals(cache_path, args.spec, reuse=bool(args.ensure_originals))
     else:
         require(args.inputs is not None and args.output is not None, 'inputs/output required')
         build(args.inputs, args.output, args.spec, args.provider_jar)

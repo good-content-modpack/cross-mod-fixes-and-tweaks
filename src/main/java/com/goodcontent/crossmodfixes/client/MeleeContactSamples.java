@@ -21,7 +21,8 @@ final class MeleeContactSamples {
                 if (remaining == 0) return false;
                 remaining--;
                 float f = samples == 1 ? 1 : (float)j / (samples - 1);
-                if (test.at((int)(f * (shapes - 1)), start + (stop - start) * f)) return true;
+                int shape = samples == 1 ? 0 : (int)((long) j * (shapes - 1) / (samples - 1));
+                if (test.at(shape, j == samples - 1 ? stop : start + (stop - start) * f)) return true;
             }
             if (!(stop > start) || stop >= end) return false;
             start = stop;

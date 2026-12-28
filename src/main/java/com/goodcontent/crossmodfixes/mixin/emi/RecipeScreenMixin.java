@@ -58,7 +58,12 @@ public abstract class RecipeScreenMixin implements IngredientOrderSnapshot {
 
     @Inject(method = {"init", "m_7856_"}, at = @At("HEAD"), require = 1)
     private void betterCompat$refreshBeforeNativeInit(CallbackInfo ci) {
-        betterCompat$refresh(EmiPlayerInventory.of(Minecraft.getInstance().player));
+        var player = Minecraft.getInstance().player;
+        if (player == null || old == null || old.getMenu() != player.containerMenu) {
+            betterCompat$clearPromotion();
+            return;
+        }
+        betterCompat$refresh(EmiPlayerInventory.of(player));
     }
 
     // Production EMI ships the Forge/SRG name; the development workspace uses render.
@@ -70,16 +75,32 @@ public abstract class RecipeScreenMixin implements IngredientOrderSnapshot {
         long tick = client.player.tickCount;
         if (betterCompat$checkedTick == tick) return;
         betterCompat$checkedTick = tick; // at most one inventory comparison and one native rebuild per tick
-        if (old != null && old.getMenu() != client.player.containerMenu) return; // obsolete native menu
+        if (old == null || old.getMenu() != client.player.containerMenu) {
+            if (betterCompat$clearPromotion()) betterCompat$rebuild(client);
+            return;
+        }
         EmiPlayerInventory current = EmiPlayerInventory.of(client.player);
         if (betterCompat$inventory == null || betterCompat$menu != client.player.containerMenu
                 || !betterCompat$inventory.isEqual(current)) {
             betterCompat$refresh(current);
-            // Native init preserves the focused recipe, rebuilds tabs/pages and resets widgets.
-            // Calling its full screen initializer (not init() directly) clears old widgets first.
-            ((RecipeScreen) (Object) this).init(client, client.getWindow().getGuiScaledWidth(),
-                    client.getWindow().getGuiScaledHeight());
+            betterCompat$rebuild(client);
         }
+    }
+
+    @Unique private void betterCompat$rebuild(Minecraft client) {
+        // Calling native full init clears old widgets and rebuilds tabs and pages.
+        ((RecipeScreen) (Object) this).init(client, client.getWindow().getGuiScaledWidth(),
+                client.getWindow().getGuiScaledHeight());
+    }
+
+    @Unique private boolean betterCompat$clearPromotion() {
+        boolean wasPromoted = betterCompat$inventory != null;
+        betterCompat$inventory = null;
+        betterCompat$menu = null;
+        betterCompat$available.clear();
+        betterCompat$categories.clear();
+        if (betterCompat$source != null) recipes = new LinkedHashMap<>(betterCompat$source);
+        return wasPromoted;
     }
 
     @Unique private void betterCompat$refresh(EmiPlayerInventory inventory) {

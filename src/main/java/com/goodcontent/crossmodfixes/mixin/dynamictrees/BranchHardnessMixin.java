@@ -1,7 +1,7 @@
 package com.goodcontent.crossmodfixes.mixin.dynamictrees;
 
 import com.goodcontent.crossmodfixes.compat.DynamicTreesBranchHardnessPolicy;
-import com.goodcontent.crossmodfixes.config.BcFixesConfig;
+import com.goodcontent.crossmodfixes.compat.DynamicTreesHardnessSync;
 import com.ferreusveritas.dynamictrees.block.branch.BranchBlock;
 import com.ferreusveritas.dynamictrees.block.branch.BasicBranchBlock;
 import com.ferreusveritas.dynamictrees.tree.family.Family;
@@ -24,23 +24,15 @@ abstract class BranchHardnessMixin {
             final BlockPos pos,
             final CallbackInfoReturnable<Float> cir
     ) {
-        if (!BcFixesConfig.dynamicTreesSpeciesHardness()
+        if (!DynamicTreesHardnessSync.enabled(level)
                 || !(state.getBlock() instanceof BranchBlock branch)) {
             return;
         }
 
         final Family family = branch.getFamily(state, level, pos);
-        if (family == null) {
-            return;
-        }
-
-        final Block primitiveLog = (branch.isStrippedBranch() ? family.getPrimitiveStrippedLog() : family.getPrimitiveLog())
-                .orElse(null);
-        if (primitiveLog == null) {
-            return;
-        }
-
-        final float nativeHardness = primitiveLog.defaultBlockState().getDestroySpeed(level, pos);
+        final Block primitiveLog = family == null ? null
+                : (branch.isStrippedBranch() ? family.getPrimitiveStrippedLog() : family.getPrimitiveLog()).orElse(null);
+        final Float nativeHardness = primitiveLog == null ? null : primitiveLog.defaultBlockState().getDestroySpeed(level, pos);
         cir.setReturnValue(DynamicTreesBranchHardnessPolicy.resolve(nativeHardness));
     }
 }

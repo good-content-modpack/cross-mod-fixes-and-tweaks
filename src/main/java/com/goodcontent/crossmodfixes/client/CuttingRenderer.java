@@ -48,7 +48,7 @@ public final class CuttingRenderer {
 
     private boolean valid(Minecraft mc) {
         if (mc.player != player || mc.getCameraEntity() != player || mc.screen != null
-                || !mc.options.getCameraType().isFirstPerson() || !mc.options.keyUse.isDown()
+                || !mc.options.getCameraType().isFirstPerson() // Use-release only prevents a new cut, not a committed stroke.
                 || !player.isAlive() || player.isSpectator() || player.isUsingItem()
                 || player.getInventory().selected != slot || !player.getMainHandItem().is(tool.getItem())) return false;
         // A server debit can arrive before the blade lands. Finish that last stroke only.

@@ -19,11 +19,17 @@ public final class FleshSpreadPositionKey {
     public static long decode(final String key) {
         final Matcher printed = PRINTED_POSITION.matcher(key);
         if (printed.matches()) {
-            return new BlockPos(
+            return checkedPacked(new BlockPos(
                     Integer.parseInt(printed.group(1)),
                     Integer.parseInt(printed.group(2)),
-                    Integer.parseInt(printed.group(3))).asLong();
+                    Integer.parseInt(printed.group(3))));
         }
         return Long.parseLong(key);
+    }
+
+    private static long checkedPacked(BlockPos position) {
+        long packed = position.asLong();
+        if (!BlockPos.of(packed).equals(position)) throw new NumberFormatException("Position cannot be packed: " + position);
+        return packed;
     }
 }

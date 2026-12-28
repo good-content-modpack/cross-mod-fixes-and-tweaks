@@ -18,13 +18,16 @@ public final class FarmlandTrampleProtectionGameTests {
 
     @GameTest(templateNamespace = BetterContentFixes.MOD_ID, template = "empty", timeoutTicks = 200)
     public static void farmlandTrampleIsCanceled(final GameTestHelper helper) {
-        final BlockPos farmlandPos = helper.absolutePos(new BlockPos(2, 2, 2));
-        helper.setBlock(farmlandPos, Blocks.FARMLAND.defaultBlockState());
+        final BlockPos relative = new BlockPos(2, 2, 2);
+        final BlockPos farmlandPos = helper.absolutePos(relative);
+        helper.setBlock(relative, Blocks.FARMLAND.defaultBlockState());
+        final var actual = helper.getLevel().getBlockState(farmlandPos);
+        helper.assertTrue(actual.is(Blocks.FARMLAND), "farmland must be present at the event position");
         final FallingBlockEntity entity = new FallingBlockEntity(EntityType.FALLING_BLOCK, helper.getLevel());
         final BlockEvent.FarmlandTrampleEvent event = new BlockEvent.FarmlandTrampleEvent(
                 helper.getLevel(),
                 farmlandPos,
-                Blocks.FARMLAND.defaultBlockState(),
+                actual,
                 1.5f,
                 entity
         );

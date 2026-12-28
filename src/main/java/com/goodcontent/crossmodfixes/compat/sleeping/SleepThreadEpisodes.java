@@ -1,5 +1,6 @@
 package com.goodcontent.crossmodfixes.compat.sleeping;
 
+import com.goodcontent.crossmodfixes.BetterContentFixes;
 import com.goodcontent.crossmodfixes.api.event.SleepTimelapseEvent;
 import com.goodcontent.crossmodfixes.diagnostics.PlaytestDiagnostics;
 import net.minecraft.core.BlockPos;
@@ -8,41 +9,66 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import java.util.List;
+import java.util.UUID;
 
 /** Bridges Sleeping Overhaul's authoritative timelapse boundaries to optional Threads evidence. */
+@Mod.EventBusSubscriber(modid = BetterContentFixes.MOD_ID)
 public final class SleepThreadEpisodes {
     private static final String ROOT = "BetterContentSleepThreadEpisode";
     private static final String TOKEN = "token";
+    private static final String SESSION = "session";
     private static final String STARTED_PUBLISHED = "startedPublished";
     private static final String DIMENSION = "dimension";
     private static final String HAS_POSITION = "hasPosition";
     private static final String POSITION = "position";
     private static final String ANGLE = "angle";
     private static final String FORCED = "forced";
-    private static MinecraftServer observedServer;
-    private static boolean previouslyActive;
+    private final TimelapseParticipants<ServerPlayer> participants = new TimelapseParticipants<>();
 
-    private SleepThreadEpisodes() {
+    /** State resides on the exact MinecraftServer mixin instance, never in a static server reference. */
+    public interface Owner {
+        SleepThreadEpisodes cross_mod_fixes$sleepEpisodes();
     }
 
-    public static void update(final MinecraftServer server, final boolean active) {
-        if (server != observedServer) {
-            observedServer = server;
-            previouslyActive = false;
-        }
-
-        final Transition transition = transition(previouslyActive, active);
-        previouslyActive = active;
+    public void update(final MinecraftServer server, final boolean active) {
+        final Transition transition = transition(participants.active(), active);
+        if (transition == Transition.NONE) return;
+        var online = List.copyOf(server.getPlayerList().getPlayers());
         if (transition == Transition.START) {
-            for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-                if (player.isSleeping()) {
-                    start(player);
-                }
+            var session = participants.begin(online, ServerPlayer::isSleeping);
+            for (ServerPlayer player : online) {
+                if (session.contains(player)) start(player, session.id());
+                else retire(player);
             }
-        } else if (transition == Transition.FINISH && server.overworld().isDay()) {
-            for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-                finish(player);
+        } else {
+            var completed = participants.end(server.overworld().isDay());
+            for (ServerPlayer player : online) {
+                if (completed.successful() && completed.session().contains(player)) finish(player, completed.session().id());
+                else retire(player);
             }
+        }
+    }
+
+    public void interrupted() { participants.interrupt(); }
+
+    @SubscribeEvent
+    public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player && player.server instanceof Owner owner
+                && !owner.cross_mod_fixes$sleepEpisodes().participants.includes(player)) {
+            // Offline and replaced player entities never complete a previous timelapse.
+            retire(player);
+        }
+    }
+
+    private static void retire(ServerPlayer player) {
+        var persisted = player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG);
+        if (persisted.contains(ROOT)) {
+            persisted.remove(ROOT);
+            player.getPersistentData().put(Player.PERSISTED_NBT_TAG, persisted);
         }
     }
 
@@ -71,22 +97,23 @@ public final class SleepThreadEpisodes {
         return samePublishedEpisode && validToken(persistedToken);
     }
 
-    static void start(final ServerPlayer player) {
+    static void start(final ServerPlayer player, String session) {
         final CompoundTag persisted = player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG);
         final CompoundTag prior = persisted.getCompound(ROOT);
         final String priorToken = prior.getString(TOKEN);
         final boolean continuing = canResume(prior.getBoolean(STARTED_PUBLISHED)
-                && sameRespawnContract(player, prior), priorToken);
+                && session.equals(prior.getString(SESSION)) && sameRespawnContract(player, prior), priorToken);
         final String token = episodeToken(
                 continuing,
                 priorToken,
-                player.getUUID() + ":sleep:" + player.server.getTickCount());
+                UUID.randomUUID().toString());
         if (!validToken(token)) {
             return;
         }
 
         final CompoundTag episode = respawnContract(player);
         episode.putString(TOKEN, token);
+        episode.putString(SESSION, session);
         episode.putBoolean(STARTED_PUBLISHED, true);
         persisted.put(ROOT, episode);
         player.getPersistentData().put(Player.PERSISTED_NBT_TAG, persisted);
@@ -97,12 +124,14 @@ public final class SleepThreadEpisodes {
         }
     }
 
-    static void finish(final ServerPlayer player) {
+    static void finish(final ServerPlayer player, String session) {
         final CompoundTag persisted = player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG);
         if (!persisted.contains(ROOT)) {
             return;
         }
         final CompoundTag episode = persisted.getCompound(ROOT);
+        retire(player);
+        if (!session.equals(episode.getString(SESSION))) return;
         if (!sameRespawnContract(player, episode)) {
             if (PlaytestDiagnostics.LOG.enabled("sleep")) PlaytestDiagnostics.LOG.event(
                     "sleep", "sleep.episode", "server", "deferred", "respawn_contract_changed", null);
@@ -112,8 +141,6 @@ public final class SleepThreadEpisodes {
         if (!validToken(token) || !episode.getBoolean(STARTED_PUBLISHED)) {
             return;
         }
-        persisted.remove(ROOT);
-        player.getPersistentData().put(Player.PERSISTED_NBT_TAG, persisted);
         MinecraftForge.EVENT_BUS.post(event(player, SleepTimelapseEvent.Kind.FINISHED, token));
         if (PlaytestDiagnostics.LOG.enabled("sleep")) PlaytestDiagnostics.LOG.event(
                 "sleep", "sleep.episode", "server", "published", "finished", null);

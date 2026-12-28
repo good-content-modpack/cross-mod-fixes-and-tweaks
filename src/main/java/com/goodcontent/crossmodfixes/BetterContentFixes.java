@@ -33,7 +33,6 @@ import com.goodcontent.crossmodfixes.gametest.VanillaBoatGameTests;
 import com.goodcontent.crossmodfixes.gametest.WaterWheelCurrentGameTests;
 import com.goodcontent.crossmodfixes.learning.CustomControlEpisodeGameTests;
 import com.goodcontent.crossmodfixes.compat.sleeping.SleepTimelapseEventGameTests;
-import com.goodcontent.crossmodfixes.compat.sleeping.SleepDangerInterruption;
 import com.goodcontent.crossmodfixes.gametest.OptionalIntegrationGameTests;
 import com.goodcontent.crossmodfixes.gametest.PotionStructureSanitizerGameTests;
 import com.goodcontent.crossmodfixes.learning.ParCoolControlLearning;
@@ -68,6 +67,9 @@ public final class BetterContentFixes {
         ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, BcFixesConfig.SPEC);
         ModLoadingContext.get().registerConfig(ModConfig.Type.CLIENT, BcFixesClientConfig.SPEC);
         final var modEventBus = FMLJavaModLoadingContext.get().getModEventBus();
+        if (ModList.get().isLoaded("dynamictrees")) {
+            com.goodcontent.crossmodfixes.compat.DynamicTreesHardnessSync.register(modEventBus);
+        }
         if (ModList.get().isLoaded("thirst")) {
             ThirstLootModifierCompat.register(modEventBus);
         }
@@ -107,9 +109,7 @@ public final class BetterContentFixes {
         if (ModList.get().isLoaded("parcool")) {
             MinecraftForge.EVENT_BUS.register(ParCoolControlLearning.class);
         }
-        if (ModList.get().isLoaded("sleepingoverhaul")) {
-            MinecraftForge.EVENT_BUS.register(SleepDangerInterruption.class);
-        }
+
     }
 
     private void onRegisterGameTests(final RegisterGameTestsEvent event) {
@@ -141,7 +141,10 @@ public final class BetterContentFixes {
         if (ModList.get().isLoaded("weather2")) {
             event.register(Weather2LoadedChunkGameTests.class);
         }
-        if (ModList.get().isLoaded("forgeendertech")) {
+        if (ModList.get().isLoaded("sereneseasons") && BetterContentMixinPlugin.supportsSeasonalWeather2(FMLLoader.getLoadingModList())) {
+            event.register(Weather2LoadedChunkGameTests.Seasonal.class);
+        }
+        if (BetterContentMixinPlugin.supportsForgeEndertechReadiness(FMLLoader.getLoadingModList())) {
             event.register(ForgeEndertechChunkReadyGameTests.class);
         }
         event.register(DecorativeVegetationTrampleGameTests.class);
@@ -149,6 +152,12 @@ public final class BetterContentFixes {
         event.register(FarmlandTrampleProtectionGameTests.class);
         event.register(FluidMixBlockerGameTests.class);
         event.register(com.goodcontent.crossmodfixes.gametest.OffhandBlockPlacementGameTests.class);
+        if (ModList.get().isLoaded("farmersdelight")) {
+            event.register(com.goodcontent.crossmodfixes.gametest.OffhandBlockPlacementGameTests.Farmers.class);
+        }
+        if (ModList.get().isLoaded("kaleidoscope_cookery")) {
+            event.register(com.goodcontent.crossmodfixes.gametest.OffhandBlockPlacementGameTests.Cookery.class);
+        }
         event.register(com.goodcontent.crossmodfixes.gametest.TypedKnappingGameTests.class);
         if (ModList.get().isLoaded("quark") && ModList.get().isLoaded("rbp") && ModList.get().isLoaded("unearthed")) {
             event.register(com.goodcontent.crossmodfixes.gametest.LadderRunGameTests.class);
@@ -157,7 +166,9 @@ public final class BetterContentFixes {
         if (ModList.get().isLoaded("starcatcher")) {
             event.register(com.goodcontent.crossmodfixes.gametest.SpoilageReuseGameTests.class);
         }
-        event.register(WaterWheelCurrentGameTests.class);
+        if (ModList.get().isLoaded("create")) {
+            event.register(WaterWheelCurrentGameTests.class);
+        }
         event.register(OptionalIntegrationGameTests.class);
         if (ModList.get().isLoaded("epicfight")) {
             event.register(com.goodcontent.crossmodfixes.gametest.StyleComboGameTests.class);
@@ -167,7 +178,7 @@ public final class BetterContentFixes {
         event.register(SleepTimelapseEventGameTests.class);
         if (ModList.get().isLoaded("dynamictrees")) {
             event.register(DynamicTreesUnsupportedTreeGameTests.class);
-            if (ModList.get().isLoaded("tconstruct")) {
+            if (Boolean.getBoolean("cross_mod_fixes.fellingWearFixture") && ModList.get().isLoaded("tconstruct")) {
                 event.register(com.goodcontent.crossmodfixes.gametest.DynamicTreesFellingWearGameTests.class);
             }
         }

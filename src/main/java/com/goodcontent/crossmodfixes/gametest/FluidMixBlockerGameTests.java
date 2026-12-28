@@ -17,8 +17,11 @@ public final class FluidMixBlockerGameTests {
 
     @GameTest(templateNamespace = BetterContentFixes.MOD_ID, template = "empty", timeoutTicks = 200)
     public static void cobblestoneGenerationIsReverted(final GameTestHelper helper) {
-        final BlockPos origin = helper.absolutePos(new BlockPos(2, 2, 2));
-        helper.setBlock(origin, Blocks.WATER.defaultBlockState());
+        final BlockPos relative = new BlockPos(2, 2, 2);
+        final BlockPos origin = helper.absolutePos(relative);
+        helper.setBlock(relative, Blocks.WATER.defaultBlockState());
+        helper.assertTrue(helper.getLevel().getBlockState(origin).is(Blocks.WATER),
+                "water must be present at the event position");
         final BlockEvent.FluidPlaceBlockEvent event = new BlockEvent.FluidPlaceBlockEvent(
                 helper.getLevel(),
                 origin,
@@ -40,8 +43,11 @@ public final class FluidMixBlockerGameTests {
 
     @GameTest(templateNamespace = BetterContentFixes.MOD_ID, template = "empty", timeoutTicks = 200)
     public static void obsidianGenerationRemainsAllowed(final GameTestHelper helper) {
-        final BlockPos origin = helper.absolutePos(new BlockPos(2, 2, 2));
-        helper.setBlock(origin, Blocks.LAVA.defaultBlockState());
+        final BlockPos relative = new BlockPos(2, 2, 2);
+        final BlockPos origin = helper.absolutePos(relative);
+        helper.setBlock(relative, Blocks.LAVA.defaultBlockState());
+        helper.assertTrue(helper.getLevel().getBlockState(origin).is(Blocks.LAVA),
+                "lava must be present at the event position");
         final BlockEvent.FluidPlaceBlockEvent event = new BlockEvent.FluidPlaceBlockEvent(
                 helper.getLevel(),
                 origin,

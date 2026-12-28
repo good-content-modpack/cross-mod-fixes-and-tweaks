@@ -9,7 +9,7 @@ public final class DtaetherTagCompat {
     private DtaetherTagCompat() {
     }
 
-    public static boolean shouldTreatAsOptional(final ResourceLocation id) {
-        return OBSOLETE_IMBUED_SKYROOT_BRANCH.equals(id);
+    public static boolean shouldTreatAsOptional(final ResourceLocation id, boolean tag) {
+        return !tag && OBSOLETE_IMBUED_SKYROOT_BRANCH.equals(id);
     }
 }

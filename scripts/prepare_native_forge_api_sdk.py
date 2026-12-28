@@ -70,7 +70,11 @@ def rename(data, directory, tool, mapping, label, depth=0):
     write_new(input_path, data)
     args = ['java', '-jar', str(tool), '--task', 'SRG_TO_MCP', '--input', str(input_path),
             '--output', str(output_path), '--mcp', str(mapping), '--strip-signatures']
-    process = subprocess.run(args, capture_output=True, timeout=60)
+    try:
+        process = subprocess.run(args, capture_output=True, timeout=60)
+    except subprocess.TimeoutExpired as timeout:
+        write_new(directory / 'renamer.log', (timeout.stdout or b'') + (timeout.stderr or b''))
+        raise
     write_new(directory / 'renamer.log', process.stdout + process.stderr)
     v2.require(process.returncode == 0, 'actual Forge SDK renamer failed: ' + label)
     mapped = v2.read_file(output_path)
@@ -130,13 +134,21 @@ def coordinate_path(root, name):
 def install(staged, destination, body):
     destination = v2.regular_path(destination)
     destination.parent.mkdir(parents=True, exist_ok=True)
-    try:
-        os.link(staged, destination, follow_symlinks=False)
-    except FileExistsError:
+    if destination.exists():
         v2.require(v2.read_file(destination) == body, 'immutable native SDK coordinate/input drift')
+        return
+    # Destination publication uses a separate inode: editing the cache cannot rewrite the evidence.
+    v2.require(v2.read_file(staged) == body, 'native SDK staged input drift')
+    with tempfile.TemporaryDirectory(prefix='.install-', dir=destination.parent) as temporary:
+        copy = Path(temporary) / destination.name
+        write_new(copy, body)
+        try:
+            os.link(copy, destination, follow_symlinks=False)
+        except FileExistsError:
+            v2.require(v2.read_file(destination) == body, 'immutable native SDK coordinate/input drift')
 
 
-def prepare(root, tool, mapping, ffapi=None, moonlight=None):
+def prepare(root, tool, mapping, ffapi=None, moonlight=None, *, offline=False):
     root = v2.regular_path(root)
     v2.regular_path(root / 'attempts').mkdir(parents=True, exist_ok=True)
     attempt = Path(tempfile.mkdtemp(prefix='prepare-', dir=root / 'attempts'))
@@ -144,14 +156,14 @@ def prepare(root, tool, mapping, ffapi=None, moonlight=None):
         'tool': str(tool), 'mapping': str(mapping), 'ffapi': str(ffapi), 'moonlight': str(moonlight),
         'expected_tool': TOOL, 'expected_mapping': MAPPING, 'expected_outputs': OUTPUTS}))
     try:
-        return _prepare(root, tool, mapping, ffapi, moonlight, attempt)
+        return _prepare(root, tool, mapping, ffapi, moonlight, attempt, offline=offline)
     except Exception as failure:
         write_new(attempt / 'failure.txt', (type(failure).__name__ + ': ' + str(failure) + '\n').encode())
         print('Retained failed SDK attempt: ' + str(attempt), file=sys.stderr)
         raise
 
 
-def _prepare(root, tool, mapping, ffapi, moonlight, attempt):
+def _prepare(root, tool, mapping, ffapi, moonlight, attempt, *, offline=False):
     tool, mapping = map(v2.regular_path, (tool, mapping))
     # Current private-worker FG mapping only; never historical/global cache fallback.
     mapping_bytes = v2.read_file(mapping)
@@ -161,6 +173,7 @@ def _prepare(root, tool, mapping, ffapi, moonlight, attempt):
         tool_bytes = v2.read_file(tool)
         write_new(attempt / 'installertools-1.4.4.jar', tool_bytes)
     else:
+        v2.require(not offline, 'offline native Forge API SDK needs the pinned local renamer: ' + str(tool))
         tool_bytes = download('https://maven.minecraftforge.net/net/minecraftforge/installertools/1.4.4/installertools-1.4.4-fatjar.jar',
                               attempt / 'installertools-1.4.4.jar')
     v2.digest_matches(tool_bytes, TOOL)
@@ -170,6 +183,9 @@ def _prepare(root, tool, mapping, ffapi, moonlight, attempt):
     artifact = v2.load_spec()['artifacts'][0]
     raw_cache = v2.regular_path(root / 'inputs' / (FFAPI_RAW + '.jar'))
     moon_cache = v2.regular_path(root / 'inputs' / (MOONLIGHT_RAW + '.jar'))
+    if offline:
+        v2.require(all(path.is_file() for path in (ffapi or raw_cache, moonlight or moon_cache)),
+                   'offline native Forge API SDK needs both pinned local original JARs')
     raw = original(ffapi if ffapi is not None else raw_cache if raw_cache.exists() else None,
                    FFAPI_RAW, artifact['url'], attempt, 'ffapi-original.jar')
     install(attempt / 'ffapi-original.jar', raw_cache, raw)
@@ -209,13 +225,21 @@ def _prepare(root, tool, mapping, ffapi, moonlight, attempt):
                'outputs': {name: v2.sha(body) for name, body in outputs.items()},
                'ffapi_inventory': inventory(mapped_ffapi), 'moonlight_inventory': inventory(mapped_moon),
                'runtime_acceptance': 'NOT_EVALUATED', 'publication': 'LOCAL_ONLY'}
-    write_new(attempt / 'sdk-receipt.json', v2.encode_json(receipt))
     # Content-addressed immutable SDK namespace: no changed bytes ever reuse a mapping identity.
-    for name, body in outputs.items():
-        staged = attempt / (name + '.jar')
-        write_new(staged, body)
-        install(staged, coordinate_path(root, name), body)
+    publish_outputs(root, attempt, outputs, receipt)
     return attempt, receipt
+
+
+def publish_outputs(root, attempt, outputs, receipt):
+    for name, body in outputs.items():
+        write_new(attempt / (name + '.jar'), body)
+    for name, body in outputs.items():
+        install(attempt / (name + '.jar'), coordinate_path(root, name), body)
+    # A failed/partial install must never have a final receipt.
+    with tempfile.TemporaryDirectory(prefix='.receipt-', dir=attempt) as temporary:
+        candidate = Path(temporary) / 'sdk-receipt.json'
+        write_new(candidate, v2.encode_json(receipt))
+        os.link(candidate, attempt / candidate.name, follow_symlinks=False)
 
 
 if __name__ == '__main__':
@@ -225,7 +249,8 @@ if __name__ == '__main__':
     p.add_argument('--mapping', type=Path, required=True)
     p.add_argument('--ffapi', type=Path)
     p.add_argument('--moonlight', type=Path)
+    p.add_argument('--offline', action='store_true')
     args = p.parse_args()
-    attempt, receipt = prepare(args.root, args.tool, args.mapping, args.ffapi, args.moonlight)
+    attempt, receipt = prepare(args.root, args.tool, args.mapping, args.ffapi, args.moonlight, offline=args.offline)
     print(str(attempt))
     print(v2.encode_json(receipt).decode())

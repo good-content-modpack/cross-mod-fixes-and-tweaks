@@ -1,5 +1,6 @@
 package com.goodcontent.crossmodfixes.compat;
 
+import java.util.function.DoubleSupplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
@@ -11,6 +12,14 @@ public final class SaulomonkSpawnDistance {
     public static final double MINIMUM_DISTANCE = 2000.0D;
 
     private SaulomonkSpawnDistance() {}
+
+    public static double distance(boolean scoutLoaded, double nativeDistance, DoubleSupplier selectedDistance) {
+        return scoutLoaded ? selectedDistance.getAsDouble() : nativeDistance;
+    }
+
+    public static double minimum(boolean scoutLoaded, double nativeMinimum) {
+        return scoutLoaded ? MINIMUM_DISTANCE : nativeMinimum;
+    }
 
     public static double fromNearestPlayer(final ServerLevelAccessor world, final BlockPos candidate) {
         ServerPlayer nearest = null;

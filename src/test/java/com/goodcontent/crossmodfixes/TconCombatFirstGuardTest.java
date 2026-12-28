@@ -36,11 +36,13 @@ public final class TconCombatFirstGuardTest {
             Policy.route = route;
             boolean eligible = route == Route.COMBAT;
             Game game = guard.getConstructor().newInstance();
+            game.missTime = 7;
             var callback = new CallbackInfo("continueAttack", true);
             guard.getMethod("continued", boolean.class, CallbackInfo.class).invoke(game, held, callback);
             assertEquals(eligible, callback.isCancelled());
             assertEquals(eligible ? 1 : 0, game.gameMode.stops);
             assertEquals(!eligible, game.gameMode.mining, "Tool swap must clear the old progress");
+            assertEquals(eligible && !held ? 0 : 7, game.missTime, "Release must preserve the native cooldown reset");
             // Native stopDestroyBlock has nothing to do without a game mode; still suppress block input.
             game.gameMode = null;
             callback = new CallbackInfo("continueAttack", true);
@@ -87,14 +89,17 @@ public final class TconCombatFirstGuardTest {
                 "com/goodcontent/crossmodfixes/client/CombatMiningRouting", Policy.class);
         var writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
         output.accept(new ClassRemapper(writer, new Remapper() {
-            @Override public String map(String type) { return types.containsKey(type) ? Type.getInternalName(types.get(type)) : type; }
+            @Override public String map(String type) {
+                if (type.equals(source.name)) return Type.getInternalName(Game.class);
+                return types.containsKey(type) ? Type.getInternalName(types.get(type)) : type;
+            }
         }));
         var bytes = writer.toByteArray();
         return new ClassLoader(TconCombatFirstGuardTest.class.getClassLoader()) {
             Class<?> emit() { return defineClass(null, bytes, 0, bytes.length); }
         }.emit().asSubclass(Game.class);
     }
-    public static class Game { public Player player = new Player(); public Hit hitResult; public GameMode gameMode = new GameMode(); }
+    public static class Game { public Player player = new Player(); public Hit hitResult; public GameMode gameMode = new GameMode(); public int missTime; }
     public static class Player { public boolean eligible; }
     public static class Policy { public static Route route = Route.NATIVE; public static Route current() { return route; } }
     public static class GameMode { public int stops; public boolean mining = true; public void stopDestroyBlock() { stops++; mining = false; } }

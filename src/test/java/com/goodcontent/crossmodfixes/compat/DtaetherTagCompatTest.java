@@ -9,9 +9,10 @@ import org.junit.jupiter.api.Test;
 final class DtaetherTagCompatTest {
     @Test
     void makesOnlyTheRemovedImbuedSkyrootBranchOptional() {
-        assertTrue(DtaetherTagCompat.shouldTreatAsOptional(id("dtaether", "imbued_skyroot_branch")));
-        assertFalse(DtaetherTagCompat.shouldTreatAsOptional(id("dtaether", "skyroot_branch")));
-        assertFalse(DtaetherTagCompat.shouldTreatAsOptional(id("dynamictrees", "imbued_skyroot_branch")));
+        assertTrue(DtaetherTagCompat.shouldTreatAsOptional(id("dtaether", "imbued_skyroot_branch"), false));
+        assertFalse(DtaetherTagCompat.shouldTreatAsOptional(id("dtaether", "imbued_skyroot_branch"), true));
+        assertFalse(DtaetherTagCompat.shouldTreatAsOptional(id("dtaether", "skyroot_branch"), false));
+        assertFalse(DtaetherTagCompat.shouldTreatAsOptional(id("dynamictrees", "imbued_skyroot_branch"), false));
     }
 
     private static ResourceLocation id(final String namespace, final String path) {

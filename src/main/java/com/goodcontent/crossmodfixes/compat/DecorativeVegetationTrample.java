@@ -2,6 +2,7 @@ package com.goodcontent.crossmodfixes.compat;
 
 import com.goodcontent.crossmodfixes.config.BcFixesConfig;
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
@@ -13,12 +14,15 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import java.util.Collections;
 import java.util.Map;
 import java.util.WeakHashMap;
+import java.util.function.BooleanSupplier;
+import java.util.function.DoubleSupplier;
 
 /** Removes only vanilla decorative grass while a living entity physically moves through it. */
 public final class DecorativeVegetationTrample {
     private static final double MINIMUM_HORIZONTAL_MOVEMENT_SQUARED = 1.0E-6D;
-    private static final Map<LivingEntity, BlockPos> LAST_OCCUPIED_BLOCK =
+    private static final Map<LivingEntity, Sample> LAST_OCCUPIED_BLOCK =
             Collections.synchronizedMap(new WeakHashMap<>());
+    record Sample(ResourceKey<Level> dimension, BlockPos block, Vec3 position) {}
 
     private DecorativeVegetationTrample() {
     }
@@ -29,15 +33,27 @@ public final class DecorativeVegetationTrample {
         if (entity.level().isClientSide) {
             return;
         }
+        if (entity.isSpectator() || !entity.isAlive()) {
+            LAST_OCCUPIED_BLOCK.remove(entity);
+            return;
+        }
         final BlockPos position = entity.blockPosition();
-        final BlockPos previous = LAST_OCCUPIED_BLOCK.put(entity, position.immutable());
-        trampleIfEntering(
-                entity.level(),
-                position,
-                entity.getDeltaMovement(),
-                previous == null || !previous.equals(position),
-                BcFixesConfig.vegetationDecorativeTrampleChance(),
-                entity.getRandom().nextDouble());
+        var sample = new Sample(entity.level().dimension(), position.immutable(), entity.position());
+        var previous = LAST_OCCUPIED_BLOCK.put(entity, sample);
+        if (admit(previous, sample, BcFixesConfig::vegetationDecorativeTrampleChance,
+                () -> isTrampleable(entity.level().getBlockState(position)), () -> entity.getRandom().nextDouble())) {
+            entity.level().destroyBlock(position, false);
+        }
+    }
+
+    static boolean admit(Sample previous, Sample current, DoubleSupplier chance, BooleanSupplier decorative,
+                         DoubleSupplier roll) {
+        if (previous == null || !previous.dimension().equals(current.dimension()) || previous.block().equals(current.block())
+                || current.position().subtract(previous.position()).horizontalDistanceSqr() <= MINIMUM_HORIZONTAL_MOVEMENT_SQUARED) {
+            return false;
+        }
+        double probability = chance.getAsDouble();
+        return probability > 0 && decorative.getAsBoolean() && roll.getAsDouble() < probability;
     }
 
     public static boolean trampleIfEntering(

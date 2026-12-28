@@ -81,7 +81,7 @@ final class AetherCuriosNativeContractTest {
     }
 
     @Test void productionHooksRetainBothNamespacesAndOptionalClientOnlyGate() throws Exception {
-        Path jar = Path.of("build/libs/cross-mod-fixes-and-tweaks-0.1.9.jar");
+        Path jar = StagedRuntimeArtifact.path();
         for (String renderer : List.of("GlovesRenderer", "PendantRenderer", "ShieldOfRepulsionRenderer")) {
             ClassNode hook = type(jar, B + "mixin/aetherepicfight/" + renderer + "Mixin");
             assertTrue(hook.interfaces.contains(B + "client/aether/AetherRiggedCurioRenderer"));

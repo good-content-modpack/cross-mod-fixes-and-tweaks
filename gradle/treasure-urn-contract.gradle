@@ -39,6 +39,8 @@ def prepareOracle = tasks.register('prepareTreasureUrnNativeOracle') {
     inputs.files(configurations.urnNativePins, configurations.urnMappedOracle)
     outputs.dir(oracleDirectory)
     doLast {
+        temporaryDir.mkdirs()
+        def staged = java.nio.file.Files.createTempDirectory(temporaryDir.toPath(), 'oracle-').toFile()
         def oldName = 'net/mehvahdjukaar/supplementaries/common/block/blocks/UrnBlock'
         def newName = 'com/goodcontent/crossmodfixes/urnfixture/oracle/PinnedUrnOracle'
         new java.util.zip.ZipFile(configurations.urnMappedOracle.singleFile).withCloseable { zip ->
@@ -46,18 +48,21 @@ def prepareOracle = tasks.register('prepareTreasureUrnNativeOracle') {
             def writer = new org.objectweb.asm.ClassWriter(0)
             new org.objectweb.asm.ClassReader(bytes).accept(new org.objectweb.asm.commons.ClassRemapper(writer,
                     new org.objectweb.asm.commons.SimpleRemapper(oldName, newName)), 0)
-            def destination = new File(oracleDirectory, newName + '.class')
+            def destination = new File(staged, newName + '.class')
             destination.parentFile.mkdirs()
             java.nio.file.Files.write(destination.toPath(), writer.toByteArray())
         }
         new java.util.zip.ZipFile(configurations.urnNativePins.singleFile).withCloseable { zip ->
             zip.entries().findAll { entry -> !entry.directory && (entry.name == 'data/supplementaries/loot_tables/blocks/urn.json' ||
                     entry.name.startsWith('data/supplementaries/loot_tables/blocks/urn_loot/')) }.each { entry ->
-                def destination = new File(oracleDirectory, 'urn-oracle/' + entry.name)
+                def destination = new File(staged, 'urn-oracle/' + entry.name)
                 destination.parentFile.mkdirs()
                 zip.getInputStream(entry).withCloseable { input -> java.nio.file.Files.write(destination.toPath(), input.readAllBytes()) }
             }
         }
+        // Synchronize this task's declared output only; obsolete files cannot survive a new oracle.
+        project.sync { from(staged); into(oracleDirectory) }
+        project.delete(staged)
     }
 }
 // FG builds MOD_CLASSES from classesDirs/resourcesDir, not arbitrary output.dir roots.

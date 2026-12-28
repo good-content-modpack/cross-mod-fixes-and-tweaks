@@ -31,6 +31,7 @@ public final class RootySoilWitness {
     public static boolean enabled() { return ENABLED; }
     private static <T> T observe(Supplier<T> action, T fallback) {
         try { return action.get(); }
+        catch (VirtualMachineError | ThreadDeath fatal) { throw fatal; }
         catch (RuntimeException | Error observationFailure) { LEDGER.observerFailure(); return fallback; }
     }
     public static RootySoilLedger.Call begin() {
@@ -58,9 +59,8 @@ public final class RootySoilWitness {
         if (!ENABLED) return;
         observe(() -> {
         List<RootySoilLedger.Caller> callers = StackWalker.getInstance().walk(frames -> frames
-                .limit(RootySoilLedger.MAX_CALLERS + 4)
-                .filter(frame -> !frame.getClassName().startsWith("com.goodcontent.crossmodfixes.nativefixture.")
-                        && !frame.getClassName().startsWith("com.goodcontent.crossmodfixes.nativewitness."))
+                .limit(RootySoilLedger.MAX_CALLERS + 16)
+                .filter(frame -> !observerFrame(frame.getClassName(), frame.getMethodName()))
                 .limit(RootySoilLedger.MAX_CALLERS)
                 .map(frame -> new RootySoilLedger.Caller(frame.getClassName(), frame.getMethodName(), frame.getLineNumber()))
                 .toList());
@@ -70,6 +70,15 @@ public final class RootySoilWitness {
                 fertility, Block.getId(state), thread, callers);
         return null;
         }, null);
+    }
+    static boolean observerFrame(String owner, String method) {
+        if (owner.startsWith("com.goodcontent.crossmodfixes.nativefixture.")
+                || owner.startsWith("com.goodcontent.crossmodfixes.nativewitness.")) return true;
+        if (owner.equals("com.ferreusveritas.dynamictrees.tree.species.Species")) {
+            return method.contains("betterCompat$unsupported") || method.contains("betterCompat$rootyCall")
+                    || method.contains("betterCompat$setBlock");
+        }
+        return owner.equals("com.ferreusveritas.dynamictrees.worldgen.JoCode") && method.contains("betterCompat$generation");
     }
     public static RootySoilLedger.Call setStart(BlockPos pos, BlockState state, int flags) {
         if (!ENABLED) return null;

@@ -5,7 +5,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.HitResult;
 import net.minecraftforge.entity.PartEntity;
-import yesman.epicfight.api.client.camera.EpicFightCameraAPI;
 import yesman.epicfight.client.ClientEngine;
 import yesman.epicfight.client.events.engine.RenderEngine;
 import static com.goodcontent.crossmodfixes.client.CombatMiningPolicy.*;
@@ -21,15 +20,8 @@ public final class CombatMiningRouting {
         if (player == null || minecraft.level == null || patch == null || !patch.isEpicFightMode()
                 || !TconCombatFirstPolicy.deniesBlockAttack(player)) return Route.NATIVE;
 
-        var camera = EpicFightCameraAPI.getInstance();
-        HitResult selected = minecraft.hitResult;
-        var cameraHit = camera.getCrosshairHitResult();
-        double reach = player.getBlockReach();
-        // EF 20.15.5 selection: strict near-camera test, otherwise vanilla fallback.
-        if (camera.isTPSMode() && cameraHit != null
-                && cameraHit.getLocation().distanceToSqr(player.getEyePosition()) < reach * reach)
-            selected = cameraHit;
-        var entityHit = selected == null ? null : RenderEngine.asEntityHitResult(selected);
+        HitResult selected = EpicCrosshairPick.current(minecraft);
+        var entityHit = EpicCrosshairPick.entity(selected);
         var blockHit = selected == null ? null : RenderEngine.asBlockHitResult(selected);
         Target target = entityHit != null
                 ? (entityHit.getEntity() instanceof LivingEntity || entityHit.getEntity() instanceof PartEntity<?>

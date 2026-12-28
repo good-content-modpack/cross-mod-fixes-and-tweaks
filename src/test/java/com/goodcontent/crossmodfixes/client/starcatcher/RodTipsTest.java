@@ -78,6 +78,17 @@ class RodTipsTest {
         assertEquals(hand.m11() * 7.5 / 16, screen.y, 1e-5);
     }
 
+    @Test void singularWorldTransformCannotPublishANonfiniteTipOrReuseOldPose() {
+        var tips = new RodTips.Frames<String, String>();
+        var identity = new Matrix4f();
+        tips.begin(identity, Vec3.ZERO);
+        tips.capture("player", "rod", identity);
+        tips.begin(new Matrix4f().scaling(0), Vec3.ZERO);
+        assertNotNull(tips.lookup("player", "rod"));
+        tips.capture("player", "rod", identity);
+        assertNull(tips.lookup("player", "rod"));
+    }
+
     @Test void changingRodsAndLoggingOutInvalidateOldPositions() {
         var tips = new RodTips.Frames<String, String>();
         var identity = new Matrix4f();

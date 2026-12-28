@@ -19,6 +19,23 @@ final class MeleeContactSamplesTest {
         assertFalse(preview.hits(.02f, .04f, 1, 3, 3, (shape, time) -> time < .02f || time > .04f));
     }
 
+    @Test void exactShapeIndicesAndFinalContactTimeAreNotRoundedAway() {
+        var checked = new java.util.ArrayList<Integer>();
+        assertFalse(new MeleeContactSamples().hits(.01f, .05f, 1, 23, 23, (shape, time) -> {
+            checked.add(shape);
+            return false;
+        }));
+        assertEquals(java.util.stream.IntStream.range(0, 23).boxed().toList(), checked);
+        assertTrue(new MeleeContactSamples().hits(.01f, .05f, 1, 1, 1, (shape, time) -> time == .05f));
+    }
+
+    @Test void epicPickMatchesPerspectiveAndStrictReachFallback() {
+        assertEquals("native", EpicCrosshairPick.select("native", "camera", false, 0, 16));
+        assertEquals("native", EpicCrosshairPick.select("native", null, true, 0, 16));
+        assertEquals("native", EpicCrosshairPick.select("native", "camera", true, 16, 16));
+        assertEquals("camera", EpicCrosshairPick.select("native", "camera", true, 15.9, 16));
+    }
+
     @Test void degenerateContactIsCheckedButMalformedWindowsCannotRunAway() {
         var preview = new MeleeContactSamples();
         assertTrue(preview.hits(.1f, .1f, 1, 1, 1, (shape, time) -> time == .1f));

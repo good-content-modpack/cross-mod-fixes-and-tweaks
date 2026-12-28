@@ -41,7 +41,7 @@ public final class AmbientSurfaceSpawnControl {
 
         // Pack-owned replacement for the former In Control Y<=62 natural-only rule.
         // The query waives this one restriction, never another listener's DENY result.
-        if (overworld && spawnType == MobSpawnType.NATURAL && event.getY() <= 62
+        if (legacyUndergroundBand(overworld, spawnType, event.getY())
                 && event.getEntity().getType().is(Tags.LEGACY_UNDERGROUND_DENIED)
                 && !GeologicalAmbientEligibilityEvent.eligible(event.getLevel(),
                     BlockPos.containing(event.getX(), event.getY(), event.getZ()),
@@ -79,6 +79,10 @@ public final class AmbientSurfaceSpawnControl {
                 deniedSurface)) {
             event.setResult(Event.Result.DENY);
         }
+    }
+
+    static boolean legacyUndergroundBand(boolean overworld, MobSpawnType type, double y) {
+        return overworld && type == MobSpawnType.NATURAL && Mth.floor(y) <= 62;
     }
 
     static boolean shouldDeny(

@@ -18,7 +18,7 @@ final class StyleSnapshotLimits {
     private StyleSnapshotLimits() {}
 
     static List<ResourceLocation> sources(Collection<ResourceLocation> sources) {
-        return sources.stream().sorted().limit(MAX_SOURCES).toList();
+        return sources.stream().filter(StyleSnapshotPages::encodable).sorted().limit(MAX_SOURCES).toList();
     }
 
     static String name(String name) {

@@ -14,6 +14,7 @@ import net.minecraftforge.fml.common.Mod;
 
 @Mod.EventBusSubscriber(modid = BetterContentFixes.MOD_ID, value = Dist.CLIENT)
 public final class StyleInventoryEntry {
+    private static final java.util.Map<AbstractContainerScreen<?>, Button> BUTTONS = new java.util.WeakHashMap<>();
     private StyleInventoryEntry() {}
 
     @SubscribeEvent
@@ -23,11 +24,26 @@ public final class StyleInventoryEntry {
                     screen.getClass().getName(), ModList.get().isLoaded("epicfight"))) return;
         if (StyleInventoryPolicy.journalHost(ModList.get().isLoaded("status_journal"),
                 screen instanceof InventoryScreen, screen.getClass().getName())) return;
-        int left = screen.getGuiLeft();
-        int top = screen.getGuiTop();
-        event.addListener(Button.builder(Component.translatable("screen.cross_mod_fixes.fighting_styles"),
-                button -> openStyles())
-                .bounds(StyleInventoryPolicy.buttonX(left), StyleInventoryPolicy.buttonY(top), 83, 18).build());
+        Button styles = Button.builder(Component.translatable("screen.cross_mod_fixes.fighting_styles"),
+                button -> openStyles()).bounds(0, 0, 83, 18).build();
+        BUTTONS.put(screen, styles);
+        followOrigin(screen);
+        event.addListener(styles);
+    }
+
+    @SubscribeEvent public static void beforeRender(ScreenEvent.Render.Pre event) {
+        if (event.getScreen() instanceof AbstractContainerScreen<?> screen) followOrigin(screen);
+    }
+
+    @SubscribeEvent public static void beforeClick(ScreenEvent.MouseButtonPressed.Pre event) {
+        if (event.getScreen() instanceof AbstractContainerScreen<?> screen) followOrigin(screen);
+    }
+
+    private static void followOrigin(AbstractContainerScreen<?> screen) {
+        var button = BUTTONS.get(screen);
+        if (button == null) return;
+        button.setX(StyleInventoryPolicy.buttonX(screen.getGuiLeft()));
+        button.setY(StyleInventoryPolicy.buttonY(screen.getGuiTop()));
     }
 
     private static void openStyles() {

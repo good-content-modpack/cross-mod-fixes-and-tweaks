@@ -1,7 +1,5 @@
 // Independent exact ATL annotation-applicability correction; no early-loader mixin.
-import groovy.json.JsonSlurper
 import java.nio.file.Files
-import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 import java.util.UUID
 
@@ -9,6 +7,7 @@ def startupSpec = file('src/upstreamRuntime/startup-overrides-v1.json')
 def startupBuilder = file('scripts/build_upstream_startup_overrides.py')
 def startupControls = file('scripts/test_upstream_startup_overrides.py')
 def startupLegacy = file('scripts/build_upstream_runtime_overrides.py')
+def bundleTool = file('scripts/qualification_bundle.py')
 def startupDigest = { File path -> MessageDigest.getInstance('SHA-256').digest(path.bytes).encodeHex().toString() }
 def startupSafe = { File file ->
     def path = file.toPath().toAbsolutePath()
@@ -23,27 +22,25 @@ def qualifyUpstreamStartupOverrides = tasks.register('qualifyUpstreamStartupOver
     group = 'verification'
     description = 'Qualifies exact ATL Citadel issue applicability with real Forge scan and Maven range controls.'
     dependsOn('stageRuntimeJar')
-    inputs.files(startupSpec, startupBuilder, startupControls, startupLegacy)
+    inputs.files(startupSpec, startupBuilder, startupControls, startupLegacy, bundleTool)
     outputs.upToDateWhen { false }
     doLast {
         def retained = startupSafe(layout.buildDirectory.dir('upstream-startup-evidence').get().asFile)
         retained.mkdirs()
-        def originals = startupSafe(new File(retained, "originals-${startupDigest(startupSpec)}"))
-        if (!originals.exists()) {
-            exec { commandLine('python3', '-B', startupBuilder.absolutePath, '--fetch-originals', originals.absolutePath) }
-        }
+        def specSha = startupDigest(startupSpec)
+        def originals = startupSafe(new File(retained, "verified-originals-${specSha}"))
+        def offlineArgs = gradle.startParameter.offline ? ['--offline'] : []
+        exec { commandLine(['python3', '-B', startupBuilder.absolutePath, '--ensure-originals', originals.absolutePath] + offlineArgs) }
         def attempt = startupSafe(new File(retained, "attempt-${UUID.randomUUID()}"))
         if (!attempt.mkdir()) throw new GradleException('Fresh startup qualification evidence required')
-        exec { commandLine('python3', '-B', startupControls.absolutePath, '--inputs', originals.absolutePath,
-            '--evidence', new File(attempt, 'controls').absolutePath) }
+        def toolCache = startupSafe(new File(retained, 'verified-tools'))
+        exec { commandLine(['python3', '-B', startupControls.absolutePath, '--inputs', originals.absolutePath,
+            '--evidence', new File(attempt, 'controls').absolutePath, '--tool-cache', toolCache.absolutePath] + offlineArgs) }
         def output = new File(attempt, 'qualified')
         exec { commandLine('python3', '-B', startupBuilder.absolutePath, '--inputs', originals.absolutePath, '--output', output.absolutePath) }
-        def spec = new JsonSlurper().parse(startupSpec)
         def destination = startupSafe(layout.buildDirectory.dir('upstream-startup-overrides').get().asFile)
-        destination.mkdirs()
-        [spec.artifact.output, 'receipt.json'].each { name ->
-            Files.copy(new File(output, name).toPath(), startupSafe(new File(destination, name)).toPath(), StandardCopyOption.REPLACE_EXISTING)
-        }
+        exec { commandLine('python3', '-B', bundleTool.absolutePath,
+            output.absolutePath, destination.absolutePath, specSha, '1') }
         logger.lifecycle("Qualified local-only ATL startup applicability support; runtime acceptance NOT_EVALUATED; evidence ${attempt}")
     }
 }

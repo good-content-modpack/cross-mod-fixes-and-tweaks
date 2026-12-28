@@ -61,7 +61,9 @@ class PerspectiveNativeContractTest {
     @Test
     @SuppressWarnings("unchecked")
     void shippingClientMixinHasStrictDevelopmentAndProductionSelectors() throws Exception {
-        try (var jar = new ZipFile("build/libs/cross-mod-fixes-and-tweaks-0.1.9.jar")) {
+        String runtimeJar = System.getProperty("bc.perspective.runtimeJar");
+        assertNotNull(runtimeJar, "Bind the exact stageRuntimeJar output from Gradle");
+        try (var jar = new ZipFile(runtimeJar)) {
             var config = JsonParser.parseReader(new InputStreamReader(jar.getInputStream(
                     jar.getEntry("cross_mod_fixes.mixins.json")))).getAsJsonObject();
             assertTrue(config.getAsJsonArray("client").asList().stream()

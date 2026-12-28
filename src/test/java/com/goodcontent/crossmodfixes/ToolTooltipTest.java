@@ -58,7 +58,7 @@ public class ToolTooltipTest {
     }
 
     @Test void runtimeUsesNativeProvidersAndDoesNotShipTheHistoricalCatalogue() throws Exception {
-        try (var jar = new java.util.jar.JarFile("build/reobfJarJar/output.jar")) {
+        try (var jar = new java.util.jar.JarFile(StagedRuntimeArtifact.path().toFile())) {
             assertNull(jar.getEntry("assets/cross_mod_fixes/tooltips/effects.json"));
             assertTrue(jar.stream().noneMatch(entry -> entry.getName().endsWith("/ToolTooltipSummaryProvider.class")
                     || entry.getName().endsWith("/ToolTooltipCatalogue.class")));

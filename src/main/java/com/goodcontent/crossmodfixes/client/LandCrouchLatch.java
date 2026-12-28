@@ -16,6 +16,8 @@ final class LandCrouchLatch {
 
     void clearLatch() { latched = false; }
 
+    void syncKey(boolean physicallyDown) { keyWasDown = physicallyDown; }
+
     void seed(boolean physicallyDown) {
         latched = false;
         keyWasDown = physicallyDown;

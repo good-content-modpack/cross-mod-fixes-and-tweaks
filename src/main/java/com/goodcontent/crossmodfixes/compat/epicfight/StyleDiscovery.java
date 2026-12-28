@@ -23,6 +23,8 @@ public final class StyleDiscovery {
 
     private StyleDiscovery() {}
 
+    static void clearPending() { ATTACKS.clear(); }
+
     public static void observeAttackStart(ServerPlayerPatch patch) {
         ServerPlayer player = patch.getOriginal();
         if (player == null || player.level().isClientSide) return;
@@ -68,7 +70,8 @@ public final class StyleDiscovery {
         var phase = patch.getAttackingHand();
         boolean secondary = phase == InteractionHand.OFF_HAND || (phase == null
                 && player.getOffhandItem() == attack.weapon() && player.getMainHandItem() == attack.secondary());
-        if ((secondary ? player.getOffhandItem() : player.getMainHandItem()) != attack.weapon()) return;
+        if (!strikingSetupMatches(secondary, player.getMainHandItem(), player.getOffhandItem(),
+                attack.weapon(), attack.secondary())) return;
         var entry = attack.entry();
         var motion = source.getAnimation().registryName();
         if (motion == null || !entry.animations().contains(motion)) return;
@@ -84,5 +87,9 @@ public final class StyleDiscovery {
                 Component.translatable("message.cross_mod_fixes.style_discovered", entry.name()),
                 Component.translatable("message.cross_mod_fixes.style_hint")));
         StyleNetwork.sync(player, patch);
+    }
+
+    static boolean strikingSetupMatches(boolean secondary, Object main, Object offhand, Object leader, Object capturedSecondary) {
+        return secondary ? offhand == leader && main == capturedSecondary : main == leader;
     }
 }

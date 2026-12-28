@@ -65,7 +65,7 @@ class StarcatcherLineNativeContractTest {
     }
 
     @Test void runtimeShipsOnlyTheTwoClientRenderHooksForStarcatcher() throws IOException {
-        try (var jar = new ZipFile("build/libs/cross-mod-fixes-and-tweaks-0.1.9.jar")) {
+        try (var jar = StagedRuntimeArtifact.open()) {
             var config = JsonParser.parseReader(new InputStreamReader(jar.getInputStream(
                     jar.getEntry("cross_mod_fixes.mixins.json")), StandardCharsets.UTF_8)).getAsJsonObject();
             for (String side : List.of("mixins", "server", "client")) {

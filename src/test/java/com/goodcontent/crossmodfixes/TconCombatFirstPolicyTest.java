@@ -92,6 +92,15 @@ public final class TconCombatFirstPolicyTest {
         assertFalse((boolean) facade.invoke(null, player), "Non-mining offhand must not suppress main-hand mining");
         player.mirrored = true;
         assertTrue((boolean) facade.invoke(null, player), "EF offhand leadership selects the striking weapon");
+        var regularMain = player.main;
+        var offhandWeapon = player.offhand;
+        player.main = offhandWeapon;
+        player.offhand = regularMain;
+        player.offhand.tag = Tags.ADAPTIVE_TOOLS;
+        assertTrue((boolean) facade.invoke(null, player), "Mirrored adaptive offhand must not allow physical main-hand weapon mining");
+        player.offhand.tag = null;
+        player.main = regularMain;
+        player.offhand = offhandWeapon;
         player.mirrored = false;
         player.main.tag = Tags.COMBAT_FIRST;
         assertTrue((boolean) facade.invoke(null, player), "Pack weapon classification beats a mining hook");

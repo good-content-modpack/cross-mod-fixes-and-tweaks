@@ -43,6 +43,7 @@ public final class EpicFightServerAbiTest {
     }
     @Test public void currentEpicFightAlreadyMarksTheClientOnlyDescriptorForForgeStripping() throws Exception {
         String raw = System.getProperty("bc.markerRender.10509594");
+        assertNotNull(raw, "Bind the exact current Epic Fight provider with -Dbc.markerRender.10509594=/path/to/jar");
         assertEquals("01d4f40239c14e2ca612991fa6d65ae6fe02d4c5", hash(Files.readAllBytes(Path.of(raw)), "SHA-1"));
         MethodNode method = selected(node(resource(raw)));
         assertTrue(method.visibleAnnotations.stream().anyMatch(a ->
@@ -176,6 +177,7 @@ public final class EpicFightServerAbiTest {
     }
     public static void main(String[] args) throws Exception {
         var test = new EpicFightServerAbiTest();
+        test.currentEpicFightAlreadyMarksTheClientOnlyDescriptorForForgeStripping();
         test.exactRawAndOfficialMappedResourcesAreIndependentlyPinned();
         test.serverRemovesExactlyOneMemberAndPreservesEveryOtherBytecodeAttribute();
         test.clientIsExactNoopEvenForUnrecognizedResource();
@@ -184,6 +186,6 @@ public final class EpicFightServerAbiTest {
         test.repeatedApplicationFailsAndCannotRemoveAnyAdditionalMethod();
         test.requiredServerOnlyConfigAndPluginAreOutsideReservedNamespace();
         test.actualMixinLoaderMakesRequiredConfigDriftAnErrorNotAnOptionalWarning();
-        System.out.println("PASS: 8 pure startup ABI controls, exact raw/mapped resources; actual native application pending");
+        System.out.println("PASS: 9 pure startup ABI controls, exact raw/mapped resources; actual native application pending");
     }
 }

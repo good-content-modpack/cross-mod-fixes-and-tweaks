@@ -9,17 +9,21 @@ public record ToolTooltipSnapshot(Component name, Set<String> capabilities, List
                                   List<Component> performance, List<Component> actions,
                                   List<ToolTooltipEffect> effects, List<Component> lore) {
     public ToolTooltipSnapshot {
-        name = name.copy();
+        name = detached(name);
         capabilities = Set.copyOf(capabilities);
         state = copy(state); performance = copy(performance); actions = copy(actions); lore = copy(lore);
         effects = List.copyOf(effects);
     }
-    @Override public Component name() { return name.copy(); }
+    @Override public Component name() { return detached(name); }
     @Override public List<Component> state() { return copy(state); }
     @Override public List<Component> performance() { return copy(performance); }
     @Override public List<Component> actions() { return copy(actions); }
     @Override public List<Component> lore() { return copy(lore); }
     private static List<Component> copy(List<Component> rows) {
-        return rows.stream().map(c -> (Component)c.copy()).toList();
+        return rows.stream().map(ToolTooltipSnapshot::detached).toList();
+    }
+    static Component detached(Component text) {
+        // Vanilla chat JSON recursively copies siblings, translation arguments and hover contents.
+        return Component.Serializer.fromJson(Component.Serializer.toJson(text));
     }
 }

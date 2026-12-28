@@ -29,8 +29,10 @@ def prepare = tasks.register('prepareNativeForgeApiSdk') {
     doLast {
         def output = new ByteArrayOutputStream()
         project.exec {
-            commandLine('python3', '-B', project.file('scripts/prepare_native_forge_api_sdk.py'),
-                    '--root', root, '--tool', tool, '--mapping', mapping)
+            def args = ['python3', '-B', project.file('scripts/prepare_native_forge_api_sdk.py'),
+                    '--root', root, '--tool', tool, '--mapping', mapping]
+            if (gradle.startParameter.offline) args.add('--offline')
+            commandLine(args)
             standardOutput = output
         }
         def attempt = new File(output.toString('UTF-8').readLines().first())

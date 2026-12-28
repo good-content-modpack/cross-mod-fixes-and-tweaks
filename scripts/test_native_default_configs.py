@@ -13,7 +13,7 @@ import uuid
 spec = importlib.util.spec_from_file_location('fixture', Path(__file__).with_name('native_default_configs.py'))
 f = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(f)
-E = Path(os.environ.get('BC_NATIVE_DEFAULT_TEST_EVIDENCE_DIR', Path(__file__).resolve().parents[1] / 'build/native-default-controls')) / str(uuid.uuid4())
+E = Path(os.environ.get('BC_NATIVE_DEFAULT_TEST_EVIDENCE_DIR', Path(__file__).resolve().parents[1] / 'build/native-default-controls')).resolve() / str(uuid.uuid4())
 E.mkdir(parents=True)
 SNAPSHOT = Path(__file__).resolve().parents[1] / 'gradle/native-default-configs-v2'
 LEGACY_SNAPSHOT = SNAPSHOT.with_name('native-default-configs')
@@ -42,7 +42,7 @@ EXPECTED_DISABLED = {
 
 class Controls(unittest.TestCase):
     def setUp(self):
-        self.case = E / self._testMethodName
+        self.case = E / self._testMethodName / str(uuid.uuid4())
         self.root = self.case / 'authority'
         self.root.mkdir(parents=True)
         for name in f.APPROVED:
@@ -57,10 +57,10 @@ class Controls(unittest.TestCase):
         self.snapshot = self.case / 'snapshot'
         f.create_snapshot(self.root, self.snapshot)
         self.base = self.case / 'build/gametest'
-        self.run = self.base / str(uuid.uuid4())
+        self.run_dir = self.base / str(uuid.uuid4())
 
     def prepare(self):
-        return f.prepare(self.root, self.snapshot, self.run, self.base)
+        return f.prepare(self.root, self.snapshot, self.run_dir, self.base)
 
     def test_cold_launch_preserves_policy_and_only_adds_observed_defaults(self):
         animal = self.root / f.ANIMAL
@@ -68,10 +68,10 @@ class Controls(unittest.TestCase):
         animal.write_bytes((SNAPSHOT.parents[3] / 'good-content-modpack' / f.ANIMAL).read_bytes())
         self.git('add', f.ANIMAL)
         self.git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@invalid', 'commit', '-qm', 'Animal defaults')
-        receipt = f.prepare(self.root, self.snapshot, self.run, self.base, complete=True)
+        receipt = f.prepare(self.root, self.snapshot, self.run_dir, self.base, complete=True)
         self.assertEqual(4, len(receipt['inputs']))
-        self.assertEqual(f.ANIMAL_SHA, f.digest((self.run / f.ANIMAL).read_bytes()))
-        data = (self.run / SOPHISTICATED).read_bytes()
+        self.assertEqual(f.ANIMAL_SHA, f.digest((self.run_dir / f.ANIMAL).read_bytes()))
+        data = (self.run_dir / SOPHISTICATED).read_bytes()
         self.assertEqual('26454573604f2f4a32b09e186cac9194194c55ec79bc8101a5c1c70e400c046e', f.digest(data))
         entries = tomllib.loads(data.decode())['common']['enabledItems']
         self.assertEqual(215, len(entries))
@@ -83,10 +83,10 @@ class Controls(unittest.TestCase):
         self.assertEqual(3, len(receipt['inputs']))
         self.assertEqual(set(EXPECTED_INPUTS), {r['source'] for r in receipt['inputs']})
         self.assertTrue(all(r['before_sha256'] is None for r in receipt['inputs']))
-        self.assertEqual(str(self.run.resolve()), receipt['actual_configured_run'])
+        self.assertEqual(str(self.run_dir.resolve()), receipt['actual_configured_run'])
         for name, expected in f.APPROVED.items():
-            self.assertEqual(expected, f.digest((self.run / name).read_bytes()))
-        self.assertEqual(receipt, json.loads((self.run / 'native-default-config-inputs.json').read_text()))
+            self.assertEqual(expected, f.digest((self.run_dir / name).read_bytes()))
+        self.assertEqual(receipt, json.loads((self.run_dir / 'native-default-config-inputs.json').read_text()))
 
     def test_exact_inventory_and_legacy_inputs_preserved(self):
         self.assertEqual(EXPECTED_INPUTS, f.APPROVED)
@@ -99,7 +99,7 @@ class Controls(unittest.TestCase):
 
     def test_production_sophisticated_policy_preserved(self):
         self.prepare()
-        for path in (SNAPSHOT / SOPHISTICATED, self.run / SOPHISTICATED):
+        for path in (SNAPSHOT / SOPHISTICATED, self.run_dir / SOPHISTICATED):
             data = tomllib.loads(path.read_text())
             self.assertEqual({'common'}, set(data))
             self.assertEqual({'enabledItems'}, set(data['common']))
@@ -115,21 +115,21 @@ class Controls(unittest.TestCase):
     def test_legacy_two_input_snapshot_rejected_before_attempt_writes(self):
         self.snapshot = LEGACY_SNAPSHOT
         with self.assertRaises(f.FixtureError): self.prepare()
-        self.assertFalse(self.run.exists())
+        self.assertFalse(self.run_dir.exists())
 
     def test_missing_sophisticated_snapshot_rejected_before_attempt_writes(self):
         p = self.snapshot / SOPHISTICATED
         p.rename(self.case / 'retained-missing-sophisticated-snapshot.toml')
         with self.assertRaises(f.FixtureError): self.prepare()
-        self.assertFalse(self.run.exists())
+        self.assertFalse(self.run_dir.exists())
 
     def test_missing_sophisticated_authority_rejected_before_attempt_writes(self):
         (self.root / SOPHISTICATED).rename(self.case / 'retained-missing-sophisticated-authority.toml')
         with self.assertRaises(f.FixtureError): self.prepare()
-        self.assertFalse(self.run.exists())
+        self.assertFalse(self.run_dir.exists())
 
     def test_existing_custom_sophisticated_bytes_reject_all_writes(self):
-        target = self.run / SOPHISTICATED
+        target = self.run_dir / SOPHISTICATED
         target.parent.mkdir(parents=True)
         original = b'# exact operator bytes\r\n[common]\r\nenabledItems = []\r\n'
         target.write_bytes(original)
@@ -138,31 +138,32 @@ class Controls(unittest.TestCase):
         self.assertEqual(original, target.read_bytes())
         self.assertEqual(before, target.stat().st_mtime_ns)
         self.assertEqual([target], list(target.parent.iterdir()))
-        self.assertFalse((self.run / 'native-default-config-inputs.json').exists())
+        self.assertFalse((self.run_dir / 'native-default-config-inputs.json').exists())
 
     def test_sophisticated_symlink_rejects_all_writes(self):
-        target = self.run / SOPHISTICATED
+        target = self.run_dir / SOPHISTICATED
         target.parent.mkdir(parents=True)
         outside = self.case / 'operator-sophisticated.toml'
         original = b'preserve=true\n'; outside.write_bytes(original)
         target.symlink_to(outside)
+        self.assertEqual(outside, target.resolve(strict=True))
         with self.assertRaises(f.FixtureError): self.prepare()
         self.assertEqual(original, outside.read_bytes())
         self.assertEqual([target], list(target.parent.iterdir()))
-        self.assertFalse((self.run / 'native-default-config-inputs.json').exists())
+        self.assertFalse((self.run_dir / 'native-default-config-inputs.json').exists())
 
     def test_sophisticated_disabled_policy_change_rejected(self):
         target = self.snapshot / SOPHISTICATED
         target.chmod(0o644)
         target.write_bytes(target.read_bytes().replace(b'copper_backpack|false', b'copper_backpack|true'))
         with self.assertRaises(f.FixtureError): self.prepare()
-        self.assertFalse(self.run.exists())
+        self.assertFalse(self.run_dir.exists())
 
     def test_sophisticated_working_authority_policy_change_rejected(self):
         target = self.root / SOPHISTICATED
         target.write_bytes(target.read_bytes().replace(b'copper_backpack|false', b'copper_backpack|true'))
         with self.assertRaises(f.FixtureError): self.prepare()
-        self.assertFalse(self.run.exists())
+        self.assertFalse(self.run_dir.exists())
 
     def test_sophisticated_committed_authority_policy_change_rejected(self):
         target = self.root / SOPHISTICATED
@@ -171,7 +172,7 @@ class Controls(unittest.TestCase):
         self.git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@invalid', 'commit', '-qm',
                  'Retained negative: production-disabled policy changed')
         with self.assertRaises(f.FixtureError): self.prepare()
-        self.assertFalse(self.run.exists())
+        self.assertFalse(self.run_dir.exists())
 
     def test_sophisticated_origin_blob_forgery_rejected(self):
         target = self.snapshot / 'origin.json'; target.chmod(0o644)
@@ -179,7 +180,7 @@ class Controls(unittest.TestCase):
         origin['files'][SOPHISTICATED]['git_blob'] = 'forged'
         target.write_text(json.dumps(origin))
         with self.assertRaises(f.FixtureError): self.prepare()
-        self.assertFalse(self.run.exists())
+        self.assertFalse(self.run_dir.exists())
 
     def test_three_input_cli_snapshot_and_prepare(self):
         cli_snapshot = self.case / 'cli-snapshot'
@@ -187,43 +188,43 @@ class Controls(unittest.TestCase):
         subprocess.run([sys.executable, '-B', script, 'snapshot', '--root', str(self.root),
                         '--snapshot', str(cli_snapshot)], check=True, capture_output=True, timeout=15, env=f.git_environment())
         subprocess.run([sys.executable, '-B', script, 'prepare', '--root', str(self.root),
-                        '--snapshot', str(cli_snapshot), '--run', str(self.run), '--base', str(self.base)],
+                        '--snapshot', str(cli_snapshot), '--run', str(self.run_dir), '--base', str(self.base)],
                        check=True, capture_output=True, timeout=15, env=f.git_environment())
-        receipt = json.loads((self.run / 'native-default-config-inputs.json').read_text())
+        receipt = json.loads((self.run_dir / 'native-default-config-inputs.json').read_text())
         self.assertEqual(set(EXPECTED_INPUTS), {entry['source'] for entry in receipt['inputs']})
         self.assertEqual(set(EXPECTED_INPUTS), set(receipt['immutable_snapshot_origin']['files']))
 
     def test_existing_approved_bytes_preserved(self):
         before = {}
         for name in f.APPROVED:
-            p = self.run / name; p.parent.mkdir(parents=True, exist_ok=True)
+            p = self.run_dir / name; p.parent.mkdir(parents=True, exist_ok=True)
             p.write_bytes((self.snapshot / name).read_bytes()); before[name] = (p.read_bytes(), p.stat().st_mtime_ns)
         self.prepare()
         for name, (data, mtime) in before.items():
-            self.assertEqual(data, (self.run / name).read_bytes())
-            self.assertEqual(mtime, (self.run / name).stat().st_mtime_ns)
+            self.assertEqual(data, (self.run_dir / name).read_bytes())
+            self.assertEqual(mtime, (self.run_dir / name).stat().st_mtime_ns)
 
     def test_missing_authority_rejected(self):
         self.root = self.case / 'missing-root'
         with self.assertRaises(f.FixtureError): self.prepare()
-        self.assertFalse(self.run.exists())
+        self.assertFalse(self.run_dir.exists())
 
     def test_untracked_authority_rejected(self):
         self.git('rm', '--cached', next(iter(f.APPROVED)))
         with self.assertRaises(f.FixtureError): self.prepare()
-        self.assertFalse(self.run.exists())
+        self.assertFalse(self.run_dir.exists())
 
     def test_working_source_mismatch_rejected(self):
         (self.root / next(iter(f.APPROVED))).write_text('guessed=true\n')
         with self.assertRaises(f.FixtureError): self.prepare()
-        self.assertFalse(self.run.exists())
+        self.assertFalse(self.run_dir.exists())
 
     def test_committed_head_mismatch_rejected(self):
         (self.root / next(iter(f.APPROVED))).write_text('different=true\n')
         self.git('add', '.')
         self.git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@invalid', 'commit', '-qm', 'Wrong tracked input control')
         with self.assertRaises(f.FixtureError): self.prepare()
-        self.assertFalse(self.run.exists())
+        self.assertFalse(self.run_dir.exists())
 
     def test_unrelated_root_commit_preserves_scoped_inputs(self):
         original = json.loads((self.snapshot / 'origin.json').read_text())
@@ -239,38 +240,41 @@ class Controls(unittest.TestCase):
     def test_missing_snapshot_rejected(self):
         self.snapshot = self.case / 'missing-snapshot'
         with self.assertRaises(f.FixtureError): self.prepare()
-        self.assertFalse(self.run.exists())
+        self.assertFalse(self.run_dir.exists())
 
     def test_snapshot_mismatch_rejected(self):
         p = self.snapshot / next(iter(f.APPROVED)); p.chmod(0o644); p.write_text('guessed=true\n')
         with self.assertRaises(f.FixtureError): self.prepare()
-        self.assertFalse(self.run.exists())
+        self.assertFalse(self.run_dir.exists())
 
     def test_extra_snapshot_input_rejected(self):
         (self.snapshot / 'Sources.cfg').write_text('not approved')
         with self.assertRaises(f.FixtureError): self.prepare()
-        self.assertFalse(self.run.exists())
+        self.assertFalse(self.run_dir.exists())
 
     def test_wrong_destination_rejected(self):
-        self.run = self.case / 'operator-run' / str(uuid.uuid4())
+        self.run_dir = self.case / 'operator-run' / str(uuid.uuid4())
         with self.assertRaises(f.FixtureError): self.prepare()
-        self.assertFalse(self.run.exists())
+        self.assertFalse(self.run_dir.exists())
 
     def test_non_uuid_destination_rejected(self):
-        self.run = self.base / 'ordinary-run'
+        self.run_dir = self.base / 'ordinary-run'
         with self.assertRaises(f.FixtureError): self.prepare()
-        self.assertFalse(self.run.exists())
+        self.assertFalse(self.run_dir.exists())
 
     def test_existing_custom_bytes_not_overwritten(self):
-        p = self.run / next(iter(f.APPROVED)); p.parent.mkdir(parents=True)
+        p = self.run_dir / next(iter(f.APPROVED)); p.parent.mkdir(parents=True)
         original = b'# preserve exact\r\ncustom=true\r\n'; p.write_bytes(original)
         with self.assertRaises(f.FixtureError): self.prepare()
         self.assertEqual(original, p.read_bytes())
-        self.assertFalse((self.run / 'native-default-config-inputs.json').exists())
+        self.assertFalse((self.run_dir / 'native-default-config-inputs.json').exists())
 
     def test_symlink_destination_rejected(self):
         outside = self.case / 'operator-config'; outside.mkdir()
-        self.run.mkdir(parents=True); (self.run / 'config').symlink_to(outside, target_is_directory=True)
+        self.run_dir.mkdir(parents=True)
+        link = self.run_dir / 'config'
+        link.symlink_to(outside, target_is_directory=True)
+        self.assertEqual(outside, link.resolve(strict=True))
         with self.assertRaises(f.FixtureError): self.prepare()
         self.assertFalse(list(outside.iterdir()))
 
@@ -278,14 +282,14 @@ class Controls(unittest.TestCase):
         p = self.snapshot / 'origin.json'; p.chmod(0o644)
         data = json.loads(p.read_text()); data['root_head'] = 'HEAD'; p.write_text(json.dumps(data))
         with self.assertRaises(f.FixtureError): self.prepare()
-        self.assertFalse(self.run.exists())
+        self.assertFalse(self.run_dir.exists())
 
     def test_forged_origin_rejected(self):
         p = self.snapshot / 'origin.json'; p.chmod(0o644)
         data = json.loads(p.read_text()); data['files'][next(iter(f.APPROVED))]['git_blob'] = 'forged'
         p.write_text(json.dumps(data))
         with self.assertRaises(f.FixtureError): self.prepare()
-        self.assertFalse(self.run.exists())
+        self.assertFalse(self.run_dir.exists())
 
 
 if __name__ == '__main__':

@@ -8,6 +8,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.fml.ModList;
 
 /** Local client visuals only; no packets or server-side particle broadcast. */
@@ -30,11 +31,17 @@ public final class ChoppingParticles {
         var cut = hit.getLocation().add(face.getStepX() * .015, face.getStepY() * .015, face.getStepZ() * .015);
         for (int i = 0; i < count; i++) {
             var random = mc.level.random;
-            mc.particleEngine.add(new TerrainParticle(mc.level, cut.x, cut.y, cut.z,
-                    face.getStepX() * .06 + (random.nextDouble() - .5) * .04,
-                    face.getStepY() * .06 + .025,
-                    face.getStepZ() * .06 + (random.nextDouble() - .5) * .04, material, pos)
-                    .updateSprite(material, pos).scale(.6f));
+            Vec3 speed = velocity(face, random.nextDouble(), random.nextDouble());
+            var chip = new TerrainParticle(mc.level, cut.x, cut.y, cut.z, 0, 0, 0, material, pos)
+                    .updateSprite(material, pos).scale(.6f);
+            // The native constructor randomizes and normalizes the supplied velocity.
+            chip.setParticleSpeed(speed.x, speed.y, speed.z);
+            mc.particleEngine.add(chip);
         }
+    }
+
+    static Vec3 velocity(Direction face, double x, double z) {
+        return new Vec3(face.getStepX() * .06 + (x - .5) * .04,
+                face.getStepY() * .06 + .025, face.getStepZ() * .06 + (z - .5) * .04);
     }
 }

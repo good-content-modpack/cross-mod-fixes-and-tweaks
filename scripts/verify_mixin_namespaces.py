@@ -25,8 +25,21 @@ EXPECTED_CONFIGS = {
 def need(ok, message):
     if not ok: raise AssertionError(message)
 
+def required_injector(data):
+    injectors = data.get('injectors')
+    value = injectors.get('defaultRequire') if isinstance(injectors, dict) else None
+    return data.get('required') is True and type(value) is int and value == 1
+
+
+def mixin_list(data, key):
+    value = data.get(key, [])
+    need(type(value) is list and all(type(name) is str and name for name in value),
+         f'{key} must be a list of nonempty Mixin names')
+    return value
+
+
 def optional_skin_config(data):
-    need(data.get('required') is True and data.get('injectors', {}).get('defaultRequire') == 1,
+    need(required_injector(data),
          'Optional skin config must fail closed')
     need(data.get('package') == 'com.goodcontent.crossmodfixes.mixin.epicfight'
          and data.get('client') == ['OptionalTinkerItemSkinsMixin'] and data.get('mixins') == []
@@ -35,8 +48,7 @@ def optional_skin_config(data):
          'Optional skin config must contain only its exact client hook and version gate')
 
 def tcon_combat_config(data):
-    need(data.get('required') is True and data.get('injectors', {}).get('defaultRequire') == 1,
-         'TCon combat config must fail closed')
+    need(required_injector(data), 'TCon combat config must fail closed')
     need(data.get('package') == 'com.goodcontent.crossmodfixes.mixin.tconcombat'
          and data.get('client') == ['CombatFirstLocalPlayerMixin', 'CombatFirstMinecraftMixin']
          and data.get('mixins', []) == [] and data.get('server', []) == []
@@ -93,7 +105,7 @@ def class_identity(data):
 
 def configuration(repo):
     configs = sorted((repo/'src').glob('*/resources/*mixins.json'))
-    actual_configs = {str(file.relative_to(repo/'src')) for file in configs}
+    actual_configs = {file.relative_to(repo/'src').as_posix() for file in configs}
     need(actual_configs == EXPECTED_CONFIGS,
          'Explicit config population drift: ' + str(actual_configs ^ EXPECTED_CONFIGS))
     for name, prefix, entries, server in (
@@ -118,8 +130,7 @@ def configuration(repo):
           'FFAPIResourcePackFinderWitnessMixin', 'MoonlightGeneratedBytesWitnessMixin'], []),
     ):
         data = json.loads(next(file for file in configs if file.name == name).read_text())
-        need(data.get('required') is True and data.get('injectors', {}).get('defaultRequire') == 1,
-             'New dedicated config must fail closed: ' + name)
+        need(required_injector(data), 'New dedicated config must fail closed: ' + name)
         need(data.get('package') == prefix and data.get('mixins') == entries
              and data.get('server', []) == server and not data.get('client'),
              'Exact dedicated config namespace/population drift: ' + name)
@@ -130,8 +141,7 @@ def configuration(repo):
     chunk_io_files = [file for file in configs if file.name == CHUNK_IO_CONFIG]
     need(len(chunk_io_files) == 1, 'Exactly one dedicated chunk I/O config required')
     chunk_io = json.loads(chunk_io_files[0].read_text())
-    need(chunk_io.get('required') is True and chunk_io.get('injectors', {}).get('defaultRequire') == 1,
-         'Chunk I/O config must fail closed')
+    need(required_injector(chunk_io), 'Chunk I/O config must fail closed')
     need(chunk_io.get('package') == CHUNK_IO_CLASS.rsplit('.', 1)[0]
          and chunk_io.get('mixins') == [CHUNK_IO_CLASS.rsplit('.', 1)[1]]
          and not chunk_io.get('client') and not chunk_io.get('server'), 'Chunk I/O config must contain only its exact vanilla hook')
@@ -140,7 +150,7 @@ def configuration(repo):
     for file in configs:
         data = json.loads(file.read_text()); prefix = data['package'] + '.'; prefixes.add(prefix)
         for key in ('mixins', 'client', 'server'):
-            configured.update(prefix + name for name in data.get(key, []))
+            configured.update(prefix + name for name in mixin_list(data, key))
     for file in configs:
         plugin = json.loads(file.read_text()).get('plugin', '')
         need(not any(plugin.startswith(p) for p in prefixes), 'Plugin in union of reserved namespaces: ' + plugin)
@@ -149,6 +159,28 @@ def configuration(repo):
 def admit(name, annotated, prefixes, configured):
     if any(name.startswith(p) for p in prefixes):
         need(name in configured and annotated, 'Reserved namespace ordinary/unconfigured/non-Mixin class: ' + name)
+
+TYPE_DECLARATION = re.compile(r'\b(?:class|interface|enum|record)\s+([\w$]+)')
+DIRECT_MIXIN = re.compile(r'@(?:org\.spongepowered\.asm\.mixin\.)?Mixin\b')
+
+
+def direct_mixin_annotation(clean, simple_name):
+    # Ignore annotation operands (including nested annotations) when checking declaration modifiers.
+    flat = []
+    nesting = 0
+    for char in clean:
+        if char == '(':
+            nesting += 1
+        elif char == ')':
+            nesting -= 1
+        elif nesting == 0:
+            flat.append(char)
+    flat = ''.join(flat)
+    decl = TYPE_DECLARATION.search(flat)
+    if not decl or decl[1] != simple_name:
+        return False
+    return bool(DIRECT_MIXIN.search(flat[flat.rfind(';', 0, decl.start()) + 1:decl.start()]))
+
 
 def source_check(repo, prefixes, configured):
     found = set()
@@ -165,7 +197,7 @@ def source_check(repo, prefixes, configured):
             if any(name.startswith(p) for p in prefixes):
                 need(len(re.findall(r'\b(?:class|interface|enum|record)\s+\w+', clean)) == 1, 'Nested/extra class in reserved source: ' + str(file))
                 need(not re.search(r'\bnew\s+[\w.$<>?,\s]+\([^{};]*\)\s*\{', clean), 'Anonymous helper in reserved source: ' + str(file))
-                admit(name, bool(re.search(r'@(?:org\.spongepowered\.asm\.mixin\.)?Mixin\s*\(', clean)), prefixes, configured)
+                admit(name, direct_mixin_annotation(clean, file.stem), prefixes, configured)
                 found.add(name)
     need(found == configured, 'Configured/source Mixin set differs: ' + str(configured ^ found))
 
@@ -185,7 +217,8 @@ def compiled_check(roots, prefixes, configured):
             if name == CHUNK_IO_CLASS:
                 need(role == 'chunkIoMixins', 'Chunk I/O hook escaped its isolated AP role')
             if name in configured: found.add(name)
-    need('chunkIoMixins' in seen_roles, 'Explicit compiled chunk I/O AP role required')
+    missing = set(ROLES) - seen_roles
+    need(not missing, 'Missing explicit compiled roles: ' + ', '.join(sorted(missing)))
     need(found == configured, 'Configured/compiled Mixin set differs: ' + str(configured ^ found))
 
 if __name__ == '__main__':

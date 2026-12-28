@@ -135,7 +135,7 @@ public final class StyleState {
 
     static StyleCatalogue.Entry decodeEntry(String id, CompoundTag data) {
         var motions = data.getList("animations", Tag.TAG_STRING);
-        if (motions.size() < 3 || motions.size() > 32) return null;
+        if (!StyleCatalogue.validMotionCount(motions.size())) return null;
         var animations = new java.util.ArrayList<ResourceLocation>(motions.size());
         for (int index = 0; index < motions.size(); index++) {
             var key = ResourceLocation.tryParse(motions.getString(index));

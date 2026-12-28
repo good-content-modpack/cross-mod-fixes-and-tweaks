@@ -48,6 +48,8 @@ java {
     withSourcesJar()
 }
 
+fun annotationOutput(compile: String, suffix: String) = layout.buildDirectory.file("tmp/$compile/$compile-$suffix")
+
 // Process only the two chopping hooks with Mixin AP; all other production hooks retain
 // their existing compilation/remapping path and bytecode.
 val choppingPaths = listOf(
@@ -66,9 +68,10 @@ sourceSets.main { java.exclude(choppingPaths) }
 // process both tiny hooks together so classpath-only recompilation cannot leave a stale map.
 tasks.named<JavaCompile>(choppingMixins.compileJavaTaskName) {
     options.isIncremental = false
-    val refmap = layout.buildDirectory.file("tmp/compileChoppingMixinsJava/compileChoppingMixinsJava-refmap.json")
-    outputs.file(refmap)
-    doLast { check(refmap.get().asFile.isFile) { "Chopping annotation processor did not produce its refmap" } }
+    val refmap = annotationOutput(name, "refmap.json")
+    val mapping = annotationOutput(name, "mappings.tsrg")
+    outputs.files(refmap, mapping)
+    doLast { check(refmap.get().asFile.isFile && mapping.get().asFile.isFile) { "Missing chopping AP outputs" } }
 }
 
 // Isolate the new vanilla caravan hook's AP/refmap from all historical unprocessed hooks.
@@ -82,9 +85,10 @@ val caravanMixins by sourceSets.creating {
 sourceSets.main { java.exclude(caravanPaths) }
 tasks.named<JavaCompile>(caravanMixins.compileJavaTaskName) {
     options.isIncremental = false
-    val refmap = layout.buildDirectory.file("tmp/compileCaravanMixinsJava/compileCaravanMixinsJava-refmap.json")
-    outputs.file(refmap)
-    doLast { check(refmap.get().asFile.isFile) { "Caravan annotation processor did not produce its refmap" } }
+    val refmap = annotationOutput(name, "refmap.json")
+    val mapping = annotationOutput(name, "mappings.tsrg")
+    outputs.files(refmap, mapping)
+    doLast { check(refmap.get().asFile.isFile && mapping.get().asFile.isFile) { "Missing caravan AP outputs" } }
 }
 
 // Typed vanilla urn hooks have their own AP/refmap, independent of historical no-refmap hooks.
@@ -223,6 +227,7 @@ minecraft {
             if (withRegistrateFixture) args("--mixin.config", "cross_mod_fixes.registrate_fixture.mixins.json")
             // Mixin's actual launcher option, scoped only to this nonshipping native source run.
             args("--mixin.config", "cross_mod_fixes.native_fixture.mixins.json")
+            property("cross_mod_fixes.fellingWearFixture", "true")
             args("--mixin.config", "cross_mod_fixes.fuel_fixture.mixins.json")
             if (withNativeForgeApiFixture) args("--mixin.config", "cross_mod_fixes.native_forge_api_fixture.mixins.json")
             arg("--nogui")
@@ -301,19 +306,24 @@ val registrateOtherNativePins = configurations.create("registrateOtherNativePins
 val registrateMappedPins = configurations.create("registrateMappedPins") { isTransitive = false }
 val urnNativePins = configurations.create("urnNativePins") { isTransitive = false }
 val urnMappedOracle = configurations.create("urnMappedOracle") { isTransitive = false }
+val rawDynamicWaters = configurations.create("rawDynamicWaters") { isTransitive = false }
+val dynamicWaters = "curse.maven:dynamic-waters-1505834:9876393"
+val verifiedDynamicWaters = providers.provider {
+    val explicit = providers.gradleProperty("dynamicWatersJar").orNull
+    val local = file(explicit ?: "${System.getProperty("user.home")}/.cache/bc/packwiz-downloads/mods/dynamicwaters-14.1.0-forge-1.20.1.jar")
+    val raw = if (explicit != null || local.isFile) local else rawDynamicWaters.singleFile
+    check(raw.isFile && MessageDigest.getInstance("SHA-256").digest(raw.readBytes()).joinToString("") { "%02x".format(it) } ==
+        "d6ff0cf67b4aa94e176593eaa07d7479fb8ed07303c8e5c0833d2d74a2e5a674") { "Unexpected Dynamic Waters JAR: $raw" }
+    raw
+}
 
 dependencies {
-    // Read only Dynamic Waters' own (unmapped) carving fields, never bundle its JAR.
-    val waters = file(providers.gradleProperty("dynamicWatersJar").orElse(
-        "${System.getProperty("user.home")}/.cache/bc/packwiz-downloads/mods/dynamicwaters-14.1.0-forge-1.20.1.jar").get())
-    if (waters.isFile) {
-        check(MessageDigest.getInstance("SHA-256").digest(waters.readBytes()).joinToString("") { "%02x".format(it) } ==
-            "d6ff0cf67b4aa94e176593eaa07d7479fb8ed07303c8e5c0833d2d74a2e5a674") { "Unexpected Dynamic Waters JAR" }
-        compileOnly(files(waters))
-    } else compileOnly("curse.maven:dynamic-waters-1505834:9876393") { isTransitive = false }
+    // Read only the authenticated raw provider's own (unmapped) carving fields; never bundle it.
+    add(rawDynamicWaters.name, dynamicWaters)
+    compileOnly(files(verifiedDynamicWaters))
     // The wheel capacity GameTest exercises the joint Create + Dynamic Waters mixin.
     // Its provider must be present on the game-test runtime, never bundled in our jar.
-    add(nativeFixture.runtimeOnlyConfigurationName, fg.deobf("curse.maven:dynamic-waters-1505834:9876393"))
+    add(nativeFixture.runtimeOnlyConfigurationName, fg.deobf(dynamicWaters))
     if (withMigratedRegressionFixture) {
         add(nativeFixture.runtimeOnlyConfigurationName, fg.deobf("curse.maven:cataclysm-551586:8246047"))
         add(nativeFixture.runtimeOnlyConfigurationName, fg.deobf("curse.maven:lionfishapi-1001614:8095554"))
@@ -565,23 +575,23 @@ tasks.withType<net.minecraftforge.gradle.userdev.tasks.RenameJarInPlace>().confi
     for (source in listOf(caravanMixins, choppingMixins)) {
         val compile = source.compileJavaTaskName
         dependsOn(compile)
-        extraMappings.from(layout.buildDirectory.file("tmp/$compile/$compile-mappings.tsrg"))
+        extraMappings.from(annotationOutput(compile, "mappings.tsrg"))
     }
 }
 
+val stagedRuntimeJar = layout.buildDirectory.file("libs/${base.archivesName.get()}-$version.jar")
 val stageRuntimeJar by tasks.registering(DefaultTask::class) {
     group = "build"
     description = "Stages the reobfuscated runtime jar into build/libs using the canonical release filename."
     // An absent producer output is an invalid required input, not a NO-SOURCE Copy.
     val producer = layout.buildDirectory.file("reobfJarJar/output.jar")
-    val canonical = layout.buildDirectory.file("libs/${base.archivesName.get()}-$version.jar")
     dependsOn(tasks.named("reobfJarJar"))
     inputs.file(producer)
     inputs.property("mixinSquaredVersion", mixinSquaredVersion)
-    outputs.file(canonical)
+    outputs.file(stagedRuntimeJar)
     doLast {
         val source = producer.get().asFile
-        val destination = canonical.get().asFile.toPath()
+        val destination = stagedRuntimeJar.get().asFile.toPath()
         check(source.isFile) { "Missing required reobfuscated JarJar output: $source" }
         Files.createDirectories(destination.parent)
         val temporary = Files.createTempFile(destination.parent, ".stage-runtime-", ".jar")
@@ -655,6 +665,9 @@ tasks.withType<JavaCompile>().configureEach {
 tasks.test {
     useJUnitPlatform()
     finalizedBy(tasks.jacocoTestReport)
+    val perspectiveRuntime = stageRuntimeJar.map { it.outputs.files.singleFile }
+    inputs.file(perspectiveRuntime).withPropertyName("perspectiveRuntimeJar")
+    doFirst { systemProperty("bc.perspective.runtimeJar", perspectiveRuntime.get().absolutePath) }
 }
 
 tasks.register("headlessGameTest") {
@@ -772,6 +785,16 @@ tasks.matching { it.name == "runGameTestServer" }.configureEach {
 }
 
 tasks.processResources {
+    // AP source sets compile against main classes, not main resources. This task
+    // exclusively owns their final runtime names in resources/main for dev and jars.
+    val maps = listOf(choppingMixins to "chopping", caravanMixins to "caravan", urnMixins to "urn", chunkIoMixins to "chunk_io")
+    for ((source, suffix) in maps) {
+        val compile = source.compileJavaTaskName
+        val refmap = annotationOutput(compile, "refmap.json")
+        dependsOn(tasks.named(compile))
+        from(refmap) { rename { "cross_mod_fixes.$suffix.refmap.json" } }
+        doFirst { check(refmap.get().asFile.isFile) { "Missing annotation-processor generated $suffix refmap" } }
+    }
     val props = mapOf(
         "minecraft_version" to project.property("minecraft_version"),
         "forge_version" to project.property("forge_version"),
@@ -806,49 +829,8 @@ mixin {
     config("cross_mod_fixes.mixins.json")
     config("cross_mod_fixes.chopping.mixins.json")
 }
-// Standard dev-module resource placement, separate from processResources to avoid a cycle.
-val syncChoppingRefmap by tasks.registering(Copy::class) {
-    dependsOn(tasks.named(choppingMixins.compileJavaTaskName), tasks.named("processResources"))
-    from(layout.buildDirectory.file("tmp/compileChoppingMixinsJava/compileChoppingMixinsJava-refmap.json"))
-    rename { "cross_mod_fixes.chopping.refmap.json" }
-    into(layout.buildDirectory.dir("resources/main"))
-    doLast {
-        check(layout.buildDirectory.file("resources/main/cross_mod_fixes.chopping.refmap.json").get().asFile.isFile) {
-            "Missing annotation-processor generated chopping refmap"
-        }
-    }
-}
-val syncCaravanRefmap by tasks.registering(Copy::class) {
-    dependsOn(tasks.named(caravanMixins.compileJavaTaskName), tasks.named("processResources"))
-    from(layout.buildDirectory.file("tmp/compileCaravanMixinsJava/compileCaravanMixinsJava-refmap.json"))
-    rename { "cross_mod_fixes.caravan.refmap.json" }
-    into(layout.buildDirectory.dir("resources/main"))
-    doLast { check(layout.buildDirectory.file("resources/main/cross_mod_fixes.caravan.refmap.json").get().asFile.isFile) }
-}
-val syncUrnRefmap by tasks.registering(Copy::class) {
-    dependsOn(tasks.named(urnMixins.compileJavaTaskName), tasks.named("processResources"))
-    from(layout.buildDirectory.file("tmp/compileUrnMixinsJava/compileUrnMixinsJava-refmap.json"))
-    rename { "cross_mod_fixes.urn.refmap.json" }
-    into(layout.buildDirectory.dir("resources/main"))
-    doLast { check(layout.buildDirectory.file("resources/main/cross_mod_fixes.urn.refmap.json").get().asFile.isFile) }
-}
-val syncChunkIoRefmap by tasks.registering(Copy::class) {
-    dependsOn(tasks.named(chunkIoMixins.compileJavaTaskName), tasks.named("processResources"))
-    from(layout.buildDirectory.file("tmp/compileChunkIoMixinsJava/compileChunkIoMixinsJava-refmap.json"))
-    rename { "cross_mod_fixes.chunk_io.refmap.json" }
-    into(layout.buildDirectory.dir("resources/main"))
-    doLast { check(layout.buildDirectory.file("resources/main/cross_mod_fixes.chunk_io.refmap.json").get().asFile.isFile) }
-}
-tasks.withType<JavaCompile>().configureEach {
-    if (name != "compileJava" && name != choppingMixins.compileJavaTaskName && name != caravanMixins.compileJavaTaskName && name != urnMixins.compileJavaTaskName && name != chunkIoMixins.compileJavaTaskName) {
-        dependsOn(syncChoppingRefmap, syncCaravanRefmap, syncUrnRefmap, syncChunkIoRefmap)
-    }
-}
-tasks.named("jar") { dependsOn(syncCaravanRefmap, syncUrnRefmap, syncChunkIoRefmap) }
-tasks.withType<Test>().configureEach { dependsOn(syncChoppingRefmap, syncCaravanRefmap, syncUrnRefmap, syncChunkIoRefmap) }
-tasks.withType<Jar>().configureEach { dependsOn(syncChoppingRefmap, syncCaravanRefmap, syncUrnRefmap, syncChunkIoRefmap) }
 tasks.matching { it.name == "addMixinsToJar" || it.name == "addMixinsToSourcesJar" || it.name.startsWith("prepareRun") }
-    .configureEach { dependsOn(syncChoppingRefmap, syncCaravanRefmap, syncUrnRefmap, syncChunkIoRefmap) }
+    .configureEach { dependsOn(tasks.processResources) }
 
 val verifyRuntimeDispenserAlias by tasks.registering {
     group = "verification"
@@ -962,7 +944,9 @@ val verifyRuntimeLostCitiesSerialization by tasks.registering {
                     && !serialization.contains("distanthorizons")
                     && serialization.contains("ReentrantLock")
                     && serialization.contains("runSerialized")
-                    && serialization.contains("callSerialized")) {
+                    && serialization.contains("callSerialized")
+                    && serialization.contains("withGenerationLifetime")
+                    && serialization.contains("ServerStoppedEvent")) {
                 "Runtime Lost Cities serialization must require only Lost Cities/C2ME and retain its shared reentrant lock: $runtimeJar"
             }
 
@@ -983,8 +967,10 @@ val verifyRuntimeLostCitiesSerialization by tasks.registering {
                 "com/goodcontent/crossmodfixes/mixin/lostcities/ChunkDriverMixin.class")
             check(chunkGenerator.contains("shouldSerialize")
                     && chunkGenerator.contains("runSerialized")
+                    && chunkGenerator.contains("withGenerationLifetime")
                     && lostCityFeature.contains("shouldSerialize")
-                    && lostCityFeature.contains("callSerialized")) {
+                    && lostCityFeature.contains("callSerialized")
+                    && lostCityFeature.contains("withGenerationLifetime")) {
                 "Runtime Lost Cities decoration and feature wrappers do not share the serialization helper: $runtimeJar"
             }
             check(sectionBounds.contains("m_151570_")
@@ -1000,7 +986,8 @@ val verifyRuntimeLostCitiesSerialization by tasks.registering {
             val mixins = zip.getInputStream(mixinConfig).use { it.readBytes() }.toString(Charsets.UTF_8)
             check(mixins.contains("lostcities.ChunkGeneratorMixin")
                     && mixins.contains("lostcities.ChunkDriverMixin")
-                    && mixins.contains("lostcities.LostCityFeatureMixin")) {
+                    && mixins.contains("lostcities.LostCityFeatureMixin")
+                    && mixins.contains("lostcities.ForgeEventHandlersMixin")) {
                 "Runtime mixin configuration is missing a Lost Cities serialization wrapper: $runtimeJar"
             }
         }

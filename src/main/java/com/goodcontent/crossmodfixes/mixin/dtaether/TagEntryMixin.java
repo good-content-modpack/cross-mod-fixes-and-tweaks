@@ -14,14 +14,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(TagEntry.class)
 abstract class TagEntryMixin {
-    @Shadow(remap = false)
-    @Final
-    private ResourceLocation f_215913_;
-
-    @Shadow(remap = false)
+    @Shadow(aliases = "f_215915_", remap = false)
     @Final
     @Mutable
-    private boolean f_215915_;
+    private boolean required;
 
     @Inject(
             method = "<init>(Lnet/minecraft/resources/ResourceLocation;ZZ)V",
@@ -34,7 +30,7 @@ abstract class TagEntryMixin {
             final boolean required,
             final CallbackInfo callback
     ) {
-        betterContent$makeDtaetherBranchOptional();
+        betterContent$makeDtaetherBranchOptional(id, tag);
     }
 
     @Inject(
@@ -47,12 +43,12 @@ abstract class TagEntryMixin {
             final boolean required,
             final CallbackInfo callback
     ) {
-        betterContent$makeDtaetherBranchOptional();
+        betterContent$makeDtaetherBranchOptional(location.id(), location.tag());
     }
 
-    private void betterContent$makeDtaetherBranchOptional() {
-        if (DtaetherTagCompat.shouldTreatAsOptional(f_215913_)) {
-            f_215915_ = false;
+    private void betterContent$makeDtaetherBranchOptional(ResourceLocation id, boolean tag) {
+        if (DtaetherTagCompat.shouldTreatAsOptional(id, tag)) {
+            required = false;
         }
     }
 }

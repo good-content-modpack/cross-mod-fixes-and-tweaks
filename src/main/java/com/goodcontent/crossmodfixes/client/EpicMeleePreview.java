@@ -3,11 +3,12 @@ package com.goodcontent.crossmodfixes.client;
 import java.util.List;
 import com.goodcontent.crossmodfixes.compat.epicfight.StyleCatalogue;
 import com.goodcontent.crossmodfixes.compat.epicfight.StyleClientState;
+import com.goodcontent.crossmodfixes.compat.epicfight.StyleCombat;
 import com.goodcontent.crossmodfixes.mixin.epicfight.PreviewColliderAccess;
 import com.goodcontent.crossmodfixes.mixin.epicfight.PreviewMultiAccess;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
-import yesman.epicfight.api.animation.AnimationManager;
+import yesman.epicfight.api.animation.AnimationManager.AnimationAccessor;
 import yesman.epicfight.api.animation.Joint;
 import yesman.epicfight.api.animation.JointTransform;
 import yesman.epicfight.api.animation.Pose;
@@ -36,22 +37,14 @@ final class EpicMeleePreview {
         int counter = basic.getDataManager().getDataValue(key);
         var held = patch.getHoldingItemCapability(InteractionHand.MAIN_HAND);
         var style = StyleClientState.snapshot();
-        var selected = style.motions();
-        AttackAnimation animation;
-        if (!style.selected().isEmpty() && StyleCatalogue.melee(held)) {
-            int i = MeleeContactSamples.nextIndex(selected.size(), counter, player.isSprinting());
-            if (i < 0) return false;
-            var accessor = AnimationManager.byKey(selected.get(i));
-            if (accessor == null || !(accessor.get() instanceof AttackAnimation attack)) return false;
-            animation = attack;
-        } else {
-            var nativeCombo = held.getAutoAttackMotion(patch);
-            int i = MeleeContactSamples.nextIndex(nativeCombo == null ? 0 : nativeCombo.size(), counter, player.isSprinting());
-            if (i < 0 || nativeCombo.get(i) == null) return false;
-            animation = nativeCombo.get(i).get();
-        }
+        List<AnimationAccessor<? extends AttackAnimation>> alternate = !style.selected().isEmpty() && StyleCatalogue.melee(held)
+                ? StyleCombat.playableMotions(style.motions()) : List.of();
+        boolean heldOverride = !alternate.isEmpty();
+        var combo = heldOverride ? alternate : held.getAutoAttackMotion(patch);
+        int i = MeleeContactSamples.nextIndex(combo == null ? 0 : combo.size(), counter, player.isSprinting());
+        if (i < 0 || combo.get(i) == null) return false;
+        AttackAnimation animation = combo.get(i).get();
         if (animation == null) return false;
-        boolean heldOverride = selected.contains(animation.getRegistryName()); // same rule as StyleCombat.collide
         float speed = animation.getPlaySpeed(patch, animation);
         if (!Float.isFinite(speed) || speed <= 0) return false;
         var window = new MeleeContactSamples();

@@ -38,6 +38,10 @@ public abstract class SurvivalCrouchToggleMixin extends KeyMapping implements To
     private void betterContentFixes$clearMovementLatch(final CallbackInfoReturnable<Boolean> cir) {
         Minecraft minecraft = Minecraft.getInstance();
         if ((Object) this != minecraft.options.keyShift || minecraft.player == null) return;
+        if (!ToggleSneakHandler.supportsPhysicalPolling(getKey())) {
+            betterContentFixes$wasInWater = false;
+            return; // Scancodes follow native callbacks; GLFW cannot poll them as keysyms.
+        }
         if (minecraft.player.isInWaterOrBubble()) {
             betterContentFixes$wasInWater = true;
             // Bypass ToggleKeyMapping.setDown: false must clear, not merely leave a latch intact.
@@ -65,7 +69,8 @@ public abstract class SurvivalCrouchToggleMixin extends KeyMapping implements To
             remap = false)
     private boolean betterContentFixes$survivalOnlyCrouchToggle(final BooleanSupplier setting) {
         Minecraft minecraft = Minecraft.getInstance();
-        if ((Object) this != minecraft.options.keyShift) return setting.getAsBoolean();
+        if ((Object) this != minecraft.options.keyShift || !ToggleSneakHandler.supportsPhysicalPolling(getKey()))
+            return setting.getAsBoolean();
         return setting.getAsBoolean() && minecraft.player != null && minecraft.gameMode != null
                 && minecraft.gameMode.getPlayerMode() == GameType.SURVIVAL
                 && !ToggleSneakHandler.containsCustomLatch(minecraft)

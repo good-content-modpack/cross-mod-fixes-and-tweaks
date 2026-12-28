@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.google.gson.JsonParser;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.zip.ZipFile;
 import org.junit.jupiter.api.Test;
 
 /** Structural/ownership checks only; native behavior is asserted by SpawnerMiningGameTests. */
@@ -41,9 +40,7 @@ class SpawnerMiningPolicyContractTest {
         assertEquals(1, tag.getAsJsonArray("values").size());
         assertEquals("minecraft:spawner", tag.getAsJsonArray("values").get(0).getAsString());
         assertArrayEquals(Files.readAllBytes(authored), Files.readAllBytes(Path.of("build/resources/nativeFixture/data/minecraft/tags/blocks/needs_diamond_tool.json")));
-        final var properties = new java.util.Properties();
-        try (final var input = Files.newInputStream(Path.of("gradle.properties"))) { properties.load(input); }
-        try (final var zip = new ZipFile("build/libs/cross-mod-fixes-and-tweaks-" + properties.getProperty("mod_version") + ".jar")) {
+        try (final var zip = StagedRuntimeArtifact.open()) {
             assertNotNull(zip.getEntry("com/goodcontent/crossmodfixes/compat/SpawnerMiningPolicy.class"));
             assertNull(zip.getEntry("data/minecraft/tags/blocks/needs_diamond_tool.json"));
             assertNull(zip.getEntry("com/goodcontent/crossmodfixes/gametest/SpawnerMiningGameTests.class"));

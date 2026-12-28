@@ -31,7 +31,14 @@ public final class NativeSortRouting {
     }
     public static boolean ownsMiddleBinding(Multimap<ButtonTargetType, ?> providers) {
         return providers.values().stream().map(provider -> (SortProviderAccessor) provider)
-                .anyMatch(provider -> sorting(provider.bc$keybind()) && matches(provider.bc$keybind(), 2));
+                .anyMatch(provider -> enabledMiddleSort(provider));
+    }
+    public static boolean isMiddleSort(Object candidate) {
+        var provider = (SortProviderAccessor) candidate;
+        return sorting(provider.bc$keybind()) && matches(provider.bc$keybind(), 2);
+    }
+    private static boolean enabledMiddleSort(SortProviderAccessor provider) {
+        return isMiddleSort(provider) && provider.bc$module().isEnabled() && provider.bc$enableCond().getAsBoolean();
     }
     public static boolean sophisticated(Screen screen) {
         // Short-circuit before resolving the optional native screen type when its mod is absent.

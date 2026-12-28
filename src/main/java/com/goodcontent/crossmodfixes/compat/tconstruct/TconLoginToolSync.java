@@ -40,7 +40,9 @@ public final class TconLoginToolSync {
     public static boolean rebuildStack(final ItemStack stack) {
         if (stack.isEmpty() || !(stack.getItem() instanceof IModifiable)) return false;
 
-        final int damage = stack.getOrCreateTag().getInt("Damage");
+        final var tag = stack.getTag();
+        if (tag == null) return false;
+        final int damage = tag.getInt(ToolStack.TAG_DAMAGE);
         final ToolStack tool = ToolStack.from(stack);
         if (tool.getMaterials().isEmpty()) return false;
 

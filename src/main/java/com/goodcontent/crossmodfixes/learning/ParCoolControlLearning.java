@@ -1,16 +1,11 @@
 package com.goodcontent.crossmodfixes.learning;
 
 import com.alrex.parcool.api.action.ParCoolActionEvent;
-import java.util.Set;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 
 /** Emits learning evidence only after ParCool has accepted and started a configured custom action. */
 public final class ParCoolControlLearning {
-    private static final Set<String> QUALIFYING_ACTIONS = Set.of(
-            "parcool:dodge", "parcool:fast_run", "parcool:hang_on", "parcool:vault",
-            "parcool:ride_zipline", "parcool:hang_down", "parcool:slide_down");
-
     private ParCoolControlLearning() {
     }
 
@@ -20,7 +15,7 @@ public final class ParCoolControlLearning {
             return;
         }
         final String actionId = event.getAction().getEntry().id().toString();
-        if (QUALIFYING_ACTIONS.contains(actionId)) {
+        if (DistinctControlEpisode.qualifies(actionId)) {
             CustomControlEpisodes.record(player, actionId);
         }
     }

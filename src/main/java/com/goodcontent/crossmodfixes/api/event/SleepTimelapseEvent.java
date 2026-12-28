@@ -27,9 +27,13 @@ public final class SleepTimelapseEvent extends Event {
         this.kind = Objects.requireNonNull(kind, "kind");
         this.episodeId = Objects.requireNonNull(episodeId, "episodeId");
         this.respawnDimension = Objects.requireNonNull(respawnDimension, "respawnDimension");
-        this.respawnPosition = respawnPosition;
+        this.respawnPosition = immutablePosition(respawnPosition);
         this.respawnAngle = respawnAngle;
         this.respawnForced = respawnForced;
+    }
+
+    static @Nullable BlockPos immutablePosition(@Nullable BlockPos position) {
+        return position == null ? null : position.immutable();
     }
 
     public ServerPlayer player() { return player; }

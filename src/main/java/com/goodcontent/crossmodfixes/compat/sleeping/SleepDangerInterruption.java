@@ -6,9 +6,8 @@ import java.util.function.BooleanSupplier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Enemy;
-import net.minecraftforge.event.entity.living.LivingChangeTargetEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.ModList;
 
 /** Stops only Sleeping Overhaul's current timelapse when a sleeping player needs to respond. */
@@ -55,6 +54,7 @@ public final class SleepDangerInterruption {
 
     private static boolean stopIfActive(ServerPlayer player) {
         if (!BcFixesConfig.sleepingOverhaulInterruptImmediateDanger() || !timelapseActive()) return false;
+        if (player.server instanceof SleepThreadEpisodes.Owner owner) owner.cross_mod_fixes$sleepEpisodes().interrupted();
         SleepingOverhaul.serverState.stopTimelapseNow(player.serverLevel());
         return true;
     }
@@ -63,10 +63,10 @@ public final class SleepDangerInterruption {
         return accepted && (healthAfter < healthBefore || absorptionAfter < absorptionBefore);
     }
 
-    @SubscribeEvent
-    public static void onHostileTarget(final LivingChangeTargetEvent event) {
-        if (!(event.getEntity() instanceof Mob mob) || !(mob instanceof Enemy)
-                || !(event.getNewTarget() instanceof ServerPlayer player) || !hasImmediateHostile(mob, player)) return;
+    /** Observe Forge's actual committed target, not the cancellable event proposal. */
+    public static void onTargetCommitted(Mob mob, LivingEntity previous) {
+        if (!(mob.getTarget() instanceof ServerPlayer player) || previous == player || !player.isSleeping()
+                || !hasImmediateHostile(mob, player)) return;
         interrupt(player, Reason.HOSTILE_TARGET);
     }
 
@@ -80,7 +80,7 @@ public final class SleepDangerInterruption {
     }
 
     private static boolean hasImmediateHostile(final Mob mob, final ServerPlayer player) {
-        return mob.isAlive() && mob.getTarget() == player
+        return mob instanceof Enemy && mob.isAlive() && mob.getTarget() == player
                 && mob.distanceToSqr(player) <= IMMEDIATE_THREAT_RANGE_SQUARED && mob.hasLineOfSight(player);
     }
 }

@@ -65,7 +65,7 @@ class ChoppingNativeMappingContractTest {
         assertEquals(2, writes);
     }
     @Test void archiveRegistersOnlyChoppingWithItsActualGeneratedRefmapAndSrgShadowBindings() throws Exception {
-        try (var jar = new ZipFile("build/libs/cross-mod-fixes-and-tweaks-0.1.9.jar")) {
+        try (var jar = StagedRuntimeArtifact.open()) {
             var manifest = new Manifest(jar.getInputStream(jar.getEntry("META-INF/MANIFEST.MF")));
             assertTrue(List.of(manifest.getMainAttributes().getValue("MixinConfigs").split(",")).contains(CONFIG));
             var config = JsonParser.parseReader(new java.io.InputStreamReader(jar.getInputStream(jar.getEntry(CONFIG)))).getAsJsonObject();
@@ -101,7 +101,7 @@ class ChoppingNativeMappingContractTest {
         }
     }
     @Test void stagedCallbacksKeepExactCountsForgeApiAndFirstWriteAfterTiming() throws Exception {
-        try (var jar = new ZipFile("build/libs/cross-mod-fixes-and-tweaks-0.1.9.jar")) {
+        try (var jar = StagedRuntimeArtifact.open()) {
             var hit = staged(jar, "ChoppingHitEffectsMixin");
             var redirect = annotation(hit.methods.stream().filter(m -> m.name.equals("bc$replaceWoodHits")).findFirst().orElseThrow().visibleAnnotations, "Redirect");
             strict(redirect, 2, "continueAttack(Z)V");

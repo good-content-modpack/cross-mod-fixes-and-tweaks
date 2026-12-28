@@ -25,11 +25,14 @@ public final class VoidBackdropRenderer {
         var mc = Minecraft.getInstance();
         if (mc.level == null || mc.level.dimension() != Level.OVERWORLD) return;
         double planeY = DeepVoidFallBoundary.threshold(mc.level.getMinBuildHeight()) - 1;
-        float y = (float) (planeY - event.getCamera().getPosition().y);
-        if (y >= 0) return;
+        double drop = event.getCamera().getPosition().y - planeY;
+        if (!(drop > 0)) return;
 
-        // Camera-relative X/Z keeps the backdrop local without scanning or tracking chunks.
-        float r = mc.options.getEffectiveRenderDistance() * 16f;
+        // This is a sky backdrop, not terrain geometry. Put its angular silhouette
+        // wholly inside the far plane, steep enough to stay behind the near plane.
+        var sky = skyPlane(mc.gameRenderer.getDepthFar(), drop);
+        float r = sky.radius();
+        float y = -sky.drop();
         var pose = event.getPoseStack().last().pose();
         var previousShader = RenderSystem.getShader();
         boolean depthWrite = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK);
@@ -47,5 +50,12 @@ public final class VoidBackdropRenderer {
             RenderSystem.depthMask(depthWrite);
             RenderSystem.setShader(() -> previousShader);
         }
+    }
+
+    record SkyPlane(float radius, float drop) {}
+    static SkyPlane skyPlane(float far, double physicalDrop) {
+        float radius = far * .4F;
+        float depth = Math.max(.1F, (float) Math.min(physicalDrop, radius * .005));
+        return new SkyPlane(radius, depth);
     }
 }

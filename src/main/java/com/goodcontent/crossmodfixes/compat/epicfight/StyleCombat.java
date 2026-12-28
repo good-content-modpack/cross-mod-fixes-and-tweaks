@@ -27,20 +27,27 @@ public final class StyleCombat {
     public static List<AnimationAccessor<? extends AttackAnimation>> combo(
             CapabilityItem capability, PlayerPatch<?> patch) {
         var nativeCombo = capability.getAutoAttackMotion(patch);
-        if (!(patch instanceof ServerPlayerPatch serverPatch) || !(patch.getOriginal() instanceof ServerPlayer player)
-                || !StyleCatalogue.melee(capability)) return nativeCombo;
-        var alternate = playable(StyleState.selectedEntry(player, serverPatch));
+        var alternate = alternateCombo(capability, patch);
         return alternate.isEmpty() ? nativeCombo : alternate;
     }
 
+    public static List<AnimationAccessor<? extends AttackAnimation>> alternateCombo(CapabilityItem capability, PlayerPatch<?> patch) {
+        if (!(patch instanceof ServerPlayerPatch serverPatch) || !(patch.getOriginal() instanceof ServerPlayer player)
+                || !StyleCatalogue.melee(capability)) return List.of();
+        return playable(StyleState.selectedEntry(player, serverPatch));
+    }
+
     static List<AnimationAccessor<? extends AttackAnimation>> playable(StyleCatalogue.Entry entry) {
-        if (entry == null) return List.of();
-        return resolveAll(entry.animations(), AnimationManager::<AttackAnimation>byKey,
+        return entry == null ? List.of() : playableMotions(entry.animations());
+    }
+
+    public static List<AnimationAccessor<? extends AttackAnimation>> playableMotions(List<ResourceLocation> keys) {
+        return resolveAll(keys, AnimationManager::<AttackAnimation>byKey,
                 accessor -> (Object) accessor.get() instanceof AttackAnimation);
     }
 
     static <T> List<T> resolveAll(List<ResourceLocation> keys, Function<ResourceLocation, T> resolve, Predicate<T> usable) {
-        if (keys.size() < 3 || keys.size() > StyleSnapshotLimits.MAX_MOTIONS) return List.of();
+        if (!StyleCatalogue.validMotionCount(keys.size())) return List.of();
         var resolved = new ArrayList<T>(keys.size());
         for (var key : keys) {
             T motion = resolve.apply(key);
@@ -66,9 +73,10 @@ public final class StyleCombat {
     public static List<Entity> collide(Collider authored, LivingEntityPatch<?> patch,
             AttackAnimation animation, float prev, float current, Joint joint, float partial) {
         Collider used = authored;
-        if (patch instanceof ServerPlayerPatch serverPatch && patch.getOriginal() instanceof ServerPlayer player) {
-            var entry = StyleState.selectedEntry(player, serverPatch);
-            if (!playable(entry).isEmpty() && entry.animations().contains(animation.getRegistryName())) {
+        if (patch instanceof ServerPlayerPatch serverPatch) {
+            var animator = serverPatch.getAnimator();
+            var motion = animation.getRealAnimation();
+            if (StyleAttackPlayback.confirmed(animator.getVariables(), motion, animator.getPlayerFor(motion).getRealAnimation())) {
                 Collider held = patch.getColliderMatching(InteractionHand.MAIN_HAND);
                 if (held != null) used = held;
             }

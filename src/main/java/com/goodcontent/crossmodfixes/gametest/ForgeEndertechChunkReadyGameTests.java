@@ -20,8 +20,20 @@ import net.minecraftforge.gametest.PrefixGameTestTemplate;
 public final class ForgeEndertechChunkReadyGameTests {
     @GameTest(templateNamespace = BetterContentFixes.MOD_ID, template = "daylight_platform", timeoutTicks = 40)
     public static void nativeNotificationRetainsDeferredEntriesAndLoadedCallbacksUntilUnload(GameTestHelper helper) {
+        DisposableGameTestWorld.require(helper);
         var level = helper.getLevel();
-        var pending = ((WorldDataAccessor) GameWorld.getData(level)).cross_mod_fixes$getPendingChunks();
+        var data = GameWorld.getData(level);
+        var isolated = new GameWorld.WorldData(level);
+        ScopedProviderState.run(WorldDataAccessor.cross_mod_fixes$getLevelData(), level, data, isolated,
+                () -> exercise(helper, isolated));
+        helper.assertTrue(GameWorld.getData(level) == data, "the original provider callback state must be restored exactly");
+        helper.succeed();
+    }
+
+    private static void exercise(GameTestHelper helper, GameWorld.WorldData isolated) {
+        var level = helper.getLevel();
+        var pending = ((WorldDataAccessor) isolated).cross_mod_fixes$getPendingChunks();
+        helper.assertTrue(pending.isEmpty(), "the synthetic ticks must begin with a fresh provider queue");
         var loadedPos = new ChunkPos(helper.absolutePos(new BlockPos(2, 1, 2)));
         var loaded = level.getChunkSource().getChunkNow(loadedPos.x, loadedPos.z);
         var missing = new ChunkPos(1_250_001, -1_250_001);
@@ -53,9 +65,6 @@ public final class ForgeEndertechChunkReadyGameTests {
             helper.assertTrue(level.getChunkSource().getChunkNow(missing.x, missing.z) == null, "deferred retries must not generate terrain");
         } finally {
             MinecraftForge.EVENT_BUS.unregister(listener);
-            pending.remove(missing);
-            pending.remove(loadedPos);
         }
-        helper.succeed();
     }
 }

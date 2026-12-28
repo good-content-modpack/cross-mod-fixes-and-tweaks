@@ -55,6 +55,22 @@ class TimelapsePacerTest {
     }
 
     @Test
+    void sustainedOverrunsNeverPayAnExtraSleepInterval() {
+        AtomicLong now = new AtomicLong();
+        var waits = new java.util.ArrayList<Long>();
+        java.util.function.LongConsumer park = amount -> { waits.add(amount); now.addAndGet(amount); };
+        TimelapsePacer.pace(true, 800, now::get, park);
+        for (int i = 0; i < 3; i++) {
+            now.addAndGet(3_000_000L);
+            TimelapsePacer.pace(true, 800, now::get, park);
+        }
+        assertEquals(java.util.List.of(1_250_000L), waits);
+        now.addAndGet(250_000L);
+        TimelapsePacer.pace(true, 800, now::get, park);
+        assertEquals(java.util.List.of(1_250_000L, 1_000_000L), waits);
+    }
+
+    @Test
     void interruptionDoesNotSpinAndDoesNotClearInterruptStatus() {
         try {
             Thread.currentThread().interrupt();

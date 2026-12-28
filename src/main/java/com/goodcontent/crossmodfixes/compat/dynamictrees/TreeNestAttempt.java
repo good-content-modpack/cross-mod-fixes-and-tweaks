@@ -20,12 +20,12 @@ import net.minecraft.world.level.block.Blocks;
 /** Call-local view used only inside DT's chance-approved branch search. Never mutate its shared feature config. */
 public final class TreeNestAttempt extends GenFeatureConfiguration {
     private final GenFeatureConfiguration original;
-    private final ResourceLocation bee;
+    private final Species bee;
 
-    private TreeNestAttempt(GenFeatureConfiguration original, String bee) {
+    private TreeNestAttempt(GenFeatureConfiguration original, Species bee) {
         super(original.getGenFeature());
         this.original = original;
-        this.bee = new ResourceLocation("complicated_bees", bee);
+        this.bee = bee;
     }
 
     @Override public <V> V get(ConfigurationProperty<V> property) { return original.get(property); }
@@ -41,12 +41,13 @@ public final class TreeNestAttempt extends GenFeatureConfiguration {
             case "dynamictrees:mangrove" -> "jungle";
             default -> null;
         };
-        return bee == null ? config : new TreeNestAttempt(config, bee);
+        Species resolved = bee == null ? null : SpeciesRegistration.getFromResourceLocation(
+                ResourceLocation.fromNamespaceAndPath("complicated_bees", bee));
+        return resolved == null || resolved == Species.INVALID ? config : new TreeNestAttempt(config, resolved);
     }
 
     public boolean place(LevelAccessor level, BlockPos pos) {
-        Species species = SpeciesRegistration.getFromResourceLocation(bee);
-        if (species == null || species == Species.INVALID || !level.isEmptyBlock(pos)) return false;
+        if (!level.isEmptyBlock(pos)) return false;
         var before = level.getBlockState(pos);
         var state = BlocksRegistration.BEE_NEST.get().defaultBlockState();
         if (!level.setBlock(pos, state, Block.UPDATE_ALL)) return false;
@@ -54,7 +55,7 @@ public final class TreeNestAttempt extends GenFeatureConfiguration {
             level.setBlock(pos, before, Block.UPDATE_ALL);
             return false;
         }
-        nest.setSpecies(species);
+        nest.setSpecies(bee);
         nest.setChanged();
         if (level instanceof ServerLevel server) server.sendBlockUpdated(pos, state, state, Block.UPDATE_CLIENTS);
         return true;

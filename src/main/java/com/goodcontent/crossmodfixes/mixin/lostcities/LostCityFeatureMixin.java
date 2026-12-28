@@ -9,18 +9,15 @@ import org.spongepowered.asm.mixin.Mixin;
 
 @Mixin(targets = "mcjty.lostcities.worldgen.LostCityFeature", remap = false)
 public abstract class LostCityFeatureMixin {
-    @WrapMethod(method = "m_142674_", remap = false)
+    @WrapMethod(method = {"place", "m_142674_"}, remap = false, require = 1, allow = 1)
     private boolean cross_mod_fixes$serializeLostCityFeaturePlacement(
             final FeaturePlaceContext<NoneFeatureConfiguration> context,
             final Operation<Boolean> original) {
-        if (LostCitiesC2meDhSerialization.shouldSkipGeneration(context.level())) {
-            return false;
-        }
-
-        if (!LostCitiesC2meDhSerialization.shouldSerialize(context.level())) {
+        return LostCitiesC2meDhSerialization.withGenerationLifetime(context.level(), () -> {
+            if (LostCitiesC2meDhSerialization.shouldSerialize(context.level())) {
+                return LostCitiesC2meDhSerialization.callSerialized(() -> original.call(context));
+            }
             return original.call(context);
-        }
-
-        return LostCitiesC2meDhSerialization.callSerialized(() -> original.call(context));
+        });
     }
 }

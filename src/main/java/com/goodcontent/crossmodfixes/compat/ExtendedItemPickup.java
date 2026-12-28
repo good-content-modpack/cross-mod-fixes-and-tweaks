@@ -7,6 +7,8 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.phys.AABB;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 /** Adds a horizontal-only shell to vanilla ordinary-item pickup reach. */
 public final class ExtendedItemPickup {
@@ -24,11 +26,12 @@ public final class ExtendedItemPickup {
         if (extraHorizontalRadius <= 0.0D) return;
         final AABB vanilla = vanillaPickupBounds(player);
         final AABB extended = extendHorizontally(vanilla, extraHorizontalRadius);
-        for (ItemEntity item : player.level().getEntitiesOfClass(ItemEntity.class, extended)) {
-            if (!item.getBoundingBox().intersects(vanilla)) {
-                item.playerTouch(player);
-            }
-        }
+        touchRetained(player.level().getEntitiesOfClass(ItemEntity.class, extended),
+                item -> !item.isRemoved() && !item.getBoundingBox().intersects(vanilla), item -> item.playerTouch(player));
+    }
+
+    static <T> void touchRetained(Iterable<T> candidates, Predicate<T> eligibleNow, Consumer<T> touch) {
+        for (T candidate : candidates) if (eligibleNow.test(candidate)) touch.accept(candidate);
     }
 
     public static AABB vanillaPickupBounds(final ServerPlayer player) {

@@ -15,7 +15,7 @@ final class BetterCavesCarvingResourceTest {
 
     @Test
     void commonMixinCancelsTheExactUnsafeCarveBlockOverloadAtEntry() throws IOException {
-        final JsonObject config = JsonParser.parseReader(Files.newBufferedReader(
+        final JsonObject config = JsonParser.parseString(Files.readString(
                 Path.of("src/main/resources/cross_mod_fixes.mixins.json"))).getAsJsonObject();
         final String source = Files.readString(MIXIN);
         final String joinedSource = source.replaceAll("\"\\s*\\+\\s*\"", "");

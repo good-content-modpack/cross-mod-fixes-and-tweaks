@@ -6,15 +6,16 @@ import java.util.WeakHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.MobCategory;
-import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.biome.MobSpawnSettings.SpawnerData;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.event.entity.living.MobSpawnEvent;
 import net.minecraftforge.event.level.LevelEvent;
-import net.minecraftforge.eventbus.api.Event;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.registries.ForgeRegistries;
@@ -34,6 +35,11 @@ public final class RiverFishSpawns {
 
     static int limit(ResourceLocation id) {
         return id == null ? 0 : LIMITS.getOrDefault(id, 0);
+    }
+
+    static SpawnerData cappedSchool(SpawnerData original, int limit) {
+        return original.maxCount <= limit ? original
+                : new SpawnerData(original.type, original.getWeight(), Math.min(original.minCount, limit), limit);
     }
 
     static boolean riverColumn(ResourceLocation lower, ResourceLocation upper) {
@@ -77,18 +83,14 @@ public final class RiverFishSpawns {
             int cap = limit(ForgeRegistries.ENTITY_TYPES.getKey(entry.type));
             if (cap > 0 && entry.maxCount > cap && event.removeSpawnerData(entry)) {
                 event.addSpawnerData(SCHOOLS.computeIfAbsent(entry,
-                        key -> new SpawnerData(key.type, key.getWeight(), 1, cap)));
+                        key -> cappedSchool(key, cap)));
             } else {
                 index++;
             }
         }
     }
 
-    @SubscribeEvent(priority = EventPriority.LOWEST)
-    public static void placement(MobSpawnEvent.SpawnPlacementCheck event) {
-        if (event.getSpawnType() != MobSpawnType.NATURAL || event.getDefaultResult()
-                || event.getResult() != Event.Result.DEFAULT) return;
-        if (limit(ForgeRegistries.ENTITY_TYPES.getKey(event.getEntityType())) > 0
-                && riverColumn(event.getLevel(), event.getPos())) event.setResult(Event.Result.ALLOW);
+    public static boolean matchesRiverWater(BlockState state, Block expected) {
+        return expected == Blocks.WATER && RIVER.equals(ForgeRegistries.BLOCKS.getKey(state.getBlock()));
     }
 }

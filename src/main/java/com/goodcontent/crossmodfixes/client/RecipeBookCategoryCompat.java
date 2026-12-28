@@ -26,7 +26,7 @@ public final class RecipeBookCategoryCompat {
                     .map(type -> (RecipeType<?>) type)
                     .ifPresent(type -> event.registerRecipeCategoryFinder(
                             type,
-                            recipe -> RecipeBookCategories.CRAFTING_MISC
+                            recipe -> RecipeBookCategories.UNKNOWN // These belong to other workstations, not the crafting grid.
                     )));
         });
     }

@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
+import hashlib
 import json
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
-from rooty_witness import verify
+from rooty_witness import verify, verify_files
 
 
 def fixture():
@@ -69,6 +73,36 @@ class RootyWitnessProtocolTests(unittest.TestCase):
         value = fixture(); value['recordBytes'] += 1
         with self.assertRaises(ValueError):
             self.check(value)
+
+    def test_warning_record_implies_at_least_one_finished_call(self):
+        value = fixture(); value.update(calls=0, finished=0)
+        with self.assertRaisesRegex(ValueError, 'more unsupported rows'):
+            self.check(value)
+
+    def test_truncated_warning_cannot_be_hidden_with_an_empty_ledger(self):
+        value = fixture(); value.update(records=[], unsupported=0, calls=0, finished=0, recordBytes=0)
+        for log in ('Rooty Dirt block NOT FOUND for soil ', 'Rooty Dirt block NOT FOUND for soil \nminecraft:dirt'):
+            with self.subTest(log=log), self.assertRaisesRegex(ValueError, 'same-line soil ID'):
+                verify(json.dumps(value), log, '')
+
+    def test_file_inputs_reject_log_aliases_and_measure_raw_crlf_bytes(self):
+        with TemporaryDirectory() as directory:
+            witness, debug, latest = (Path(directory) / name for name in ('witness.json', 'debug.log', 'latest.log'))
+            value = fixture(); value['byteLimit'] = 2048
+            witness.write_bytes(json.dumps(value).encode() + b'\r\n' * 900)
+            debug.write_bytes(self.warning.encode())
+            with self.assertRaisesRegex(ValueError, 'distinct files'):
+                verify_files((witness, debug, debug))
+            os.link(debug, latest)
+            with self.assertRaisesRegex(ValueError, 'distinct files'):
+                verify_files((witness, debug, latest))
+            latest.unlink(); latest.write_bytes(self.warning.encode())
+            with self.assertRaisesRegex(ValueError, 'whole-artifact byte overflow'):
+                verify_files((witness, debug, latest))
+            raw = json.dumps(value).encode() + b'\r\n'
+            witness.write_bytes(raw)
+            result = verify_files((witness, debug, latest))
+            self.assertEqual(hashlib.sha256(raw).hexdigest(), result['inputs'][0]['sha256'])
 
     def test_no_warn_empty_complete_report_is_not_product_acceptance(self):
         value = fixture(); value.update(records=[], unsupported=0, calls=0, finished=0, recordBytes=0)

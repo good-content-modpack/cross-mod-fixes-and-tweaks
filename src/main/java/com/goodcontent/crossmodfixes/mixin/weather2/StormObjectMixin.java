@@ -35,7 +35,7 @@ public abstract class StormObjectMixin {
     private boolean cross_mod_fixes$observeWaterOnlyInResidentTerrain(Level level, BlockPos pos,
             Operation<Boolean> original) {
         return level instanceof ServerLevel server
-                ? server.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4) != null
+                ? !server.isOutsideBuildHeight(pos) && server.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4) != null
                 : original.call(level, pos);
     }
 }

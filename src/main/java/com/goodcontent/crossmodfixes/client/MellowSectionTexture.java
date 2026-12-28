@@ -85,7 +85,9 @@ public final class MellowSectionTexture implements IntSupplier, AutoCloseable {
         int rowLength = GL33C.glGetInteger(GL33C.GL_UNPACK_ROW_LENGTH);
         int skipRows = GL33C.glGetInteger(GL33C.GL_UNPACK_SKIP_ROWS);
         int skipPixels = GL33C.glGetInteger(GL33C.GL_UNPACK_SKIP_PIXELS);
+        int unpackBuffer = GL33C.glGetInteger(GL33C.GL_PIXEL_UNPACK_BUFFER_BINDING);
         try {
+            GL33C.glBindBuffer(GL33C.GL_PIXEL_UNPACK_BUFFER, 0);
             GL33C.glBindTexture(GL33C.GL_TEXTURE_2D, texture);
             GL33C.glPixelStorei(GL33C.GL_UNPACK_ROW_LENGTH, 0);
             GL33C.glPixelStorei(GL33C.GL_UNPACK_SKIP_ROWS, 0);
@@ -105,6 +107,7 @@ public final class MellowSectionTexture implements IntSupplier, AutoCloseable {
             GL33C.glPixelStorei(GL33C.GL_UNPACK_ROW_LENGTH, rowLength);
             GL33C.glPixelStorei(GL33C.GL_UNPACK_SKIP_ROWS, skipRows);
             GL33C.glPixelStorei(GL33C.GL_UNPACK_SKIP_PIXELS, skipPixels);
+            GL33C.glBindBuffer(GL33C.GL_PIXEL_UNPACK_BUFFER, unpackBuffer);
             GL33C.glBindTexture(GL33C.GL_TEXTURE_2D, previous);
         }
     }

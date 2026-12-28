@@ -28,6 +28,7 @@ public final class RealisticHandsCompat {
 
     @SubscribeEvent
     public static void onLeftClickBlock(final PlayerInteractEvent.LeftClickBlock event) {
+        if (!requiresToolCheck(event.getAction())) return;
         final BlockState state = event.getLevel().getBlockState(event.getPos());
         if (!shouldDeny(event.getEntity(), state)) {
             return;
@@ -44,6 +45,10 @@ public final class RealisticHandsCompat {
         if (shouldDeny(player, state)) {
             event.setCanceled(true);
         }
+    }
+
+    static boolean requiresToolCheck(PlayerInteractEvent.LeftClickBlock.Action action) {
+        return action != PlayerInteractEvent.LeftClickBlock.Action.ABORT;
     }
 
     private static boolean shouldDeny(final Player player, final BlockState state) {

@@ -56,7 +56,8 @@ public final class ToolTooltipRenderer {
     public static String number(double value) {
         if (!Double.isFinite(value)) return "?";
         if (Math.abs(value) < 0.0005) return "0";
-        return String.format(Locale.ROOT, "%.2f", value).replaceAll("\\.?0+$", "");
+        String rounded = String.format(Locale.ROOT, "%.2f", value);
+        return rounded.equals("-0.00") ? "0" : rounded.replaceAll("\\.?0+$", "");
     }
     public static String amount(int value) { return String.format(Locale.ROOT, "%,d", value); }
 }

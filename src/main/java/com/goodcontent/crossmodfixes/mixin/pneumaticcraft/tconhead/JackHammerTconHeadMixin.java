@@ -37,7 +37,9 @@ abstract class JackHammerTconHeadMixin {
                 : TconJackhammerHeadPolicy.drillBitType(head));
     }
 
-    @ModifyReturnValue(method = "getDestroySpeed", at = @At("RETURN"), remap = false)
+    @ModifyReturnValue(method = {"getDestroySpeed(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/level/block/state/BlockState;)F",
+            "m_8102_(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/level/block/state/BlockState;)F"},
+            at = @At("RETURN"), remap = false, require = 1)
     private float betterContent$scaleByMaterialSpeed(final float original, final ItemStack jackhammer) {
         if (!StoredJackhammerHead.canResolve()) return original;
         final ItemStack head = TconJackhammerHeadPolicy.readInstalledHead(jackhammer);

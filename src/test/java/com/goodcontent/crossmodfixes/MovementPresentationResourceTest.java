@@ -16,7 +16,7 @@ final class MovementPresentationResourceTest {
 
     @Test
     void clientMixinsArePackagedOnTheClientSide() throws IOException {
-        final JsonObject config = JsonParser.parseReader(Files.newBufferedReader(MIXIN_CONFIG)).getAsJsonObject();
+        final JsonObject config = JsonParser.parseString(Files.readString(MIXIN_CONFIG)).getAsJsonObject();
         final String client = config.getAsJsonArray("client").toString();
 
         assertFalse(config.toString().toLowerCase(java.util.Locale.ROOT).contains("parcool"));
@@ -33,10 +33,9 @@ final class MovementPresentationResourceTest {
         final String metadata = Files.readString(Path.of("src/main/resources/META-INF/mods.toml"));
 
         assertFalse(plugin.toLowerCase(java.util.Locale.ROOT).contains("parcool"));
-        assertTrue(metadata.contains("modId=\"parcool\"\n    mandatory=false\n    versionRange=\"[4.0.2.0]\""));
+        ModDependencyAssertions.assertOptional(metadata, "parcool", "[4.0.2.0]", "AFTER", "CLIENT");
         assertTrue(plugin.contains("hasVersion(mods, \"epicfight\", \"20.15.5\")"));
-        assertTrue(metadata.contains("modId=\"parcool\""));
-        assertTrue(metadata.contains("modId=\"pingwheel\""));
+        ModDependencyAssertions.assertOptional(metadata, "pingwheel", "[1.12.1,1.12.2)", "AFTER", "CLIENT");
         assertFalse(plugin.contains("epicfight_first_person_model"));
         assertFalse(metadata.contains("epicfight_first_person_model"));
     }
@@ -71,7 +70,7 @@ final class MovementPresentationResourceTest {
 
     @Test
     void ladderVineOverrideOnlyRemovesTheNativeClimbViewLimit() throws IOException {
-        final String camera = Files.readString(SOURCE_ROOT.resolve("mixin/epicfight/EpicFightClimbCameraMixin.java"));
+        final String camera = Files.readString(SOURCE_ROOT.resolve("mixin/epicfight/EpicFightClimbCameraMixin.java")).replace("\r\n", "\n");
         assertTrue(camera.contains("\"epicfight\".equals(name.getNamespace())"));
         assertTrue(camera.contains("\"biped/living/climb\".equals(name.getPath())"));
         assertTrue(camera.contains("original == null || original.viewLimit() == null"));

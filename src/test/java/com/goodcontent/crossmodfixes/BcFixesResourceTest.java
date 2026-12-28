@@ -16,7 +16,7 @@ final class BcFixesResourceTest {
     @Test
     void mixinConfigTargetsExistingMixinClasses() throws IOException {
         Path configPath = Path.of("src/main/resources/cross_mod_fixes.mixins.json");
-        JsonObject config = JsonParser.parseReader(Files.newBufferedReader(configPath)).getAsJsonObject();
+        JsonObject config = JsonParser.parseString(Files.readString(configPath)).getAsJsonObject();
         String packageName = config.get("package").getAsString();
         JsonArray mixins = config.getAsJsonArray("mixins");
         JsonArray clientMixins = config.getAsJsonArray("client");
@@ -97,7 +97,7 @@ final class BcFixesResourceTest {
 
     @Test
     void voidWormRemovalShipsAsAnAlexsMobsConditionalBiomeModifier() throws IOException {
-        JsonObject modifier = JsonParser.parseReader(Files.newBufferedReader(Path.of(
+        JsonObject modifier = JsonParser.parseString(Files.readString(Path.of(
                 "src/main/resources/data/cross_mod_fixes/forge/biome_modifier/remove_void_worm_spawns.json"
         ))).getAsJsonObject();
 
@@ -106,7 +106,7 @@ final class BcFixesResourceTest {
 
     @Test
     void mixinConfigKeepsOptionalTargetsNonRequired() throws IOException {
-        JsonObject config = JsonParser.parseReader(Files.newBufferedReader(
+        JsonObject config = JsonParser.parseString(Files.readString(
                 Path.of("src/main/resources/cross_mod_fixes.mixins.json"))).getAsJsonObject();
 
         assertTrue(!config.get("required").getAsBoolean(), "optional compatibility mixins must stay non-required");
@@ -126,7 +126,7 @@ final class BcFixesResourceTest {
 
     @Test
     void dtaetherGoldenOakDoesNotUseTheRemovedImbuedBranch() throws IOException {
-        JsonObject species = JsonParser.parseReader(Files.newBufferedReader(Path.of(
+        JsonObject species = JsonParser.parseString(Files.readString(Path.of(
                 "src/main/resources/trees/dtaether/species/golden_oak.json"))).getAsJsonObject();
         JsonArray features = species.getAsJsonArray("features");
         boolean keepsGoldenAppleFruit = false;
@@ -153,7 +153,7 @@ final class BcFixesResourceTest {
     @Test
     void fluidGeneratedBlocksAllowlistDefaultsToObsidianOnly() throws IOException {
         Path tagPath = Path.of("src/main/resources/data/cross_mod_fixes/tags/blocks/allowed_fluid_generated_blocks.json");
-        JsonObject tag = JsonParser.parseReader(Files.newBufferedReader(tagPath)).getAsJsonObject();
+        JsonObject tag = JsonParser.parseString(Files.readString(tagPath)).getAsJsonObject();
         JsonArray values = tag.getAsJsonArray("values");
 
         assertEquals(1, values.size(), "fluid-generated allowlist should stay narrow by default");

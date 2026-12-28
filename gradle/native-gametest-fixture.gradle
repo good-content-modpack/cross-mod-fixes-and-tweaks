@@ -28,23 +28,9 @@ def ensureNativeProperties = { File directory ->
 // Root's full native policy continues to audit the unmodified logs/latest+debug sinks.
 def consoleCapture = [stream: null, task: null, output: null, error: null]
 def nativeConsoleLog = new File(nativeDirectory, 'native-console.log')
-def teeNativeOutput = { OutputStream original, OutputStream capture ->
-    java.util.Objects.requireNonNull(original, 'Native forwarding requires an effective original stream')
-    java.util.Objects.requireNonNull(capture, 'Native forwarding requires an owned capture stream')
-    new OutputStream() {
-        @Override void write(int value) {
-            synchronized (capture) { original.write(value); capture.write(value) }
-        }
-        @Override void write(byte[] bytes, int offset, int length) {
-            synchronized (capture) { original.write(bytes, offset, length); capture.write(bytes, offset, length) }
-        }
-        @Override void flush() {
-            synchronized (capture) { original.flush(); capture.flush() }
-        }
-        // Gradle may close a forwarding stream; only our finalizer owns the capture.
-        @Override void close() { flush() }
-    }
-}
+def nativeConsole = new GroovyShell().evaluate(file('gradle/native-console.groovy'))
+def consoleFault = new java.util.concurrent.atomic.AtomicReference<Throwable>()
+def teeNativeOutput = { OutputStream original, OutputStream capture -> nativeConsole.tee.call(original, capture, consoleFault) }
 def closeNativeConsole = tasks.register('closeNativeConsoleCapture') {
     doLast {
         if (consoleCapture.stream != null) {
@@ -63,13 +49,7 @@ def closeNativeConsole = tasks.register('closeNativeConsoleCapture') {
 def validateNativeLog = { File log, int required ->
     if (!log.isFile()) throw new GradleException("Missing current native log: ${log}")
     def text = log.getText('UTF-8')
-    def errors = text.readLines().findAll { line ->
-        (line =~ /^(?:\[[^\]\r\n]+\]\s+)?\[(?:[^\]\r\n]+\/)?(?:ERROR|FATAL)\](?:\s|$)/) ||
-            line.startsWith('net.minecraftforge.fml.config.ConfigFileTypeHandler$ConfigLoadingException: Failed loading config file ') ||
-            line.contains('Mixin apply failed') || (line.contains('LevelChunk') && line.contains('Tried to load') &&
-                (line.contains('but failed at location') || line.contains('but found not block entity block'))) ||
-            (line.contains('WorldGenRegion') && line.contains('Tried to access a block entity before it was created.'))
-    }
+    def errors = text.readLines().findAll { line -> nativeConsole.failureLine.call(line) }
     if (errors) throw new GradleException("Native failed-operation/ERROR/FATAL: ${errors.take(8)}")
     def complete = (text =~ /(?m)^.*\[[^\]\r\n]*GameTestServer[^\]\r\n]*\]: =+ ([0-9]+) GAME TESTS COMPLETE =+\s*$/).collect { it[1].toInteger() }
     def passed = (text =~ /(?m)^.*\[[^\]\r\n]*GameTestServer[^\]\r\n]*\]: All ([0-9]+) required tests passed :\)\s*$/).collect { it[1].toInteger() }
@@ -125,6 +105,8 @@ tasks.matching { it.name == 'runGameTestServer' }.configureEach { nativeTask ->
     }
     doLast {
         consoleCapture.stream.flush()
+        def failure = consoleFault.get()
+        if (failure != null) throw new GradleException('Native console capture/forwarding failed: ' + nativeConsoleLog, failure)
         validateNativeLog(nativeConsoleLog, expected)
         validateNativeLog(new File(nativeDirectory, 'logs/latest.log'), expected)
         def debug = new File(nativeDirectory, 'logs/debug.log')
@@ -154,7 +136,8 @@ def guard = tasks.register('verifyColdNativeFixtureGuard') {
         def valid = line + '========= ' + expected + ' GAME TESTS COMPLETE ======================\n' +
                 line + 'All ' + expected + ' required tests passed :)\n'
         log.setText(valid + line + 'quoted [main/ERROR] payload is not severity\n' +
-                line + 'quoted net.minecraftforge.fml.config.ConfigFileTypeHandler$ConfigLoadingException: Failed loading config file example\n', 'UTF-8')
+                line + 'quoted net.minecraftforge.fml.config.ConfigFileTypeHandler$ConfigLoadingException: Failed loading config file example\n' +
+                line + 'quoted Mixin apply failed and LevelChunk Tried to load but failed at location and WorldGenRegion Tried to access a block entity before it was created.\n', 'UTF-8')
         validateNativeLog(log, expected)
         def original = new ByteArrayOutputStream()
         def captured = new ByteArrayOutputStream()
@@ -169,6 +152,13 @@ def guard = tasks.register('verifyColdNativeFixtureGuard') {
             try { teeNativeOutput(pair[0], pair[1]) } catch (NullPointerException expectedNull) { rejected = true }
             if (!rejected) throw new GradleException('Native stream capture admitted a null forwarding endpoint')
         }
+        def injected = new IOException('injected console sink failure')
+        def broken = new OutputStream() { @Override void write(int value) { throw injected } }
+        def witness = new ByteArrayOutputStream()
+        def fault = new java.util.concurrent.atomic.AtomicReference<Throwable>()
+        nativeConsole.tee.call(broken, witness, fault).write(sample, 0, sample.length)
+        if (!fault.get().is(injected) || !Arrays.equals(sample, witness.toByteArray()))
+            throw new GradleException('Failed native forwarding hid capture evidence')
         def invalid = ['', line + 'All ' + expected + ' required tests passed :)\n',
                 valid.replace('All ' + expected, 'All ' + (expected + 1)), valid + valid,
                 valid + '[main/ERROR] real failure\n', valid + '[Server thread/FATAL] real failure\n',

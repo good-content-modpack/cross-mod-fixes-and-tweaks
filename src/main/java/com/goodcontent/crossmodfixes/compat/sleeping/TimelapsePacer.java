@@ -27,8 +27,12 @@ public final class TimelapsePacer {
         }
         final long interval = 1_000_000_000L / targetTicksPerSecond;
         long now = clock.getAsLong();
-        if (nextDeadlineNanos == 0L || now - nextDeadlineNanos > interval) {
+        if (nextDeadlineNanos == 0L) {
             nextDeadlineNanos = now + interval;
+        } else if (now - nextDeadlineNanos > interval) {
+            // This tick already exceeded its budget. Rebase the next tick, not this one.
+            nextDeadlineNanos = now + interval;
+            return;
         }
         long remaining;
         while ((remaining = nextDeadlineNanos - now) > 0) {

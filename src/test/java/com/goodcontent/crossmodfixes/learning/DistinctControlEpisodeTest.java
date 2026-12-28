@@ -8,6 +8,12 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 final class DistinctControlEpisodeTest {
+    @Test void staleOrNoncanonicalSavedActionCannotCompleteAnEpisode() {
+        for (String previous : new String[]{"parcool:unknown", "parcool:dodge\n", "ParCool:dodge", "dodge"}) {
+            assertEquals(DistinctControlEpisode.Transition.FIRST,
+                    DistinctControlEpisode.advance("valid-episode", previous, "parcool:vault"));
+        }
+    }
     @Test
     void consecutiveOpeningsForSamePlayerNeedNoTickAdvanceToDiffer() {
         var player = new UUID(0, 1);

@@ -7,7 +7,10 @@ import static org.junit.jupiter.api.Assertions.*;
 class Weather2LoadedChunkResourceTest {
     private static final Path MAIN = Path.of("src/main/java/com/goodcontent/crossmodfixes");
     @Test void loadedAndUnloadedNativeChecksAreActuallyRegistered() throws Exception {
-        String entry = Files.readString(MAIN.resolve("BetterContentFixes.java"));
+        String entry = Files.readString(MAIN.resolve("BetterContentFixes.java")).replace("\r\n", "\n");
+        assertTrue(entry.contains("modEventBus.addListener(this::onRegisterGameTests)"));
+        assertTrue(entry.contains("ModList.get().isLoaded(\"sereneseasons\") && BetterContentMixinPlugin.supportsSeasonalWeather2"));
+        assertTrue(entry.contains("event.register(Weather2LoadedChunkGameTests.Seasonal.class)"));
         assertTrue(entry.contains("if (ModList.get().isLoaded(\"weather2\")) {\n            event.register(Weather2LoadedChunkGameTests.class);\n        }"),
                 "Native Weather2 tests must not be linked by consumers without the optional provider");
         String tests = Files.readString(MAIN.resolve("gametest/Weather2LoadedChunkGameTests.java"));
@@ -39,7 +42,7 @@ class Weather2LoadedChunkResourceTest {
         assertTrue(storm.contains("original.call(level, pos)"));
         assertTrue(storm.contains("{\"initFirstTime\", \"tickProgression\"}") && storm.contains("require = 2"));
         assertTrue(storm.contains("Level;isLoaded(") && storm.contains("Level;m_46749_("));
-        assertTrue(storm.contains("getChunkNow(pos.getX() >> 4, pos.getZ() >> 4)"));
+        assertTrue(storm.contains("!server.isOutsideBuildHeight(pos) && server.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4)"));
         assertFalse(storm.contains("getChunk("));
         assertTrue(storm.contains("Level;getBiome("));
         assertTrue(storm.contains("Level;m_204166_("));

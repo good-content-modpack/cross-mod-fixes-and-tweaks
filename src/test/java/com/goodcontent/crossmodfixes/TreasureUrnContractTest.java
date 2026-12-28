@@ -120,7 +120,7 @@ final class TreasureUrnContractTest {
         int index = annotation.values.indexOf(key); assertTrue(index >= 0, key); return annotation.values.get(index + 1);
     }
     @Test void packagedTypedHooksRefmapAndForwardOnlyBodiesMatchBothNativeAbis() throws Exception {
-        try (var zip = new ZipFile("build/libs/cross-mod-fixes-and-tweaks-0.1.9.jar")) {
+        try (var zip = StagedRuntimeArtifact.open()) {
             var config = JsonParser.parseString(new String(entry(zip, "cross_mod_fixes.urn.mixins.json"), java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
             assertTrue(config.get("required").getAsBoolean());
             List<String> configured = new ArrayList<>(); for (var value : config.getAsJsonArray("mixins")) configured.add(value.getAsString());

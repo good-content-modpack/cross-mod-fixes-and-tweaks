@@ -8,9 +8,9 @@ public record ToolTooltipEffect(String semanticId, Set<String> requiredCapabilit
     public enum Category { RESTRICTION, CONDITIONAL, BEHAVIOR, INTERNAL, COSMETIC }
     public ToolTooltipEffect {
         requiredCapabilities = Set.copyOf(requiredCapabilities);
-        text = text.copy();
+        text = ToolTooltipSnapshot.detached(text);
     }
-    @Override public Component text() { return text.copy(); }
+    @Override public Component text() { return ToolTooltipSnapshot.detached(text); }
     public boolean visible(Set<String> capabilities) {
         return !representedInStats && category != Category.INTERNAL && category != Category.COSMETIC
                 && capabilities.containsAll(requiredCapabilities);

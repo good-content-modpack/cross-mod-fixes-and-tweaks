@@ -3,6 +3,7 @@ package com.goodcontent.crossmodfixes.compat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
@@ -13,21 +14,9 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 final class LostCitiesC2meDhSerializationTest {
-    @BeforeEach
-    void serverStartsInRunningState() {
-        LostCitiesC2meDhSerialization.beginServerStarting();
-    }
-
-    @AfterEach
-    void resetServerLifecycleState() {
-        LostCitiesC2meDhSerialization.beginServerStarting();
-    }
-
     @Test
     void activatesForLostCitiesAndC2meWithoutDistantHorizons() {
         final Set<String> loadedMods = Set.of("lostcities", "c2me");
@@ -93,14 +82,21 @@ final class LostCitiesC2meDhSerializationTest {
     }
 
     @Test
-    void stoppingSkipsLateLostCityGenerationOnly() {
-        assertFalse(LostCitiesC2meDhSerialization.shouldSkipGeneration(true));
-        assertFalse(LostCitiesC2meDhSerialization.shouldSkipGeneration(false));
-
-        LostCitiesC2meDhSerialization.beginServerStopping();
-
-        assertTrue(LostCitiesC2meDhSerialization.shouldSkipGeneration(true));
-        assertFalse(LostCitiesC2meDhSerialization.shouldSkipGeneration(false));
+    void worldDrainStillGeneratesAndClosedServerCannotAdmitWorkAfterRestart() {
+        var lifecycle = new GenerationLifecycle();
+        Object oldServer = new Object(), nextServer = new Object();
+        var cleaned = new AtomicInteger();
+        lifecycle.start(oldServer, () -> {});
+        assertEquals("first", lifecycle.generate(oldServer, () -> "first"));
+        lifecycle.deferCleanup(oldServer, cleaned::incrementAndGet);
+        assertEquals("save drain", lifecycle.generate(oldServer, () -> "save drain"));
+        assertEquals(0, cleaned.get());
+        lifecycle.close(oldServer);
+        assertEquals(1, cleaned.get());
+        lifecycle.start(nextServer, () -> {});
+        assertThrows(IllegalStateException.class, () -> lifecycle.generate(oldServer, () -> "must not complete"));
+        assertEquals("new world", lifecycle.generate(nextServer, () -> "new world"));
+        lifecycle.close(nextServer);
     }
 
     @Test
@@ -109,19 +105,34 @@ final class LostCitiesC2meDhSerializationTest {
             final CountDownLatch generationEntered = new CountDownLatch(1);
             final CountDownLatch releaseGeneration = new CountDownLatch(1);
             final CountDownLatch shutdownStarted = new CountDownLatch(1);
-            final ExecutorService executor = Executors.newFixedThreadPool(2);
+            final CountDownLatch lateReady = new CountDownLatch(1);
+            final CountDownLatch resumeLate = new CountDownLatch(1);
+            final ExecutorService executor = Executors.newFixedThreadPool(3);
+            final var lifecycle = new GenerationLifecycle();
+            Object server = new Object();
+            var cleaned = new AtomicInteger();
+            lifecycle.start(server, () -> {});
+            lifecycle.deferCleanup(server, cleaned::incrementAndGet);
 
             try {
-                final Future<?> generation = executor.submit(() ->
-                        LostCitiesC2meDhSerialization.runSerialized(() -> {
-                            generationEntered.countDown();
-                            await(releaseGeneration);
-                        }));
+                final Future<?> generation = executor.submit(() -> lifecycle.generate(server, () -> {
+                    generationEntered.countDown();
+                    await(releaseGeneration);
+                    return true;
+                }));
                 assertTrue(generationEntered.await(1, TimeUnit.SECONDS));
 
+                final Future<?> late = executor.submit(() -> {
+                    lateReady.countDown();
+                    await(resumeLate);
+                    assertThrows(IllegalStateException.class, () -> lifecycle.generate(server, () -> {
+                        throw new AssertionError("late worker reached generation");
+                    }));
+                });
+                assertTrue(lateReady.await(1, TimeUnit.SECONDS));
                 final Future<?> shutdown = executor.submit(() -> {
                     shutdownStarted.countDown();
-                    LostCitiesC2meDhSerialization.beginServerStopping();
+                    lifecycle.close(server);
                 });
                 assertTrue(shutdownStarted.await(1, TimeUnit.SECONDS));
                 assertFalse(shutdown.isDone());
@@ -129,9 +140,12 @@ final class LostCitiesC2meDhSerializationTest {
                 releaseGeneration.countDown();
                 generation.get(1, TimeUnit.SECONDS);
                 shutdown.get(1, TimeUnit.SECONDS);
-                assertTrue(LostCitiesC2meDhSerialization.shouldSkipGeneration(true));
+                assertEquals(1, cleaned.get());
+                resumeLate.countDown();
+                late.get(1, TimeUnit.SECONDS);
             } finally {
                 releaseGeneration.countDown();
+                resumeLate.countDown();
                 executor.shutdownNow();
             }
         });

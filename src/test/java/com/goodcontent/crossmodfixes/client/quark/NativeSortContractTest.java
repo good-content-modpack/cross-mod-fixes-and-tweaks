@@ -108,7 +108,9 @@ class NativeSortContractTest {
         String mixin = Files.readString(Path.of(ROOT + "mixin/quark/InventoryButtonHandlerMixin.java"));
         assertTrue(mixin.contains("event.getButton() != 2"));
         assertTrue(mixin.contains("ownsMiddleBinding(providers)"));
-        assertTrue(mixin.indexOf("ci.cancel();") < mixin.indexOf("NativeSortRouting.route(event, providers)"));
+        assertTrue(mixin.contains("original.call(screen)") && mixin.contains("NativeSortRouting.route(event, providers)"));
+        assertTrue(mixin.contains("!NativeSortRouting.isMiddleSort(provider)"));
+        assertFalse(mixin.contains("ci.cancel();"), "Non-sort Quark callbacks keep their native dispatcher");
         assertTrue(mixin.contains("require = 1, allow = 1"));
         String routing = Files.readString(Path.of(ROOT + "client/quark/NativeSortRouting.java"));
         assertTrue(routing.contains("getCarried().isEmpty()"));

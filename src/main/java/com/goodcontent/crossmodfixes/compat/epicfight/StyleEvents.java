@@ -1,7 +1,7 @@
 package com.goodcontent.crossmodfixes.compat.epicfight;
 
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraftforge.event.AddReloadListenerEvent;
+import net.minecraftforge.event.server.ServerAboutToStartEvent;
 import net.minecraftforge.event.OnDatapackSyncEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -29,11 +29,21 @@ public final class StyleEvents {
     }
 
     @SubscribeEvent
-    public static void reload(AddReloadListenerEvent event) { StyleCatalogue.invalidate(); }
+    public static void starting(ServerAboutToStartEvent event) { resetCatalogue(); }
 
     @SubscribeEvent(priority = net.minecraftforge.eventbus.api.EventPriority.LOWEST)
     public static void reloadCommitted(OnDatapackSyncEvent event) {
         // Null is the post-reload broadcast, not the individual player's login.
-        if (event.getPlayer() == null) StyleCatalogue.invalidate();
+        if (event.getPlayer() != null) return;
+        resetCatalogue();
+        for (var player : event.getPlayerList().getPlayers()) {
+            var patch = EpicFightCapabilities.getServerPlayerPatch(player);
+            if (patch != null) StyleNetwork.sync(player, patch);
+        }
+    }
+
+    private static void resetCatalogue() {
+        StyleCatalogue.invalidate();
+        StyleDiscovery.clearPending();
     }
 }

@@ -15,14 +15,9 @@ final class EmiDefaultsResourceTest {
         String manifest = Files.readString(Path.of("src/main/resources/META-INF/mods.toml"));
 
         assertTrue(entrypoint.contains("EmiDefaultsBootstrap.seedIfApplicable();"));
-        assertTrue(manifest.contains("""
-                [[dependencies.${mod_id}]]
-                    modId="emi"
-                    mandatory=false
-                    versionRange="[1.1.24,1.2)"
-                    ordering="BEFORE"
-                    side="CLIENT"
-                """), "EMI must remain an optional client dependency ordered after this mod");
+        ModDependencyAssertions.assertOptional(manifest, "emi", "[1.1.24,1.2)", "BEFORE", "CLIENT");
+        String crlf = manifest.replace("\r\n", "\n").replace("\n", "\r\n");
+        ModDependencyAssertions.assertOptional(crlf, "emi", "[1.1.24,1.2)", "BEFORE", "CLIENT");
     }
 
     @Test

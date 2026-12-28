@@ -63,9 +63,10 @@ public final class NativeForgeApiIdentity {
         long expanded = 0;
         try (var zip = new ZipInputStream(new ByteArrayInputStream(archive))) {
             for (var entry = zip.getNextEntry(); entry != null; entry = zip.getNextEntry()) {
+                if (result.size() >= 20000) throw new IOException("Provider archive exceeds entry count budget");
                 byte[] body = zip.readNBytes(64 * 1024 * 1024 + 1);
                 expanded += body.length;
-                if (body.length > 64 * 1024 * 1024 || expanded > 192 * 1024 * 1024 || result.size() > 20000
+                if (body.length > 64 * 1024 * 1024 || expanded > 192 * 1024 * 1024
                         || result.putIfAbsent(entry.getName(), body) != null) throw new IOException("Ambiguous/budgeted provider archive");
             }
         }

@@ -47,6 +47,11 @@ def jar(pairs, descriptor=False):
     return stream.getvalue()
 
 
+def provider_metadata(config):
+    return [('META-INF/MANIFEST.MF', f'Manifest-Version: 1.0\r\nMixinConfigs: {config}\r\n\r\n'.encode()),
+            ('META-INF/mods.toml', b'modLoader="javafml"\nloaderVersion="[47,)"\n[[mods]]\nmodId="better_compat_fixes"\n')]
+
+
 def patch(before=None, **operation):
     before = {'required': True, 'client': ['Existing'], 'mixins': ['Client', 'Common']} if before is None else before
     raw = m.encode_json(before)
@@ -241,11 +246,11 @@ class PureControls(unittest.TestCase):
                                   sha256=m.sha(original), sha1=m.sha(original, 'sha1'), patches=[p],
                                   url='https://mediafilez.forgecdn.net/files/control',
                                   license='test-only', redistribution='TEST_ONLY'))
-        contract = dict(config='compat.json', config_required=False, plugin='test.Plugin',
+        contract = dict(config='better_compat_fixes.mixins.json', config_required=False, plugin='test.Plugin',
                         plugin_sha256=m.sha(b'plugin'), classes={'Replacement': m.sha(b'replacement')},
                         condition='test-only replacement required')
-        compat = jar([('compat.json', m.encode_json(dict(required=False, package='test.mixin',
-                      plugin='test.Plugin', mixins=['Replacement']))),
+        compat = jar(provider_metadata(contract['config']) + [(contract['config'], m.encode_json(dict(required=False,
+                      package='test.mixin', plugin='test.Plugin', mixins=['Replacement']))),
                       ('test/Plugin.class', b'plugin'), ('test/mixin/Replacement.class', b'replacement')])
         compat_path = base / 'compat.jar'
         compat_path.write_bytes(compat)
@@ -300,7 +305,7 @@ class PureControls(unittest.TestCase):
             failed = CONTROLS / 'fetch-hash-rejected'
             with self.assertRaises(m.Rejected):
                 m.fetch_originals(failed)
-            self.assertEqual([], list(failed.iterdir()))
+            self.assertFalse(failed.exists(), 'failed download must not claim complete cache')
         class WrongOrigin(Response):
             def geturl(self):
                 return 'http://unreviewed.example/redirect'
@@ -326,7 +331,7 @@ class PureControls(unittest.TestCase):
         spec = m.load_spec()
         contract = copy.deepcopy(spec['required_compat'])
         package = 'com.goodcontent.crossmodfixes.mixin'
-        entries = [(contract['config'], m.encode_json({'package': package, 'plugin': contract['plugin'],
+        entries = provider_metadata(contract['config']) + [(contract['config'], m.encode_json({'package': package, 'plugin': contract['plugin'],
                     'required': contract['config_required'], 'mixins': list(contract['classes'])}))]
         for name in list(contract['classes']):
             body = name.encode()
@@ -337,7 +342,7 @@ class PureControls(unittest.TestCase):
         entries.append((plugin_path, b'plugin-control'))
         self.assertEqual('NOT_EVALUATED', m.check_compat(jar(entries), contract)['runtime_behavior'])
         for altered in [entries[:-1], entries[:-2] + entries[-1:],
-                        entries[:-1] + [(plugin_path, b'mutated')]]:
+                        entries[:-1] + [(plugin_path, b'mutated')], entries[1:], entries[:1] + entries[2:]]:
             with self.assertRaises(m.Rejected):
                 m.check_compat(jar(altered), contract)
 

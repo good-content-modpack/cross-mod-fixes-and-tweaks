@@ -37,7 +37,7 @@ class DispenserInitializerNativeContractTest {
     }
 
     @Test void productionArchiveCannotRelocateTheFinalFieldWriteIntoAnyMixinBridge() throws Exception {
-        Path runtime = Path.of("build/libs/cross-mod-fixes-and-tweaks-0.1.9.jar");
+        Path runtime = StagedRuntimeArtifact.path();
         var mixin = new ClassNode();
         try (var archive = new ZipFile(runtime.toFile())) {
             var entry = archive.getEntry("com/goodcontent/crossmodfixes/mixin/minecraft/DispenserBlockMixin.class");

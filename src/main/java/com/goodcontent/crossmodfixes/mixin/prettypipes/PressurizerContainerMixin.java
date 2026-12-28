@@ -2,6 +2,7 @@ package com.goodcontent.crossmodfixes.mixin.prettypipes;
 
 import com.goodcontent.crossmodfixes.compat.prettypipes.PneumaticPressurizer;
 import com.goodcontent.crossmodfixes.compat.prettypipes.PressurizerAirPolicy;
+import com.goodcontent.crossmodfixes.compat.prettypipes.PressurizerAirSnapshot;
 import com.goodcontent.crossmodfixes.compat.prettypipes.PressurizerMenuAir;
 import de.ellpeck.prettypipes.pressurizer.PressurizerBlockEntity;
 import de.ellpeck.prettypipes.pressurizer.PressurizerContainer;
@@ -18,23 +19,25 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(value = PressurizerContainer.class, remap = false)
 public abstract class PressurizerContainerMixin extends AbstractContainerMenu implements PressurizerMenuAir {
     @Shadow @Final public PressurizerBlockEntity tile;
-    @Unique private int bc$lowAir;
-    @Unique private int bc$highAir;
+    @Unique private final PressurizerAirSnapshot bc$airSnapshot = new PressurizerAirSnapshot();
 
     protected PressurizerContainerMixin(MenuType<?> type, int id) { super(type, id); }
 
     @Inject(method = "<init>", at = @At("RETURN"), require = 1)
     private void bc$syncAir(MenuType<?> type, int id, Player player, BlockPos pos, CallbackInfo ci) {
-        addDataSlot(new PressurizerAirDataSlot(() -> PressurizerAirPolicy.low(bc$serverAir()), value -> bc$lowAir = value & 0xffff));
-        addDataSlot(new PressurizerAirDataSlot(() -> PressurizerAirPolicy.high(bc$serverAir()), value -> bc$highAir = value & 0xffff));
+        addDataSlot(new PressurizerAirDataSlot(() -> bc$onServer()
+                ? bc$airSnapshot.sampleLow(bc$getMenuAir()) : PressurizerAirPolicy.low(bc$getMenuAir()), bc$airSnapshot::receiveLow));
+        addDataSlot(new PressurizerAirDataSlot(() -> bc$onServer()
+                ? bc$airSnapshot.sampledHigh() : PressurizerAirPolicy.high(bc$getMenuAir()), bc$airSnapshot::receiveHigh));
+        addDataSlot(new PressurizerAirDataSlot(() -> bc$onServer()
+                ? bc$airSnapshot.revision() : bc$airSnapshot.receivedRevision(), bc$airSnapshot::commit));
     }
 
-    @Unique private int bc$serverAir() {
-        return ((PneumaticPressurizer) tile).bc$getAirHandler().getAir();
+    @Unique private boolean bc$onServer() {
+        return tile.getLevel() != null && !tile.getLevel().isClientSide;
     }
 
     @Override public int bc$getMenuAir() {
-        return tile.getLevel() != null && !tile.getLevel().isClientSide
-                ? bc$serverAir() : PressurizerAirPolicy.combine(bc$lowAir, bc$highAir);
+        return bc$onServer() ? ((PneumaticPressurizer) tile).bc$getAirHandler().getAir() : bc$airSnapshot.received();
     }
 }

@@ -19,8 +19,8 @@ public final class ButcherKnifeDurability {
     private ButcherKnifeDurability() {
     }
 
-    /** Called only at TCon's native damageAnimated invocation after a successful removal.
-     *  Instant breaks can have zero base damage; modifiers and break signaling remain owned by TCon. */
+    /** Proposed base wear for a successful removal; the caller owns confirmation.
+     * Instant breaks can have zero base damage; modifiers and break signaling remain owned by TCon. */
     public static int nativeCutDamage(int nativeDamage, ItemStack tool, BlockState cut, ServerPlayer player) {
         if ((nativeDamage != 0 && nativeDamage != 1) || player == null || player.isCreative() || player.getMainHandItem() != tool
                 || !BUTCHER_KNIFE.equals(ForgeRegistries.ITEMS.getKey(tool.getItem()))) return nativeDamage;

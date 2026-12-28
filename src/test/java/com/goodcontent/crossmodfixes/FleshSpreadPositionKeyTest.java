@@ -31,6 +31,17 @@ final class FleshSpreadPositionKeyTest {
     }
 
     @Test
+    void rejectsLegacyAliasesOutsideThePackedCoordinateRange() {
+        for (var position : java.util.List.of(new BlockPos(0, 4096, 0), new BlockPos(33_554_432, 0, 0),
+                new BlockPos(0, 0, -33_554_433))) {
+            assertThrows(NumberFormatException.class, () -> FleshSpreadPositionKey.decode(position.toString()));
+        }
+        assertEquals(0, FleshSpreadPositionKey.decode("BlockPos{x=0, y=0, z=0}"));
+        var edge = new BlockPos(33_554_431, -2048, -33_554_432);
+        assertEquals(edge.asLong(), FleshSpreadPositionKey.decode(edge.toString()));
+    }
+
+    @Test
     void rejectsUnrecognizedKeys() {
         assertThrows(NumberFormatException.class, () -> FleshSpreadPositionKey.decode("BlockPos{x=1, y=2}"));
     }

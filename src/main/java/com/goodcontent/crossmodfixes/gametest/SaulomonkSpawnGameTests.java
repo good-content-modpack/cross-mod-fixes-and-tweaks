@@ -12,7 +12,9 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraftforge.fml.ModList;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
 import reascer.wom.world.entity.WOMEntities;
 import reascer.wom.world.entity.mob.Saulomonk;
@@ -24,6 +26,12 @@ public final class SaulomonkSpawnGameTests {
 
     @GameTest(templateNamespace = BetterContentFixes.MOD_ID, template = "empty", batch = "saulomonk_spawn")
     public static void selectedSpawnReplacesWorldOriginWithoutReplacingNativeGuards(GameTestHelper helper) {
+        if (!ModList.get().isLoaded("scout_your_spawn")) {
+            assertWoMOnlyBoundary(helper);
+            helper.succeed();
+            return;
+        }
+        DisposableGameTestWorld.require(helper);
         var level = helper.getLevel();
         var candidate = helper.absolutePos(new BlockPos(2, 2, 2));
         var first = new ServerPlayer(level.getServer(), level, new GameProfile(UUID.randomUUID(), "SaulomonkNear"));
@@ -74,6 +82,27 @@ public final class SaulomonkSpawnGameTests {
             level.players().addAll(previousPlayers);
             level.setBlock(candidate.below(), oldGround, 3);
             level.getServer().setDifficulty(oldDifficulty, true);
+        }
+    }
+
+    private static void assertWoMOnlyBoundary(GameTestHelper helper) {
+        // Exercise the actual transformed WoM predicate without loading a chunk 5000 blocks away.
+        // Only its ordinary sand-floor and difficulty reads are supplied; every other access fails.
+        for (int x : new int[] {4999, 5000}) {
+            var candidate = new BlockPos(x, 64, 0);
+            var world = (ServerLevelAccessor) java.lang.reflect.Proxy.newProxyInstance(
+                    ServerLevelAccessor.class.getClassLoader(), new Class<?>[] { ServerLevelAccessor.class },
+                    (proxy, method, args) -> {
+                        if (method.getReturnType() == Difficulty.class && args == null) return Difficulty.NORMAL;
+                        if (method.getReturnType() == net.minecraft.world.level.block.state.BlockState.class
+                                && args != null && args.length == 1 && candidate.below().equals(args[0])) {
+                            return Blocks.SAND.defaultBlockState();
+                        }
+                        throw new AssertionError("Unexpected WoM-only world read: " + method);
+                    });
+            boolean result = Saulomonk.checkSaulomonkSpawnRules(WOMEntities.SAULOMONK.get(), world,
+                    MobSpawnType.NATURAL, candidate, RandomSource.create(1234));
+            helper.assertTrue(result == (x == 5000), "Must retain native center-based 5000-block threshold at x=" + x);
         }
     }
 

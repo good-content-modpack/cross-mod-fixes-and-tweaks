@@ -3,6 +3,7 @@ package com.goodcontent.crossmodfixes.compat.ae2;
 import appeng.api.config.Actionable;
 import appeng.api.config.PowerUnits;
 import appeng.api.networking.IGridNode;
+import appeng.api.parts.IPartHost;
 import appeng.blockentity.networking.ControllerBlockEntity;
 import appeng.blockentity.networking.EnergyAcceptorBlockEntity;
 import appeng.parts.networking.EnergyAcceptorPart;
@@ -25,19 +26,34 @@ public final class SourcePorts {
 
     public interface Network {
         SourcePorts gc$ports();
+        double gc$pendingIdleAE(long tick);
         double gc$draw(double amount, Actionable action, double multiplier, DoubleUnaryOperator extract);
     }
 
     public void add(IGridNode node) {
         Object owner = node.getOwner();
         if (owner instanceof EnergyAcceptorPart part) {
-            ports.put(node, new Port(node.getLevel(), part.getHost().getBlockEntity(), KEY + "_" + part.getSide().getName()));
+            ports.put(node, new Port(node.getLevel(), part.getHost().getBlockEntity(), part));
         } else if (owner instanceof ControllerBlockEntity || owner instanceof EnergyAcceptorBlockEntity) {
-            ports.put(node, new Port(node.getLevel(), (BlockEntity) owner, KEY));
+            ports.put(node, new Port(node.getLevel(), (BlockEntity) owner, null));
         }
     }
 
     public void remove(IGridNode node) { ports.remove(node); }
+
+    /** Only the actual AE2 side-slot removal calls this; node teardown on unload does not. */
+    public static void retireSideCredit(BlockEntity host, Direction side) {
+        if (host != null && host.getLevel() instanceof ServerLevel && eraseSideCredit(host.getPersistentData(), side)) host.setChanged();
+    }
+
+    static boolean eraseSideCredit(net.minecraft.nbt.CompoundTag data, Direction side) {
+        String key = sideKey(side);
+        if (!data.contains(key)) return false;
+        data.remove(key);
+        return true;
+    }
+
+    static String sideKey(Direction side) { return KEY + "_" + side.getName(); }
 
     public static double draw(Iterable<? extends Network> grids, double amount, Actionable action,
                               double multiplier, double idleAE, DoubleUnaryOperator extract) {
@@ -87,23 +103,32 @@ public final class SourcePorts {
         final BlockEntity host;
         final List<BlockPos> faces = new ArrayList<>(6);
         final String key;
+        final EnergyAcceptorPart part;
+        final IPartHost partHost;
+        final Direction side;
 
-        Port(ServerLevel level, BlockEntity host, String key) {
+        Port(ServerLevel level, BlockEntity host, EnergyAcceptorPart part) {
             this.level = level;
             this.host = host;
+            this.part = part;
+            this.partHost = part == null ? null : part.getHost();
+            this.side = part == null ? null : part.getSide();
             for (Direction direction : Direction.values()) faces.add(host.getBlockPos().relative(direction));
-            this.key = key;
+            this.key = part == null ? KEY : sideKey(side);
         }
 
+        boolean ownsCredit() { return part == null || partHost.getPart(side) == part; }
+
         boolean live() {
-            return !host.isRemoved() && level.hasChunkAt(host.getBlockPos()) && level.getBlockEntity(host.getBlockPos()) == host;
+            return ownsCredit() && !host.isRemoved() && level.hasChunkAt(host.getBlockPos()) && level.getBlockEntity(host.getBlockPos()) == host;
         }
         // AE2 can destroy the grid node before the final chunk save, omitting its proxy
         // entirely. ForgeData survives teardown and the face key separates cable parts.
         public double available() {
-            return usableCredit(host.getPersistentData().getDouble(key));
+            return ownsCredit() ? usableCredit(host.getPersistentData().getDouble(key)) : 0;
         }
         void store(double value) {
+            if (!ownsCredit()) return; // A replacing endpoint must not receive the old draw's refund.
             if (value > 0) host.getPersistentData().putDouble(key, value);
             else host.getPersistentData().remove(key);
             host.setChanged();

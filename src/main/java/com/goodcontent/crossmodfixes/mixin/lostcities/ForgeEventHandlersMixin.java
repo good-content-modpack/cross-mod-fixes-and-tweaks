@@ -13,15 +13,13 @@ public abstract class ForgeEventHandlersMixin {
     private void cross_mod_fixes$resetLostCitiesStopState(
             final ServerAboutToStartEvent event,
             final Operation<Void> original) {
-        LostCitiesC2meDhSerialization.beginServerStarting();
-        LostCitiesC2meDhSerialization.runSerialized(() -> original.call(event));
+        LostCitiesC2meDhSerialization.beginServerStarting(event.getServer(), () -> original.call(event));
     }
 
     @WrapMethod(method = "onServerStopping", remap = false)
     private void cross_mod_fixes$serializeLostCitiesShutdown(
             final ServerStoppingEvent event,
             final Operation<Void> original) {
-        LostCitiesC2meDhSerialization.beginServerStopping();
-        original.call(event);
+        LostCitiesC2meDhSerialization.beginServerStopping(event.getServer(), () -> original.call(event));
     }
 }

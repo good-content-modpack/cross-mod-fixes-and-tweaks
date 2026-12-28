@@ -62,7 +62,10 @@ public final class StyleCatalogue {
         return ENTRIES.get(id);
     }
 
+    static boolean validMotionCount(int size) { return size >= 3 && size <= 32; }
+
     public static synchronized void restore(PlayerPatch<?> patch, Entry entry) {
+        if (!validMotionCount(entry.animations().size())) return;
         scan(patch);
         ENTRIES.merge(entry.id(), entry, (existing, saved) -> existing.withSources(saved.sources()));
     }
@@ -80,7 +83,7 @@ public final class StyleCatalogue {
         if (!(capability instanceof WeaponCapability weapon)) return null;
         var variants = ((WeaponCapabilityAccessor) weapon).betterContentFixes$autoAttackMotions();
         var matching = variants.entrySet().stream().filter(entry -> styleName.equals(entry.getKey().toString())).limit(2).toList();
-        if (matching.size() != 1 || matching.get(0).getValue() == null || matching.get(0).getValue().size() > 32) return null;
+        if (matching.size() != 1) return null;
         var variant = matching.get(0);
         return addMotion(capability, item, variant.getValue(), variant.getKey());
     }
@@ -103,11 +106,14 @@ public final class StyleCatalogue {
                 var stack = new ItemStack(item);
                 var capability = EpicFightCapabilities.getItemStackCapability(stack);
                 if (!melee(capability)) continue;
-                add(capability, patch, id);
                 if (capability instanceof WeaponCapability weapon) {
                     var variants = ((WeaponCapabilityAccessor) weapon).betterContentFixes$autoAttackMotions();
-                    variants.forEach((style, motions) -> addMotion(capability, id, motions, style));
+                    variants.entrySet().stream().sorted(java.util.Comparator.comparing(entry -> entry.getKey().toString()))
+                        .forEach(entry -> addMotion(capability, id, entry.getValue(), entry.getKey()));
                 }
+                // Patch-dependent lookup contributes only a fallback for a motion sequence
+                // not already named by the provider's explicit variants.
+                add(capability, patch, id);
             } catch (RuntimeException ignored) {
                 // Some capabilities require an initialized tool stack; actual use is observed later.
             }
@@ -126,7 +132,7 @@ public final class StyleCatalogue {
 
     private static Entry addMotion(CapabilityItem capability, ResourceLocation source,
             List<AnimationAccessor<? extends AttackAnimation>> motions, Style style) {
-        if (motions == null || motions.size() < 3) return null;
+        if (motions == null || !validMotionCount(motions.size())) return null;
         var animations = new ArrayList<ResourceLocation>(motions.size());
         for (var animation : motions) {
             if (animation == null || animation.registryName() == null) return null;

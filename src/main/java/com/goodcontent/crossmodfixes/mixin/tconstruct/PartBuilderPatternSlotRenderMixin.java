@@ -7,6 +7,8 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import org.spongepowered.asm.mixin.Unique;
 
 /** Hides the obsolete physical pattern slot unless legacy saved content still needs retrieval. */
 @Mixin(AbstractContainerScreen.class)
@@ -25,8 +27,16 @@ public abstract class PartBuilderPatternSlotRenderMixin {
         remap = false
     )
     private void cross_mod_fixes$hidePatternSlot(GuiGraphics graphics, Slot slot, CallbackInfo callback) {
-        if (slot.getClass().getName().equals(PATTERN_SLOT) && !slot.hasItem()) {
-            callback.cancel();
-        }
+        if (gc$hideEmptyPatternSlot(slot)) callback.cancel();
+    }
+
+    @Inject(method = {"isHovering(Lnet/minecraft/world/inventory/Slot;DD)Z", "m_97774_(Lnet/minecraft/world/inventory/Slot;DD)Z"},
+            at = @At("HEAD"), cancellable = true, require = 1, remap = false)
+    private void gc$ignoreEmptyPatternSlotHover(Slot slot, double mouseX, double mouseY, CallbackInfoReturnable<Boolean> ci) {
+        if (gc$hideEmptyPatternSlot(slot)) ci.setReturnValue(false);
+    }
+
+    @Unique private static boolean gc$hideEmptyPatternSlot(Slot slot) {
+        return slot.getClass().getName().equals(PATTERN_SLOT) && !slot.hasItem();
     }
 }

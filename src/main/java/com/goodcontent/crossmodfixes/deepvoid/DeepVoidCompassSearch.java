@@ -104,18 +104,34 @@ public final class DeepVoidCompassSearch {
                 }, level.getServer());
     }
 
+    private static boolean stillEligible(ServerPlayer player, ServerLevel level) {
+        return player.connection != null && !player.hasDisconnected() && player.serverLevel() == level
+                && inSearchArea(level.dimension(), player.getY())
+                && (player.getInventory().items.stream().anyMatch(DeepVoidCompassSearch::plainCompass)
+                || player.getInventory().offhand.stream().anyMatch(DeepVoidCompassSearch::plainCompass));
+    }
+
     static final class Job {
+        final java.lang.ref.WeakReference<ServerPlayer> owner;
         final BlockPos origin;
         final List<ChunkPos> candidates;
         int next;
         boolean complete;
         int completedAt;
-        Job(BlockPos origin, List<ChunkPos> candidates) {
-            this.origin = origin; this.candidates = candidates;
+        int retryAt, failures;
+        Job(ServerPlayer player, BlockPos origin, List<ChunkPos> candidates) {
+            this.owner = new java.lang.ref.WeakReference<>(player);
+            this.origin = origin.immutable(); this.candidates = candidates;
         }
+        boolean nearby(BlockPos playerPosition) { return horizontalDistanceSquared(origin, playerPosition) < 32L * 32L; }
         boolean shouldRefresh(BlockPos playerPosition, int now) {
-            return horizontalDistanceSquared(origin, playerPosition) >= 32L * 32L
-                    || (complete && now - completedAt >= 6000);
+            return !nearby(playerPosition) || (complete && now - completedAt >= 6000);
+        }
+        boolean ready(int now) { return !complete && (failures == 0 || now - retryAt >= 0); }
+        void retry(int now) {
+            next--;
+            failures = Math.min(5, failures + 1);
+            retryAt = now + Math.min(200, 20 << (failures - 1));
         }
         void finished(int now) {
             complete = true;
@@ -123,10 +139,11 @@ public final class DeepVoidCompassSearch {
         }
     }
     private record Found(BlockPos target, int tick) { }
+    private record SearchRequest(ServerPlayer player, Job job, ChunkPos candidate, int epoch) {}
     private static final class Service {
         final Map<UUID, Job> jobs = new HashMap<>();
         final LinkedHashMap<Long, Found> cache = new LinkedHashMap<>();
-        boolean inFlight;
+        final CompassRequestWindow<SearchRequest> window = new CompassRequestWindow<>();
         int cursor;
         int epoch;
 
@@ -134,8 +151,11 @@ public final class DeepVoidCompassSearch {
             var roster = server.getPlayerList();
             var players = roster.getPlayers();
             jobs.keySet().removeIf(id -> roster.getPlayer(id) == null);
-            if (players.isEmpty()) return;
             final ServerLevel level = server.overworld();
+            int now = server.getTickCount();
+            var expired = window.expire(now);
+            if (expired != null) failed(server, level, expired.work(), new java.util.concurrent.TimeoutException("metadata request deadline"));
+            if (players.isEmpty()) return;
             final var registry = level.registryAccess().registryOrThrow(Registries.STRUCTURE);
             final var holder = registry.getHolder(DeepVoidStructures.KEY);
             if (holder.isEmpty() || !server.getWorldData().worldGenOptions().generateStructures()) return;
@@ -144,29 +164,27 @@ public final class DeepVoidCompassSearch {
                     .map(RandomSpreadStructurePlacement.class::cast).findFirst();
             if (placement.isEmpty()) return;
             for (ServerPlayer player : players) {
-                boolean active = inSearchArea(player.level().dimension(), player.getY())
-                        && (player.getInventory().items.stream().anyMatch(DeepVoidCompassSearch::plainCompass)
-                        || player.getInventory().offhand.stream().anyMatch(DeepVoidCompassSearch::plainCompass));
+                boolean active = stillEligible(player, level);
                 if (!active) {
                     if (jobs.remove(player.getUUID()) != null) DeepVoidCompassNetwork.send(player, player.blockPosition(), null);
                     continue;
                 }
                 Job job = jobs.get(player.getUUID());
-                if (job == null || job.shouldRefresh(player.blockPosition(), server.getTickCount())) {
+                if (job == null || job.owner.get() != player || job.shouldRefresh(player.blockPosition(), now)) {
                     var possible = candidates(level.getSeed(), player.blockPosition(), placement.get()).stream()
                             .filter(pos -> level.getWorldBorder().isWithinBounds(new BlockPos(pos.getMiddleBlockX(), 0, pos.getMiddleBlockZ())))
                             .toList();
-                    job = new Job(player.blockPosition(), possible);
+                    job = new Job(player, player.blockPosition(), possible);
                     jobs.put(player.getUUID(), job);
                     DeepVoidCompassNetwork.send(player, job.origin, null);
                 }
             }
-            if (inFlight || jobs.isEmpty()) return;
+            if (!window.canStart() || jobs.isEmpty()) return;
             // Round-robin across players; one global in-flight request, at most one new request / 10 ticks.
             for (int i = 0; i < players.size(); i++) {
                 ServerPlayer player = players.get(Math.floorMod(cursor++, players.size()));
                 Job job = jobs.get(player.getUUID());
-                if (job == null || job.complete) continue;
+                if (job == null || !job.ready(now)) continue;
                 for (int budget = 0; budget < 16 && job.next < job.candidates.size(); budget++) {
                     ChunkPos candidate = job.candidates.get(job.next++);
                     Found known = cache.get(candidate.toLong());
@@ -174,31 +192,44 @@ public final class DeepVoidCompassSearch {
                         if (known.target != null) { finish(player, job, known.target); break; }
                         continue;
                     }
-                    inFlight = true;
-                    final int requestEpoch = epoch;
-                    // STRUCTURE_STARTS creates/reads only structure metadata, not terrain. Old chunks with no
-                    // entrance start are rejected rather than pointing at a fictional retroactive entrance.
+                    var work = new SearchRequest(player, job, candidate, epoch);
+                    var request = window.begin(work, now);
+                    // STRUCTURE_STARTS only. A timeout retires logical ownership, but never
+                    // assumes Forge's underlying native future can be cancelled safely.
                     requestStart(level, candidate, holder.get().value())
                             .whenComplete((result, failure) -> server.execute(() -> {
-                                inFlight = false;
-                                if (SERVICES.get(server) != this || requestEpoch != epoch) return;
-                                if (failure != null) {
-                                    LogUtils.getLogger().warn("Deep Void compass structure-start lookup failed at {}", candidate, failure);
-                                    // Do not skip an unknown nearer entrance and advertise a farther one as nearest.
-                                    if (jobs.get(player.getUUID()) == job && !player.hasDisconnected()) finish(player, job, null);
-                                    return;
-                                }
+                                if (!window.complete(request) || SERVICES.get(server) != this || work.epoch() != epoch) return;
+                                if (failure != null) { failed(server, level, work, failure); return; }
+                                if (!current(server, level, work)) return;
+                                job.failures = 0;
                                 BlockPos target = result.orElse(null);
                                 cache.put(candidate.toLong(), new Found(target, server.getTickCount()));
                                 while (cache.size() > 512) cache.remove(cache.keySet().iterator().next());
-                                if (jobs.get(player.getUUID()) == job && player.connection != null && !player.hasDisconnected()
-                                        && target != null) finish(player, job, target);
+                                if (target != null) finish(player, job, target);
                             }));
                     return;
                 }
                 if (!job.complete && job.next >= job.candidates.size()) finish(player, job, null);
             }
         }
+        private boolean current(MinecraftServer server, ServerLevel level, SearchRequest work) {
+            var player = work.player();
+            var id = player.getUUID();
+            if (work.epoch() != epoch || jobs.get(id) != work.job()) return false;
+            if (server.getPlayerList().getPlayer(id) == player && stillEligible(player, level)
+                    && work.job().nearby(player.blockPosition())) return true;
+            jobs.remove(id, work.job());
+            return false;
+        }
+
+        private void failed(MinecraftServer server, ServerLevel level, SearchRequest work, Throwable failure) {
+            if (!current(server, level, work)) return;
+            var job = work.job();
+            if (job.failures == 0) LogUtils.getLogger().warn("Deep Void compass metadata lookup failed at {}; retrying", work.candidate(), failure);
+            // Preserve nearest-first order: an unknown nearer candidate must be retried.
+            job.retry(server.getTickCount());
+        }
+
         void finish(ServerPlayer player, Job job, BlockPos target) {
             job.finished(player.server.getTickCount());
             DeepVoidCompassNetwork.send(player, job.origin, target);

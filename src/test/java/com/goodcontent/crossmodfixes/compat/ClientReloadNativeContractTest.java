@@ -190,6 +190,7 @@ final class ClientReloadNativeContractTest {
         var test = new ClientReloadNativeContractTest();
         test.eyesResolveAllThreeNativeModelsAndRetainHeadGeometry();
         test.dhInheritedUpdateIsTheMissingParentSiteAndExplicitOverloadStillWins();
+        test.dh3RestoresCurrentWorldAndPropagatesRequestFailuresWithoutPackHooks();
         test.optionalSkinHelperIsExactlyPinnedNonUniqueAndDelegatesBothOptionalDefaults();
         test.allNewHooksAreClientOnlyAndVersionGated();
     }

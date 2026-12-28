@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import os
 from pathlib import Path
 import subprocess
 import tempfile
@@ -153,12 +154,12 @@ def main() -> None:
     out = Path(tempfile.mkdtemp(prefix="hearth-selector-", dir=args.evidence_root))
     java = out / "HearthSelectorProof.java"
     java.write_text(JAVA)
-    cp = ":".join(str(p) for p in jars)
+    cp = os.pathsep.join(str(p) for p in jars)
     witness = Path(__file__).resolve().parents[1] / (
         "src/nativeFixture/java/com/goodcontent/crossmodfixes/nativewitness/fuel/FuelEmissionWitness.java")
     commands = [
         ["javac", "-proc:none", "-cp", cp, "-d", str(out), str(java), str(witness)],
-        ["java", "-Djava.io.tmpdir=" + str(out), "-cp", str(out) + ":" + cp,
+        ["java", "-Djava.io.tmpdir=" + str(out), "-cp", os.pathsep.join((str(out), cp)),
          "HearthSelectorProof", str(args.hearth_jar.resolve())],
     ]
     for index, command in enumerate(commands):

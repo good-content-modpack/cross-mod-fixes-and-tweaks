@@ -34,7 +34,7 @@ public abstract class WorldSelectionContrastMixin {
         int color = summary.isDisabled() ? 0xFFE0D8C4
                 : selected ? 0xFFD9C79F : hovered ? 0xFFF9EFD7 : 0xFFEDE0C1;
         // Keep the native outside selection border, icon, warnings, actions and hit regions.
-        graphics.fill(x - 1, y - 1, x + width + 1, y + height + 1, color);
+        graphics.fill(x, y, x + width, y + height, color);
     }
 
     @ModifyArg(method = "render", at = @At(value = "INVOKE",

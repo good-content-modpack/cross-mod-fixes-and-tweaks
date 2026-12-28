@@ -82,7 +82,7 @@ public class StartupScanControl {
 '''
 
 
-def tools(evidence):
+def tools(evidence, *, cache=None, offline=False):
     result = []
     for group, artifact, version, digest, origin in TOOLS:
         filename = artifact + '-' + version + '.jar'
@@ -96,11 +96,25 @@ def tools(evidence):
             builder.legacy.digest_matches(body, digest)
             selected = path; break
         if selected is None:
-            selected = evidence / filename
-            url = origin + group.replace('.', '/') + '/' + artifact + '/' + version + '/' + filename
-            with urllib.request.urlopen(url, timeout=20) as response: body = response.read(16 * 1024 * 1024 + 1)
-            builder.require(len(body) <= 16 * 1024 * 1024, 'tool download size')
-            builder.legacy.digest_matches(body, digest); selected.write_bytes(body)
+            pinned = (cache or evidence) / (digest + '-' + filename)
+            if pinned.exists():
+                builder.legacy.digest_matches(builder.read_file(pinned, 16 * 1024 * 1024), digest)
+            else:
+                builder.require(not offline, 'offline startup controls need cached tool: ' + filename)
+                pinned.parent.mkdir(parents=True, exist_ok=True)
+                url = origin + group.replace('.', '/') + '/' + artifact + '/' + version + '/' + filename
+                with urllib.request.urlopen(url, timeout=20) as response: body = response.read(16 * 1024 * 1024 + 1)
+                builder.require(len(body) <= 16 * 1024 * 1024, 'tool download size')
+                builder.legacy.digest_matches(body, digest)
+                # No partial cache entry may be reused. Retain an independently pinned copy.
+                with tempfile.TemporaryDirectory(prefix='.tool-', dir=pinned.parent) as temporary:
+                    staged = Path(temporary) / filename
+                    with staged.open('xb') as stream:
+                        stream.write(body); stream.flush(); os.fsync(stream.fileno())
+                    try: os.link(staged, pinned, follow_symlinks=False)
+                    except FileExistsError:
+                        builder.legacy.digest_matches(builder.read_file(pinned, 16 * 1024 * 1024), digest)
+            selected = pinned
         result.append(selected)
     return result
 
@@ -189,7 +203,7 @@ class Controls(unittest.TestCase):
     def test_real_forge_scan_and_maven_union_applicability(self):
         output = self.case('forge-scan-build'); builder.build(INPUTS, output)
         java = self.case('java'); java.mkdir(); source = java / 'StartupScanControl.java'; source.write_text(JAVA)
-        cp = os.pathsep.join(map(str, tools(java)))
+        cp = os.pathsep.join(map(str, tools(java, cache=TOOL_CACHE, offline=OFFLINE)))
         for name, argv in [('compile', ['javac', '-cp', cp, '-d', str(java), str(source)]),
                            ('scan', ['java', '-cp', str(java) + os.pathsep + cp, 'StartupScanControl',
                                      str(INPUTS / self.spec['artifact']['input']), str(output / self.spec['artifact']['output'])])]:
@@ -203,7 +217,10 @@ class Controls(unittest.TestCase):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(); parser.add_argument('--inputs', type=Path, required=True); parser.add_argument('--evidence', type=Path)
+    parser.add_argument('--offline', action='store_true'); parser.add_argument('--tool-cache', type=Path)
     args, extra = parser.parse_known_args(); INPUTS = builder.legacy.regular_path(args.inputs)
+    TOOL_CACHE = builder.legacy.regular_path(args.tool_cache) if args.tool_cache else None
+    OFFLINE = args.offline
     if args.evidence:
         EVIDENCE = builder.legacy.regular_path(args.evidence); EVIDENCE.mkdir()
     else:

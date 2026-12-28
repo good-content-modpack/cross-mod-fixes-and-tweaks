@@ -76,12 +76,14 @@ def create_snapshot(root, destination):
 
 def validate_snapshot(root, snapshot):
     current = authority(root)
-    names = {str(p.relative_to(snapshot)) for p in snapshot.rglob('*') if p.is_file()}
+    names = {p.relative_to(snapshot).as_posix() for p in snapshot.rglob('*') if p.is_file()}
     if names != set(APPROVED) | {'origin.json'} or any(p.is_symlink() for p in snapshot.rglob('*')):
         raise FixtureError('Snapshot must contain exactly the three allowlisted inputs and origin.json')
     origin = json.loads((snapshot / 'origin.json').read_text())
     if set(origin['files']) != set(APPROVED) or not re.fullmatch(r'(?:[0-9a-f]{40}|[0-9a-f]{64})', origin['root_head']):
         raise FixtureError('Snapshot origin allowlist/immutable HEAD mismatch')
+    if git(root, 'cat-file', '-t', origin['root_head']).strip() != b'commit':
+        raise FixtureError('Snapshot origin must identify a Git commit')
     for name, expected in APPROVED.items():
         if digest((snapshot / name).read_bytes()) != expected or origin['files'][name] != current['files'][name]:
             raise FixtureError('Immutable snapshot/provenance mismatch: ' + name)

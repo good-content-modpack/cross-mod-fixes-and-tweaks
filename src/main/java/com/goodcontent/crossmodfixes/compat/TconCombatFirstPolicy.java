@@ -28,16 +28,22 @@ public final class TconCombatFirstPolicy {
         if (player == null) return false;
         var mods = ModList.get();
         if (mods == null) return false;
-        var stack = player.getMainHandItem();
+        var main = player.getMainHandItem();
         boolean epic = mods.isLoaded("epicfight");
-        if (epic) stack = Epic.leadingStack(player, stack);
-        if (stack.isEmpty() || stack.is(ADAPTIVE_TOOLS)) return false;
-        if (stack.is(COMBAT_FIRST)) return true;
-        if (!epic) return false;
-        // Standalone Tinkers installations may not supply the pack's catalogue tags.
-        if (mods.isLoaded("tconstruct") && TconCombatFirstIntegration.isModifiable(stack))
-            return TconCombatFirstIntegration.deniesBlockAttack(stack);
-        return Epic.meleeWeapon(stack);
+        var leader = epic ? Epic.leadingStack(player, main) : main;
+        // Vanilla always mines with the physical main hand. A different combat leader
+        // can also deny mining, but cannot permit a combat-first main hand to mine.
+        for (int hand = 0; hand < (main == leader ? 1 : 2); hand++) {
+            var stack = hand == 0 ? main : leader;
+            if (stack.isEmpty() || stack.is(ADAPTIVE_TOOLS)) continue;
+            if (stack.is(COMBAT_FIRST)) return true;
+            if (!epic) return false;
+            // Standalone Tinkers installations may not supply the pack's catalogue tags.
+            if (mods.isLoaded("tconstruct") && TconCombatFirstIntegration.isModifiable(stack)) {
+                if (TconCombatFirstIntegration.deniesBlockAttack(stack)) return true;
+            } else if (Epic.meleeWeapon(stack)) return true;
+        }
+        return false;
     }
 
     private static final class Epic {

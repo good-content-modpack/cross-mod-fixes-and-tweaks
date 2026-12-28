@@ -50,6 +50,26 @@ class RootySoilLedgerTest {
         var ledger = new RootySoilLedger(); var call = ledger.begin(GEN); warn(ledger); set(ledger, true); ledger.finish(call, true, null);
         assertTrue(ledger.sealAndRender().contains("\"observerComplete\":false"));
     }
+    @Test void alreadyCompletedSetTicketCannotOverrideTheObservedValue() {
+        var ledger = new RootySoilLedger(); var call = ledger.begin(GEN); warn(ledger);
+        var ticket = ledger.setStart(new RootySoilLedger.SetArgs(POS, "dynamictrees:rooty_dirt", 302, 3));
+        ledger.setReturn(ticket, true);
+        ledger.setReturn(ticket, false);
+        ledger.finish(call, false, null);
+        var report = ledger.sealAndRender();
+        assertTrue(report.contains("\"doubleForward\":1"));
+        assertTrue(report.contains("\"flags\":3,\"returned\":true"));
+        assertTrue(report.contains("\"observerComplete\":false"));
+    }
+    @Test void injectedFramesDoNotDisplaceNativeCallerFrames() {
+        String species = "com.ferreusveritas.dynamictrees.tree.species.Species";
+        String code = "com.ferreusveritas.dynamictrees.worldgen.JoCode";
+        assertTrue(RootySoilWitness.observerFrame(species, "handler$aaa000$betterCompat$unsupported"));
+        assertTrue(RootySoilWitness.observerFrame(species, "wrapOperation$bbb000$betterCompat$setBlock"));
+        assertTrue(RootySoilWitness.observerFrame(code, "wrapOperation$bbb000$betterCompat$generation"));
+        assertFalse(RootySoilWitness.observerFrame(code, "generate"));
+        assertFalse(RootySoilWitness.observerFrame(species, "placeRootyDirtBlock"));
+    }
     @Test void doubleForwardAndDoubleFinishDetected() {
         var ledger = new RootySoilLedger(); var call = ledger.begin(GEN); warn(ledger); set(ledger, true); set(ledger, true);
         ledger.finish(call, false, null); ledger.finish(call, false, null);

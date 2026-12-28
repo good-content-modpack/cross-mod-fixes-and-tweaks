@@ -43,13 +43,17 @@ def load_fuel_spec(path=FUEL_SPEC):
     return v2.parse_spec_bytes(path, data, fixture_spec=True)
 
 
-def corrected(original, spec_path=FUEL_SPEC):
-    spec = load_fuel_spec(spec_path)
-    matches = [a for a in spec['artifacts'] if a['input'] == INPUT]
+def fuel_artifact(spec_path=FUEL_SPEC):
+    matches = [a for a in load_fuel_spec(spec_path)['artifacts'] if a['input'] == INPUT]
     v2.require(len(matches) == 1, 'exact AdPother artifact required')
     artifact = matches[0]
     v2.require(artifact['sha256'] == INPUT_SHA256 and artifact['sha1'] == INPUT_SHA1
                and artifact['output'] == INPUT[:-4] + '-bc-runtime.2.jar', 'SDK identity drift')
+    return artifact
+
+
+def corrected(original, spec_path=FUEL_SPEC):
+    artifact = fuel_artifact(spec_path)
     v2.digest_matches(original, INPUT_SHA256)
     v2.digest_matches(original, INPUT_SHA1, 'sha1')
     revised, resources = v2.transform(original, artifact['patches'])
@@ -103,6 +107,39 @@ def prepare(original_path, root, spec_path=FUEL_SPEC):
         raise
 
 
+def prepare_cached(original_path, root):
+    """Configuration-time reuse; explicit prepare() still records every requested attempt."""
+    root = v2.regular_path(root)
+    destination = v2.regular_path(root / 'maven' / RELATIVE)
+    inputs = {'input_sha256': INPUT_SHA256, 'output_sha256': OUTPUT_SHA256,
+              'spec_sha256': v2.sha(v2.read_file(FUEL_SPEC, v2.MAX_JSON)),
+              'transform_sha256': v2.sha(v2.read_file(MODULE)), 'preparer_sha256': v2.sha(v2.read_file(__file__))}
+    v2.require(inputs['spec_sha256'] == FUEL_SPEC_SHA256, 'fuel SDK spec changed')
+    key = v2.encode_json(inputs)
+    stamp = v2.regular_path(root / 'verified' / (v2.sha(key) + '.json'))
+    if stamp.exists() and destination.exists() and v2.read_file(stamp, v2.MAX_JSON) == key:
+        original = v2.read_file(original_path)
+        if (v2.sha(original) == INPUT_SHA256 and v2.sha(original, 'sha1') == INPUT_SHA1
+                and v2.sha(v2.read_file(destination)) == OUTPUT_SHA256):
+            return destination, None
+    output, attempt = prepare(original_path, root)
+    stamp.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='.stamp-', dir=stamp.parent) as temporary:
+        candidate = Path(temporary) / stamp.name
+        fresh_file(candidate, key)
+        try:
+            os.link(candidate, stamp, follow_symlinks=False)
+        except FileExistsError:
+            v2.require(v2.read_file(stamp, v2.MAX_JSON) == key, 'immutable SDK cache receipt differs')
+    return output, attempt
+
+
+def require_cached_original(path):
+    path = v2.regular_path(path)
+    v2.require(path.is_file(), 'offline fuel SDK requires the pinned local original: ' + str(path))
+    return path
+
+
 def pinned_original(root):
     """Fetch only the pinned raw SDK, without resolving Gradle during configuration.
 
@@ -115,10 +152,8 @@ def pinned_original(root):
     destination = v2.regular_path(root / INPUT)
     if not destination.exists():
         attempt = Path(tempfile.mkdtemp(prefix='download-', dir=root))
-        artifact = load_fuel_spec()['artifacts'][-1]
-        v2.require(artifact['input'] == INPUT and artifact['sha256'] == INPUT_SHA256
-                   and artifact['sha1'] == INPUT_SHA1, 'pinned raw SDK identity drift')
         try:
+            artifact = fuel_artifact()
             request = v2.Request(artifact['url'], headers={'User-Agent': 'BetterContent-local-pinned-SDK/1'})
             with v2.urlopen(request, timeout=20) as response:
                 v2.require(v2.valid_origin(response.geturl()), 'unreviewed SDK download redirect')
@@ -148,11 +183,14 @@ def main():
     inputs.add_argument('--original', type=Path)
     inputs.add_argument('--fetch-original-root', type=Path)
     parser.add_argument('--root', type=Path, required=True)
+    parser.add_argument('--offline', action='store_true')
+    parser.add_argument('--reuse', action='store_true')
     args = parser.parse_args()
-    original = args.original if args.original is not None else pinned_original(args.fetch_original_root)
-    destination, attempt = prepare(original, args.root)
+    if args.offline and args.original is None: parser.error('--offline requires --original')
+    original = require_cached_original(args.original) if args.offline else (args.original or pinned_original(args.fetch_original_root))
+    destination, attempt = (prepare_cached if args.reuse else prepare)(original, args.root)
     print('Local-only SDK artifact: ' + str(destination))
-    print('Retained SDK attempt: ' + str(attempt))
+    print('Verified cached SDK artifact' if attempt is None else 'Retained SDK attempt: ' + str(attempt))
 
 
 if __name__ == '__main__':

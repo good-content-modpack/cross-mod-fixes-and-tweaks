@@ -61,7 +61,14 @@ class DynamicTreesBranchHardnessPolicyTest {
 
         assertTrue(mixin.contains("@Mixin(value = BasicBranchBlock.class"));
         assertTrue(mixin.contains("@Inject(method = \"getHardness\""));
-        assertTrue(mixin.contains("!BcFixesConfig.dynamicTreesSpeciesHardness()"));
+        assertTrue(mixin.contains("!DynamicTreesHardnessSync.enabled(level)"));
+        String sync = Files.readString(root.resolve(
+                "src/main/java/com/goodcontent/crossmodfixes/compat/DynamicTreesHardnessSync.java"));
+        assertTrue(sync.contains("? Boolean.TRUE.equals(received)"));
+        assertTrue(sync.contains(": BcFixesConfig.dynamicTreesSpeciesHardness()"));
+        assertTrue(sync.contains("NetworkDirection.PLAY_TO_CLIENT"));
+        assertTrue(sync.contains("PlayerEvent.PlayerLoggedInEvent"));
+        assertTrue(sync.contains("ModConfigEvent.Reloading"));
         assertTrue(mixin.contains("getFamily(state, level, pos)"));
         assertTrue(mixin.contains("getPrimitiveLog()"));
         assertTrue(mixin.contains("getDestroySpeed(level, pos)"));

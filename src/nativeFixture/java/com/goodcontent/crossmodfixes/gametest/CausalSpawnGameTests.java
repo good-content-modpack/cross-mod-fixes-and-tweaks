@@ -66,6 +66,30 @@ public final class CausalSpawnGameTests {
             helper.assertTrue(converted.getItemBySlot(hand).getDamageValue() == 7, "equipment NBT must transfer once");
             helper.assertTrue(probe.completions.equals(List.of(false, true, false, true)), "conversion commit must complete once");
             converted.discard();
+
+            var snowball = EntityType.SNOWBALL.create(level);
+            var nested = EntityType.ZOMBIE.create(level);
+            snowball.moveTo(helper.absolutePos(new net.minecraft.core.BlockPos(2, 2, 2)).getCenter());
+            nested.moveTo(snowball.position());
+            java.util.function.Consumer<EntityJoinLevelEvent> onProjectileJoin = event -> {
+                if (event.getEntity() != snowball) return;
+                helper.assertTrue(CausalMobSpawns.actor() == snowball, "join of a non-mob must mask the shooter");
+                helper.assertTrue(level.addFreshEntity(nested), "nested mob insertion must succeed");
+            };
+            MinecraftForge.EVENT_BUS.addListener(onProjectileJoin);
+            try {
+                CausalMobSpawns.runAs(parent, () -> {
+                    helper.assertTrue(level.addFreshEntity(snowball), "native projectile insertion must succeed");
+                    helper.assertTrue(CausalMobSpawns.actor() == parent, "restore the shooter after the join callback");
+                });
+                helper.assertTrue(probe.events.size() == 5 && probe.events.get(4).parent() == snowball
+                                && probe.events.get(4).child() == nested,
+                        "only the nested mob posts an admission event, attributed to the actual producer");
+            } finally {
+                MinecraftForge.EVENT_BUS.unregister(onProjectileJoin);
+                snowball.discard();
+                nested.discard();
+            }
             helper.succeed();
         } finally {
             parent.discard();

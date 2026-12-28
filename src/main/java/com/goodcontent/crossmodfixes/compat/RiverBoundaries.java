@@ -16,7 +16,8 @@ public final class RiverBoundaries {
 
     public static void capture(ChunkAccess chunk, RiverCarving[] cuts, int[] surface,
                                ChunkGenerator generator, RandomState random) {
-        if (!WaterRenewal.enabled()) return;
+        // Save generation evidence even while the reloadable policy is disabled.
+        // WaterRenewal.promote owns tag admission, so capture never promotes a block.
         BitSet candidates = new BitSet();
         var lakes = new IdentityHashMap<WatershedLake, Boolean>();
         for (int i = 0; i < 256; i++) {
@@ -49,13 +50,20 @@ public final class RiverBoundaries {
         for (WatershedPath path : HydrologyManager.mountainPathsIn((int) Math.floor(lake.minX),
                 (int) Math.floor(lake.minZ), (int) Math.ceil(lake.maxX), (int) Math.ceil(lake.maxZ),
                 0, generator, random)) {
-            boolean downstream = false;
-            for (int i = 0; i < path.validNodeCount; i++) {
-                if (path.segmentsY[i] > lake.waterY) break;
-                if (!lake.inside(path.segmentsX[i], path.segmentsZ[i])) downstream = true;
-                else if (downstream && path.segmentsY[i] == lake.waterY
-                        && HydrologyManager.carvedRiver(path, generator, random)) return true;
-            }
+            if (downhillOutlet(path.validNodeCount, path.segmentsY, lake.waterY,
+                    i -> lake.inside(path.segmentsX[i], path.segmentsZ[i]))
+                    && HydrologyManager.carvedRiver(path, generator, random)) return true;
+        }
+        return false;
+    }
+
+    static boolean downhillOutlet(int size, int[] heights, int waterY, java.util.function.IntPredicate inside) {
+        boolean lowerOutside = false;
+        for (int i = 0; i < size; i++) {
+            int y = heights[i];
+            if (y > waterY) break;
+            if (!inside.test(i)) lowerOutside |= y < waterY;
+            else if (lowerOutside && y == waterY) return true;
         }
         return false;
     }

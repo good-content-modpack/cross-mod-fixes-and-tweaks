@@ -1,4 +1,6 @@
 """Reviewed inputs for the historical tooltip catalogue seed, not runtime qualification."""
+import json
+import re
 from pathlib import Path
 
 ARCHIVES = (
@@ -27,3 +29,13 @@ def require_catalogue_inputs(cache, audit, pack):
         details = ', '.join(str(path) for path in missing)
         raise ValueError(f'Tooltip evidence inputs missing/empty (reviewed cache {cache}): {details}')
     return jars, registrations, combat
+
+
+def combat_items(path):
+    combat = json.loads(path.read_text(encoding='utf-8'))
+    items = combat['tools'] + combat['weapons']
+    if (len(items) != 44 or not all(isinstance(row, dict) and isinstance(row.get('item'), str)
+            and re.fullmatch(r'[a-z0-9_.-]+:[a-z0-9_./-]+', row['item']) for row in items)
+            or len({row['item'] for row in items}) != 44):
+        raise ValueError(f'Expected 44 distinct authored item IDs in {path}')
+    return items

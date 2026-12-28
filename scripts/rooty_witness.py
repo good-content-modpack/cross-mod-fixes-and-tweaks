@@ -8,7 +8,8 @@ from pathlib import Path
 import re
 
 SCHEMA = 'bc.native.rooty-soil-witness.v1'
-WARNING = re.compile(r'Rooty\s+Dirt\s+block\s+NOT\s+FOUND\s+for\s+soil\s+([a-z0-9_.-]+:[a-z0-9_./-]+)')
+WARNING = re.compile(r'Rooty[ \t]+Dirt[ \t]+block[ \t]+NOT[ \t]+FOUND[ \t]+for[ \t]+soil\b')
+WARNING_SOIL = re.compile(r'[ \t]+([a-z0-9_.-]+:[a-z0-9_./-]+)(?=\s|$)')
 ID = re.compile(r'[a-z0-9_.-]+:[a-z0-9_./-]+\Z')
 SYMBOL = re.compile(r'[A-Za-z0-9_.$<>/-]+\Z')
 TOP = {'schema', 'observerComplete', 'fullLogReconciliationRequired', 'callerPrefixLimit', 'recordLimit',
@@ -35,6 +36,16 @@ def identifier(value):
     return isinstance(value, str) and len(value) <= 128 and ID.fullmatch(value)
 
 
+def warnings(log):
+    hits = Counter()
+    for line in log.splitlines():
+        for marker in WARNING.finditer(line):
+            soil = WARNING_SOIL.match(line, marker.end())
+            require(soil and identifier(soil[1]), 'raw warning missing valid same-line soil ID')
+            hits[soil[1]] += 1
+    return hits
+
+
 def verify(raw, debug, latest):
     require(len(raw.encode('utf-8')) <= 131072, 'maximum artifact bytes')
     def unique_object(pairs):
@@ -57,6 +68,7 @@ def verify(raw, debug, latest):
     require(all(report[key] == 0 for key in ('open', 'dropped', 'overflow', 'missing', 'doubleForward',
                                            'late', 'exceptions')), 'missing/overflow/late/exception/double-forward')
     require(report['calls'] == report['finished'], 'unfinished scopes')
+    require(report['unsupported'] <= report['finished'], 'more unsupported rows than finished scopes')
     rows = report['records']
     require(type(rows) is list and len(rows) <= report['recordLimit']
             and report['unsupported'] == len(rows), 'record completeness')
@@ -86,7 +98,7 @@ def verify(raw, debug, latest):
     require(report['recordBytes'] == sum(len(json.dumps(row, separators=(',', ':'))) + 1 for row in rows),
             'record byte accounting')
     actual = Counter(row['soil'] for row in rows)
-    debug_hits, latest_hits = Counter(WARNING.findall(debug)), Counter(WARNING.findall(latest))
+    debug_hits, latest_hits = warnings(debug), warnings(latest)
     require(debug_hits == latest_hits == actual, 'complete DEBUG/latest WARN soil-count reconciliation')
     return {'schema': 'bc.native.rooty-soil-witness-review.v1', 'diagnostic_complete': True,
             'product_qualification': False, 'soil_operations_still_reject_product': bool(rows),
@@ -101,11 +113,21 @@ def main():
     parser.add_argument('--latest', type=Path, required=True)
     args = parser.parse_args()
     files = [args.witness, args.debug, args.latest]
+    print(json.dumps(verify_files(files), indent=2))
+
+
+def verify_files(files):
     require(all(path.is_file() and not path.is_symlink() for path in files), 'missing/symlink input')
-    result = verify(*(path.read_text(encoding='utf-8') for path in files))
-    result['inputs'] = [{'path': str(path.resolve()), 'sha256': hashlib.sha256(path.read_bytes()).hexdigest()}
-                        for path in files]
-    print(json.dumps(result, indent=2))
+    witness, debug, latest = files
+    require(not debug.samefile(latest), 'DEBUG/latest log inputs must be distinct files')
+    with witness.open('rb') as stream:
+        raw = stream.read(131073)
+    require(len(raw) <= 131072, 'maximum artifact bytes')
+    bodies = (raw, debug.read_bytes(), latest.read_bytes())
+    result = verify(*(body.decode('utf-8') for body in bodies))
+    result['inputs'] = [{'path': str(path.resolve()), 'sha256': hashlib.sha256(body).hexdigest()}
+                        for path, body in zip(files, bodies)]
+    return result
 
 
 if __name__ == '__main__':

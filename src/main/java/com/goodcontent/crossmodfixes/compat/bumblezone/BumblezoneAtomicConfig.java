@@ -10,7 +10,6 @@ import com.electronwill.nightconfig.toml.TomlFormat;
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import net.minecraftforge.fml.ModLoadingContext;
@@ -47,7 +46,9 @@ public final class BumblezoneAtomicConfig {
         FormatDetector.registerExtension("toml", (Supplier<ConfigFormat<?>>) () -> {
             Scope scope = ACTIVE.get();
             // Other mods/threads receive the IDENTICAL original singleton, not a wrapper.
-            return scope == null ? TomlFormat.instance() : new AtomicTomlFormat(scope);
+            if (scope == null || scope.claimed) return TomlFormat.instance();
+            scope.claimed = true;
+            return new AtomicTomlFormat(scope);
         });
         formatInstalled = true;
     }
@@ -56,27 +57,31 @@ public final class BumblezoneAtomicConfig {
         installFormatSupplier();
         Scope previous = ACTIVE.get();
         if (previous != null) throw new IllegalStateException("Nested atomic config construction is unreviewed");
-        Scope scope = new Scope(path.toAbsolutePath().normalize(), new AtomicReference<>());
+        Scope scope = new Scope(path.toAbsolutePath().normalize());
         ACTIVE.set(scope);
         try {
             CommentedFileConfig config = originalReader.get();
-            if (scope.writer().get() == null || !config.getNioPath().toAbsolutePath().normalize().equals(scope.path()))
+            if (scope.writer == null || !config.getNioPath().toAbsolutePath().normalize().equals(scope.path))
                 throw new IllegalStateException("Original Forge reader did not use the scoped atomic writer");
-            return new BuiltConfig(config, scope.writer().get());
+            return new BuiltConfig(config, scope.writer);
         } finally { ACTIVE.remove(); }
     }
 
     static record BuiltConfig(CommentedFileConfig file, AtomicConfigWriter writer) {}
-    private static record Scope(Path path, AtomicReference<AtomicConfigWriter> writer) {}
+    private static final class Scope {
+        final Path path;
+        boolean claimed;
+        AtomicConfigWriter writer;
+        Scope(Path path) { this.path = path; }
+    }
 
     private static final class AtomicTomlFormat implements ConfigFormat<CommentedConfig> {
         private final Scope scope;
         AtomicTomlFormat(Scope scope) { this.scope = scope; }
         @Override public ConfigWriter createWriter() {
-            var writer = new AtomicConfigWriter(TomlFormat.instance().createWriter(), scope.path());
-            if (!scope.writer().compareAndSet(null, writer))
-                throw new IllegalStateException("Unexpected duplicate scoped TOML writer construction");
-            return writer;
+            if (scope.writer != null) throw new IllegalStateException("Unexpected duplicate scoped TOML writer construction");
+            scope.writer = new AtomicConfigWriter(TomlFormat.instance().createWriter(), scope.path);
+            return scope.writer;
         }
         @Override public ConfigParser<CommentedConfig> createParser() { return TomlFormat.instance().createParser(); }
         @Override public CommentedConfig createConfig(Supplier<Map<String, Object>> maps) { return TomlFormat.instance().createConfig(maps); }

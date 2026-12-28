@@ -16,6 +16,32 @@ class OffspringCompletionTest {
         assertThrows(IllegalStateException.class, () -> event.complete(true));
         assertThrows(IllegalStateException.class, () -> event.onCompletion(results::add));
     }
+    @Test void nullSubscriberFailsDuringDispatchWithoutPoisoningEarlierCallbacks() {
+        var event = new MobOffspringAdmissionEvent(null, null);
+        List<Boolean> results = new ArrayList<>();
+        event.onCompletion(results::add);
+        assertThrows(NullPointerException.class, () -> CausalMobSpawns.completeInsertion(() -> {
+            event.onCompletion(null);
+            return true;
+        }, event));
+        assertEquals(List.of(false), results);
+    }
+
+    @Test void completionFailureIsSuppressedOnTheOriginalInsertionFailure() {
+        var event = new MobOffspringAdmissionEvent(null, null);
+        var insertion = new IllegalArgumentException("insertion");
+        var rollback = new IllegalStateException("rollback");
+        List<Boolean> results = new ArrayList<>();
+        event.onCompletion(result -> { throw rollback; });
+        event.onCompletion(results::add);
+        var failure = assertThrows(IllegalArgumentException.class,
+                () -> CausalMobSpawns.completeInsertion(() -> { throw insertion; }, event));
+        assertSame(insertion, failure);
+        assertArrayEquals(new Throwable[]{ rollback }, failure.getSuppressed());
+        assertEquals(List.of(false), results);
+        assertThrows(IllegalStateException.class, () -> event.complete(false));
+    }
+
     @Test void aBrokenSubscriberCannotSkipAnotherAccountsRollback() {
         MobOffspringAdmissionEvent event = new MobOffspringAdmissionEvent(null, null);
         List<Boolean> results = new ArrayList<>();

@@ -36,9 +36,9 @@ public final class RegistrateTransactionTest {
         ClassLoader before = Thread.currentThread().getContextClassLoader();
         try {
             Thread.currentThread().setContextClassLoader(new ClassLoader(null) {
-                @Override public InputStream getResourceAsStream(String name) {
-                    if (name.equals("com/tterrag/registrate/AbstractRegistrate.class")) return new ByteArrayInputStream(raw[0]);
-                    if (name.equals("com/tterrag/registrate/AbstractRegistrate$Registration.class")) return new ByteArrayInputStream(raw[1]);
+                @Override public java.net.URL getResource(String name) {
+                    if (name.equals("com/tterrag/registrate/AbstractRegistrate.class")) return resource(() -> new ByteArrayInputStream(raw[0]));
+                    if (name.equals("com/tterrag/registrate/AbstractRegistrate$Registration.class")) return resource(() -> new ByteArrayInputStream(raw[1]));
                     return null;
                 }
                 @Override protected Class<?> loadClass(String name, boolean resolve) { throw new AssertionError("Plugin must not load/initialize target: " + name); }
@@ -46,6 +46,32 @@ public final class RegistrateTransactionTest {
             assertTrue(new RegistrateMixinPlugin().shouldApplyMixin("unused", "unused"));
             Thread.currentThread().setContextClassLoader(new ClassLoader(null) {});
             assertFalse(new RegistrateMixinPlugin().shouldApplyMixin("unused", "unused"));
+        } finally { Thread.currentThread().setContextClassLoader(before); }
+    }
+    @FunctionalInterface private interface Input { InputStream open() throws java.io.IOException; }
+    private static java.net.URL resource(Input input) {
+        try {
+            return new java.net.URL(null, "test:registrate", new java.net.URLStreamHandler() {
+                @Override protected java.net.URLConnection openConnection(java.net.URL url) {
+                    return new java.net.URLConnection(url) {
+                        @Override public void connect() {}
+                        @Override public InputStream getInputStream() throws java.io.IOException { return input.open(); }
+                    };
+                }
+            });
+        } catch (java.net.MalformedURLException impossible) { throw new AssertionError(impossible); }
+    }
+    @Test public void pluginFailsClosedWhenDiscoveredResourceCannotOpen() {
+        ClassLoader before = Thread.currentThread().getContextClassLoader();
+        try {
+            var plugin = new RegistrateMixinPlugin();
+            Thread.currentThread().setContextClassLoader(new ClassLoader(null) {});
+            assertFalse(plugin.shouldApplyMixin("unused", "unused"));
+            var failure = new java.io.IOException("unreadable present archive");
+            Thread.currentThread().setContextClassLoader(new ClassLoader(null) {
+                @Override public java.net.URL getResource(String name) { return resource(() -> { throw failure; }); }
+            });
+            assertSame(failure, assertThrows(IllegalStateException.class, () -> plugin.shouldApplyMixin("unused", "unused")).getCause());
         } finally { Thread.currentThread().setContextClassLoader(before); }
     }
     @Test public void exceptionIdentityAndNestedBaselineCleanup() {
@@ -73,6 +99,7 @@ public final class RegistrateTransactionTest {
     public static void main(String[] args) throws Exception {
         var test = new RegistrateTransactionTest(); test.independentActualClassPairsAbsencePartialAndUnknown();
         test.pluginInspectsResourcesWithoutLoadingTargets(); test.exceptionIdentityAndNestedBaselineCleanup(); test.unsupportedReentrantHashMayInheritOuterOwnership();
-        System.out.println("Registrate: 4 pure controls passed; transformation/native qualification pending");
+        test.pluginFailsClosedWhenDiscoveredResourceCannotOpen();
+        System.out.println("Registrate: 5 pure controls passed; transformation/native qualification pending");
     }
 }

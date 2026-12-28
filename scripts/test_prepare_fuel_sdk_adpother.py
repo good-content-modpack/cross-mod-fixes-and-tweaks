@@ -18,6 +18,47 @@ ORIGINAL = None
 EVIDENCE = None
 
 
+class ConfigurationControls(unittest.TestCase):
+    def test_reuse_checks_exact_bytes_without_creating_second_attempt(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            original = root / 'raw'; original.write_bytes(b'synthetic original')
+            sdk = root / 'sdk'
+            produced = b'synthetic transformed archive'
+            with patch.multiple(m, INPUT_SHA256=m.v2.sha(original.read_bytes()),
+                                INPUT_SHA1=m.v2.sha(original.read_bytes(), 'sha1'), OUTPUT_SHA256=m.v2.sha(produced)), \
+                 patch.object(m, 'corrected', return_value=(produced, [])) as transform:
+                first, attempt = m.prepare_cached(original, sdk)
+                self.assertIsNotNone(attempt)
+                self.assertEqual((first, None), m.prepare_cached(original, sdk))
+                self.assertEqual(1, len(list((sdk / 'attempts').iterdir())))
+                transform.assert_called_once()
+
+    def test_offline_cache_miss_has_clear_error_and_does_not_dispatch_fetch(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(m, 'pinned_original') as fetch:
+            root = Path(tmp)
+            with patch('sys.argv', ['sdk', '--offline', '--original', str(root / 'missing'), '--root', str(root / 'sdk')]):
+                with self.assertRaisesRegex(m.v2.Rejected, 'offline fuel SDK requires.*missing'):
+                    m.main()
+            fetch.assert_not_called()
+            self.assertFalse((root / 'sdk').exists())
+
+    def test_cold_download_selects_the_named_artifact_independently_of_order(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            raw = b'synthetic raw'
+            url = 'https://mediafilez.forgecdn.net/files/1234/567/adpother.jar'
+            values = dict(input=m.INPUT, output=m.INPUT[:-4] + '-bc-runtime.2.jar', url=url,
+                          sha256=m.v2.sha(raw), sha1=m.v2.sha(raw, 'sha1'))
+            class Response(io.BytesIO):
+                def geturl(self): return url
+            with patch.multiple(m, INPUT_SHA256=values['sha256'], INPUT_SHA1=values['sha1']), \
+                 patch.object(m, 'load_fuel_spec', return_value={'artifacts': [values, dict(input='another.jar')]}), \
+                 patch.object(m.v2, 'urlopen', return_value=Response(raw)) as fetch:
+                self.assertEqual(raw, m.pinned_original(root).read_bytes())
+                self.assertEqual(url, fetch.call_args.args[0].full_url)
+
+
 class Controls(unittest.TestCase):
     def root(self):
         return Path(tempfile.mkdtemp(prefix=self._testMethodName + '-', dir=EVIDENCE))

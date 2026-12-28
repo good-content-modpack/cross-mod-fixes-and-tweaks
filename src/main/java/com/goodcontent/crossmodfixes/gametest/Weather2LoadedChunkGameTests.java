@@ -20,8 +20,10 @@ public final class Weather2LoadedChunkGameTests {
         helper.assertTrue(Weather2LoadedChunkQueries.biome(level, pos).equals(level.getBiome(pos)), "Loaded zoomed biome must remain native");
         helper.succeed();
     }
-    @GameTest(templateNamespace = BetterContentFixes.MOD_ID, template = "daylight_platform", timeoutTicks = 40)
-    public static void seasonalCoroUtilTemperatureUsesNativeBiomeWithoutLoadingTerrain(GameTestHelper helper) {
+    @PrefixGameTestTemplate(false)
+    public static final class Seasonal {
+        @GameTest(templateNamespace = BetterContentFixes.MOD_ID, template = "daylight_platform", timeoutTicks = 40)
+        public static void seasonalCoroUtilTemperatureUsesNativeBiomeWithoutLoadingTerrain(GameTestHelper helper) {
         var level = helper.getLevel();
         helper.assertTrue(com.corosus.coroutil.util.CoroUtilCompatibility.isSereneSeasonsInstalled(),
                 "the actual seasonal CoroUtil branch must be active in this regression");
@@ -45,6 +47,7 @@ public final class Weather2LoadedChunkGameTests {
         helper.assertTrue(com.corosus.coroutil.util.CoroUtilCompatibility.isSereneSeasonsInstalled(),
                 "the seasonal bridge must not silently fall back after an error");
         helper.succeed();
+        }
     }
 
     @GameTest(templateNamespace = BetterContentFixes.MOD_ID, template = "daylight_platform", timeoutTicks = 40)

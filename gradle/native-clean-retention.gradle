@@ -4,7 +4,12 @@
 // Every compiled class/resource, runtime JAR, report and other build output is cleaned.
 def retained = ['fg_cache', 'gametest'] as Set
 def cleanTargets = { File directory ->
-    (directory.listFiles() ?: [] as File[]).findAll { !retained.contains(it.name) }
+    def listed = directory.listFiles()
+    if (listed == null) {
+        if (java.nio.file.Files.notExists(directory.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS)) return []
+        throw new GradleException('Cannot enumerate clean target directory: ' + directory)
+    }
+    listed.findAll { !retained.contains(it.name) }
 }
 tasks.named('clean', Delete).configure {
     setDelete(providers.provider { cleanTargets(layout.buildDirectory.get().asFile) })
@@ -29,7 +34,18 @@ def retentionGuard = tasks.register('verifyNativeCleanRetention') {
         if (generated.any { it.exists() } || sdk.text != 'PURE CONTROL: dependency cache' ||
                 world.text != 'PURE CONTROL: retained native attempt')
             throw new GradleException('Clean retained outputs or deleted SDK/native evidence')
-        logger.lifecycle('Pure clean control PASS: all generated outputs removed; SDK cache and native evidence retained')
+        if (cleanTargets(new File(fixture, 'not-present')) != [])
+            throw new GradleException('Absent build directory should not require deletion')
+        try {
+            cleanTargets(sdk)
+            throw new IllegalStateException('Non-directory was treated as successfully enumerated')
+        } catch (GradleException expected) {
+            if (!expected.message.startsWith('Cannot enumerate')) throw expected
+        }
+        // Remove only this successful synthetic control. Failure evidence and real build/world roots are untouched.
+        project.delete(fixture)
+        if (fixture.exists()) throw new GradleException('Successful synthetic clean control was not removed: ' + fixture)
+        logger.lifecycle('Pure clean control PASS: all generated outputs removed; actual SDK cache and native evidence were not touched')
     }
 }
 tasks.named('clean').configure { dependsOn(retentionGuard) }

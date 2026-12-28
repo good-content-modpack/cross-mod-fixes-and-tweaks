@@ -18,8 +18,10 @@ final class ParCoolControlLearningResourceTest {
         assertTrue(source.contains("com.alrex.parcool.api.action.ParCoolActionEvent"));
         assertTrue(source.contains("ParCoolActionEvent.Start.Post"));
         assertTrue(source.contains("event.getAction().getEntry().id()"));
+        assertTrue(source.contains("DistinctControlEpisode.qualifies(actionId)"));
+        String policy = Files.readString(SOURCE_ROOT.resolve("learning/DistinctControlEpisode.java"));
         for (String id : new String[]{"dodge", "fast_run", "hang_on", "vault", "ride_zipline", "hang_down", "slide_down"}) {
-            assertTrue(source.contains("\"parcool:" + id + "\""), id);
+            assertTrue(policy.contains("\"parcool:" + id + "\""), id);
         }
         assertTrue(source.contains("instanceof ServerPlayer"));
         assertTrue(episodes.contains("Player.PERSISTED_NBT_TAG"));

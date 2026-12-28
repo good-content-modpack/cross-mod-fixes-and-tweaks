@@ -31,14 +31,14 @@ final class EmiDefaultFavoritesTest {
         assertEquals(EmiDefaultFavorites.Status.CREATED, result.status());
         assertEquals(null, result.failure());
 
-        JsonObject root = JsonParser.parseReader(Files.newBufferedReader(
+        JsonObject root = JsonParser.parseString(Files.readString(
                 gameDirectory.resolve("emi.json"), StandardCharsets.UTF_8)).getAsJsonObject();
         assertEquals(3, root.size());
         assertEquals("item:tconstruct:part_builder",
                 root.getAsJsonArray("favorites").get(0).getAsJsonObject().get("stack").getAsString());
         assertEquals("item:tconstruct:tinker_station",
                 root.getAsJsonArray("favorites").get(1).getAsJsonObject().get("stack").getAsString());
-        assertTrue(root.getAsJsonObject("recipe_defaults").isEmpty());
+        assertEquals(0, root.getAsJsonObject("recipe_defaults").size());
         assertTrue(root.getAsJsonArray("hidden_stacks").isEmpty());
         assertNoStagingFiles();
     }
@@ -62,7 +62,7 @@ final class EmiDefaultFavoritesTest {
         CountDownLatch start = new CountDownLatch(1);
         Callable<EmiDefaultFavorites.Result> seed = () -> {
             ready.countDown();
-            start.await();
+            if (!start.await(5, TimeUnit.SECONDS)) throw new IllegalStateException("Seeders were never released");
             return EmiDefaultFavorites.seed(gameDirectory);
         };
 
@@ -70,10 +70,10 @@ final class EmiDefaultFavoritesTest {
         try {
             var first = executor.submit(seed);
             var second = executor.submit(seed);
-            ready.await();
+            assertTrue(ready.await(5, TimeUnit.SECONDS), "Both seeders must reach the ready gate");
             start.countDown();
 
-            List<EmiDefaultFavorites.Status> statuses = List.of(first.get().status(), second.get().status());
+            List<EmiDefaultFavorites.Status> statuses = List.of(first.get(5, TimeUnit.SECONDS).status(), second.get(5, TimeUnit.SECONDS).status());
             assertEquals(1, statuses.stream().filter(status -> status == EmiDefaultFavorites.Status.CREATED).count());
             assertEquals(1, statuses.stream().filter(status -> status == EmiDefaultFavorites.Status.PRESERVED).count());
         } finally {

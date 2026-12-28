@@ -42,7 +42,7 @@ final class AmbientSurfaceSpawnResourceTest {
     void deniedSurfaceTagContainsExactlyTheOverworldGrassGroundSet() throws IOException {
         final Path path = Path.of(
                 "src/main/resources/data/cross_mod_fixes/tags/blocks/ambient_spawn_denied_surfaces.json");
-        final JsonObject root = JsonParser.parseReader(Files.newBufferedReader(path)).getAsJsonObject();
+        final JsonObject root = JsonParser.parseString(Files.readString(path)).getAsJsonObject();
         final JsonArray values = root.getAsJsonArray("values");
         final Set<String> actual = new LinkedHashSet<>();
 

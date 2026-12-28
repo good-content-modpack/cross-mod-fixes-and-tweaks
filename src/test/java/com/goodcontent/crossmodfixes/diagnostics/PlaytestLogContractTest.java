@@ -9,9 +9,9 @@ import java.util.concurrent.atomic.AtomicLong;
 /** The same pure contract runs in each owning repository and can run via main without Minecraft. */
 public final class PlaytestLogContractTest {
     private static final class Capture implements PlaytestLog.Sink {
-        boolean debug = true, trace;
+        boolean debug = true, info = true, trace;
         final List<String> messages = new ArrayList<>();
-        public boolean enabled(String category, String level) { return level.equals("INFO") || (level.equals("TRACE") ? trace : debug); }
+        public boolean enabled(String category, String level) { return level.equals("INFO") ? info : (level.equals("TRACE") ? trace : debug); }
         public void write(String category, String level, String message) { messages.add(level + " " + message); }
     }
     private static void check(boolean condition, String message) { if (!condition) throw new AssertionError(message); }
@@ -53,6 +53,34 @@ public final class PlaytestLogContractTest {
         String bounded = sink.messages.get(sink.messages.size() - 1);
         check(bounded.substring(bounded.indexOf("BC_PLAYTEST")).length() <= 2048, "record too long");
         check(bounded.contains("truncated=true"), "truncation not reported");
+        log.event("action", "quoted", "server", "observed", "test", () ->
+            PlaytestLog.fields("first", "a \"b\" \\ 🐈", "huge", "\" \\ 🐈".repeat(900)));
+        check(sink.messages.get(sink.messages.size() - 1).endsWith(
+            PlaytestLog.fields("first", "a \"b\" \\ 🐈", "truncated", true)), "truncation split a quoted field");
+    }
+    @Test public void clientSummaryAndLogoutDoNotDrainServerCounters() {
+        Capture sink = new Capture(); AtomicLong now = new AtomicLong();
+        PlaytestLog log = new PlaytestLog("test_mod", sink, now::get, new Properties());
+        String event = "x".repeat(90);
+        log.event("action", event, "server", "observed", "one", () -> "");
+        for (int i = 0; i < 2; i++) log.event("action", event, "server", "observed", "two", () -> "");
+        now.set(30_000_000_000L);
+        log.summary("client"); log.reset("client");
+        check(sink.messages.size() == 3 && log.aggregationKeys() == 2, "client drained server counters");
+        log.summary("server");
+        String summary = sink.messages.get(3);
+        check(summary.contains("side=server") && summary.contains("key.0=action." + event + ":one count.0=1")
+            && summary.contains("key.1=action." + event + ":two count.1=2"), "wrong summary attribution/counts");
+    }
+    @Test public void disabledStatusDoesNotConsumeTheTraceNotice() {
+        Capture sink = new Capture(); sink.trace = true; sink.info = false;
+        var log = new PlaytestLog("test_mod", sink, () -> 0L, new Properties());
+        check(!log.traceEnabled("detail"), "missing focus enabled TRACE");
+        log.trace("detail", "one", PlaytestLog.Context.common(), "observed", "focus", () -> "");
+        check(sink.messages.isEmpty(), "disabled INFO received a write");
+        sink.info = true;
+        check(!log.traceEnabled("detail"), "missing focus enabled TRACE");
+        check(sink.messages.size() == 1 && sink.messages.get(0).contains("focus_required"), "deferred trace notice lost");
     }
     @Test public void traceRequiresValidMatchingFocusAndExpiresWithoutRearming() {
         Capture sink = new Capture(); sink.trace = true;
@@ -110,6 +138,7 @@ public final class PlaytestLogContractTest {
         tests.disabledIsLazyAndStatusIsExplicit(); tests.globalBudgetSummariesAndTeardownDoNotRearmAllowance();
         tests.boundedCardinalityEscapingAndLength(); tests.traceRequiresValidMatchingFocusAndExpiresWithoutRearming();
         tests.concurrentProducersShareOneBudget(); tests.sourceIdentityIsBoundedAndRejectsOtherModsOrMalformedMetadata();
-        System.out.println("PlaytestLog contract: 6 cases passed");
+        tests.clientSummaryAndLogoutDoNotDrainServerCounters(); tests.disabledStatusDoesNotConsumeTheTraceNotice();
+        System.out.println("PlaytestLog contract: 8 cases passed");
     }
 }

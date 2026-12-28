@@ -24,7 +24,7 @@ public final class WaterWheelCurrent {
         if (!ModList.get().isLoaded("dynamicwaters")) return 0;
         Vec3 axle = Vec3.atLowerCornerOf(Direction.get(Direction.AxisDirection.POSITIVE, axis).getNormal());
         double net = 0;
-        int driving = 0;
+        int wet = 0;
         for (BlockPos offset : offsets) {
             BlockPos pos = center.offset(offset);
             if (!level.hasChunkAt(pos) || !level.getFluidState(pos).is(FluidTags.WATER)) continue;
@@ -32,12 +32,16 @@ public final class WaterWheelCurrent {
             // so negative positions don't sample the adjacent column (or an unloaded chunk).
             Vec3 flow = HydrologyManager.getRiverFlow(pos.getX(), pos.getY(), pos.getZ(), level);
             double drive = torque(axle, Vec3.atLowerCornerOf(offset), flow);
-            if (Math.abs(drive) < 1.0e-6) continue;
             net += drive;
-            driving++;
+            wet++;
         }
-        // Average signed drive: opposing paddles cancel; larger wheels already have a larger base capacity.
-        return driving == 0 ? 0 : score(net / driving * weather(level, center), previous);
+        // All wet paddles contribute to the denominator, including slack contact.
+        // Crossing zero torque must not abruptly halve the result of the other paddles.
+        return wet == 0 ? 0 : averageScore(net, wet, weather(level, center), previous);
+    }
+
+    static int averageScore(double net, int wet, double weather, int previous) {
+        return wet == 0 ? 0 : score(net / wet * weather, previous);
     }
 
     public static double torque(Vec3 axle, Vec3 radius, Vec3 flow) {

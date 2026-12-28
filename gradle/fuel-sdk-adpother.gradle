@@ -29,8 +29,9 @@ repositories.exclusiveContent {
 // Intentional configuration-time closure: the artifact must already exist when FG first
 // resolves this new coordinate. This bounded Python stage neither builds nor qualifies providers.
 project.exec {
-    commandLine('python3', '-B', project.file('scripts/prepare_fuel_sdk_adpother.py'),
-            '--fetch-original-root', originalRoot, '--root', sdkRoot)
+    def args = ['python3', '-B', project.file('scripts/prepare_fuel_sdk_adpother.py'), '--reuse', '--root', sdkRoot]
+    args += gradle.startParameter.offline ? ['--offline', '--original', originalJar] : ['--fetch-original-root', originalRoot]
+    commandLine(args)
 }
 def localJar = new File(sdkRoot, 'maven/' + relative)
 def actual = MessageDigest.getInstance('SHA-256').digest(localJar.bytes).encodeHex().toString()

@@ -16,6 +16,9 @@ public final class BurntifyPng {
             throw new IllegalArgumentException("Could not decode image " + args[0]);
         }
         final BufferedImage crestOverlay = args.length == 3 ? ImageIO.read(new File(args[2])) : null;
+        if (args.length == 3 && crestOverlay == null) {
+            throw new IllegalArgumentException("Could not decode crest overlay " + args[2]);
+        }
 
         final BufferedImage output = new BufferedImage(source.getWidth(), source.getHeight(), BufferedImage.TYPE_INT_ARGB);
         for (int y = 0; y < source.getHeight(); y++) {
@@ -55,18 +58,19 @@ public final class BurntifyPng {
         return Math.max(0, Math.min(255, value));
     }
 
-    private static void applyCrestOverlay(final BufferedImage output, final BufferedImage crestOverlay) {
+    static void applyCrestOverlay(final BufferedImage output, final BufferedImage crestOverlay) {
         final int crestHeight = Math.min(4, Math.min(output.getHeight(), crestOverlay.getHeight()));
         final double[] rowWeights = {0.92D, 0.68D, 0.42D, 0.18D};
         for (int y = 0; y < crestHeight; y++) {
-            final double blendWeight = rowWeights[y];
             for (int x = 0; x < output.getWidth(); x++) {
                 final int base = output.getRGB(x, y);
                 final int overlay = crestOverlay.getRGB(x % crestOverlay.getWidth(), y);
                 final int baseAlpha = (base >>> 24) & 0xFF;
-                if (baseAlpha == 0) {
+                final int overlayAlpha = (overlay >>> 24) & 0xFF;
+                if (baseAlpha == 0 || overlayAlpha == 0) {
                     continue;
                 }
+                final double blendWeight = rowWeights[y] * (overlayAlpha / 255.0D);
                 final int red = blend((base >>> 16) & 0xFF, (overlay >>> 16) & 0xFF, blendWeight);
                 final int green = blend((base >>> 8) & 0xFF, (overlay >>> 8) & 0xFF, blendWeight);
                 final int blue = blend(base & 0xFF, overlay & 0xFF, blendWeight);

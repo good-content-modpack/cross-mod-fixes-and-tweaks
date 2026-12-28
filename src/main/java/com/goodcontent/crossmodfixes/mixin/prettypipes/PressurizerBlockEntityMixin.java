@@ -122,6 +122,7 @@ public abstract class PressurizerBlockEntityMixin extends BlockEntity implements
     @Override public void invalidateCaps() {
         super.invalidateCaps();
         if (bc$airCap != null) bc$airCap.invalidate();
+        if (lazyThis != null) lazyThis.invalidate();
     }
 
     @Override public void reviveCaps() {

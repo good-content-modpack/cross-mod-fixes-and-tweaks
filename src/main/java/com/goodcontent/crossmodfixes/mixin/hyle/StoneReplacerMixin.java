@@ -1,6 +1,7 @@
 package com.goodcontent.crossmodfixes.mixin.hyle;
 
 import com.goodcontent.crossmodfixes.config.BcFixesConfig;
+import com.goodcontent.crossmodfixes.compat.NearestStratum;
 import lilypuree.hyle.world.feature.gen.StoneType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
@@ -59,16 +60,11 @@ public abstract class StoneReplacerMixin {
             final StoneType[] columnTypes,
             final int generatedIndex,
             final BlockState original) {
-        for (int index = Math.min(generatedIndex, columnTypes.length - 1); index < columnTypes.length; index++) {
+        var selected = NearestStratum.select(columnTypes.length, generatedIndex, index -> {
             final StoneType stoneType = columnTypes[index];
-            if (stoneType == null) {
-                continue;
-            }
-            final BlockState replacement = stoneType.replace(original);
-            if (replacement != original) {
-                return replacement;
-            }
-        }
-        return original;
+            final BlockState replacement = stoneType == null ? original : stoneType.replace(original);
+            return replacement == original ? null : replacement;
+        });
+        return selected == null ? original : selected;
     }
 }

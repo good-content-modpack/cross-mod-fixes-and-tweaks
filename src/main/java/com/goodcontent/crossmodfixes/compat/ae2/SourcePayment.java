@@ -17,6 +17,12 @@ public final class SourcePayment {
 
     private record Hold(Account account, double amount) {}
 
+    public static double capLocalDraw(double request, DoubleUnaryOperator simulate) {
+        if (!(request > 0) || !Double.isFinite(request)) return 0;
+        double available = simulate.applyAsDouble(request);
+        return available > 0 && Double.isFinite(available) ? Math.min(request, available) : 0;
+    }
+
     public static double draw(double request, double rate, boolean simulate, Iterable<Account> supply,
                               DoubleUnaryOperator extract) {
         if (!(request > 0 && rate > 0 && Double.isFinite(rate))) return 0;

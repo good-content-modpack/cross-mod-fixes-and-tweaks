@@ -21,6 +21,8 @@ import zipfile
 import zlib
 from urllib.request import Request
 from pinned_https import open_pinned_https as urlopen, valid_origin
+from qualification_bundle import ensure_originals
+from runtime_provider_registration import require_forge_registration
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = ROOT / 'src/upstreamRuntime/overrides-v2.json'
@@ -85,7 +87,7 @@ def regular_path(path):
 
 def read_file(path, limit=MAX_ARCHIVE):
     path = regular_path(path)
-    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     try:
         before = os.fstat(fd)
         require(stat.S_ISREG(before.st_mode) and before.st_size <= limit, 'file type/size limit')
@@ -127,7 +129,7 @@ def archive(data):
             require(not (upper.startswith('META-INF/') and
                          (upper.endswith(('.SF', '.RSA', '.DSA', '.EC')) or
                           upper.split('/')[-1].startswith('SIG-'))), 'signed archive requires review')
-            body = z.read(info)  # CRC checked by zipfile, bounded above before allocation.
+            body = exact_entry(z, data, info)
             if upper == 'META-INF/MANIFEST.MF':
                 require(not re.search(rb'(?im)^[^\r\n:]*-Digest(?:-[^:]+)?:', body),
                         'signed manifest requires review')
@@ -135,6 +137,28 @@ def archive(data):
         return infos, entries
     except (zipfile.BadZipFile, NotImplementedError, RuntimeError, zlib.error) as exc:
         raise Rejected('invalid/unsupported archive') from exc
+
+
+def exact_entry(archive, data, entry):
+    # ZipFile's stream constructor checks local names/flags and compressed bounds;
+    # do not use ZipExtFile.read(), which can stop at a forged declared output size.
+    with archive.open(entry):
+        offset = entry.header_offset
+        require(0 <= offset <= len(data) - 30, 'invalid local header bounds')
+        name, extra = struct.unpack_from('<HH', data, offset + 26)
+        start = offset + 30 + name + extra
+        payload = data[start:start + entry.compress_size]
+        require(len(payload) == entry.compress_size, 'truncated compressed body')
+    if entry.compress_type == zipfile.ZIP_STORED:
+        require(entry.file_size == len(payload), 'stored entry size mismatch')
+        body = payload
+    else:
+        stream = zlib.decompressobj(-15)
+        body = stream.decompress(payload, entry.file_size + 1)
+        require(len(body) == entry.file_size and stream.eof and not stream.unused_data
+                and not stream.unconsumed_tail, 'deflated entry length or stream extent mismatch')
+    require(zlib.crc32(body) & 0xffffffff == entry.CRC, 'entry CRC mismatch')
+    return body
 
 
 def check_extra(extra):
@@ -315,6 +339,8 @@ def inventory(data, prefix=(), budget=None):
     require(budget[0] <= MAX_ENTRIES and budget[1] <= MAX_EXPANDED, 'recursive inventory budget')
     classes = {}
     for name, body in entries.items():
+        if name.endswith(('.jar', '.class')):
+            require('!' not in name, 'ambiguous nested archive/class path delimiter')
         path = '!'.join(prefix + (name,))
         if name.endswith('.class'):
             classes[path] = sha(body)
@@ -325,8 +351,13 @@ def inventory(data, prefix=(), budget=None):
 
 def check_compat(data, contract):
     _, entries = archive(data)
+    try:
+        require_forge_registration(entries, contract['config'])
+    except ValueError as invalid:
+        raise Rejected(str(invalid)) from invalid
     require(contract['config'] in entries, 'Compat production config missing')
     config = parse_json(entries[contract['config']])
+    require(isinstance(config, dict), 'Compat production config must be a JSON object')
     require(config.get('plugin') == contract['plugin'] and isinstance(config.get('package'), str),
             'Compat production plugin missing')
     require(config.get('required') is contract['config_required'] and isinstance(config.get('mixins'), list),
@@ -434,28 +465,22 @@ def build(inputs, output, compat_jar, spec_path=SPEC, *, fixture_spec=False):
     return receipt
 
 
-def fetch_originals(directory, spec_path=SPEC):
-    """Explicit opt-in downloads into a NEW directory, separate from any current cache."""
+def fetch_originals(directory, spec_path=SPEC, *, reuse=False):
+    """Use a complete verified cache, fetching into a separate sibling attempt on a miss."""
     directory = regular_path(directory)
-    require(not directory.exists() and directory.parent.is_dir(), 'fresh fetch directory required')
+    require(reuse or not directory.exists(), 'fresh fetch directory required')
     spec = load_spec(spec_path)
-    directory.mkdir()
-    records = []
-    for artifact in spec['artifacts']:
+    def download(artifact):
         request = Request(artifact['url'], headers={'User-Agent': 'BetterContent-local-pinned-input/1'})
         with urlopen(request, timeout=20) as response:
             require(valid_origin(response.geturl()), 'unreviewed download redirect')
             body = response.read(MAX_ARCHIVE + 1)
         require(len(body) <= MAX_ARCHIVE, 'download size limit')
-        digest_matches(body, artifact['sha256'])
-        digest_matches(body, artifact['sha1'], 'sha1')
-        fd = os.open(directory / artifact['input'], os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644)
-        with os.fdopen(fd, 'wb') as stream:
-            stream.write(body)
-            stream.flush()
-            os.fsync(stream.fileno())
-        records.append({'input': artifact['input'], 'sha256': sha(body), 'url': artifact['url']})
-    return {'schema': 'bc.upstream_runtime_fetch.v1', 'inputs': records}
+        return body
+    ensure_originals(directory, spec['artifacts'], download, read_file, digest_matches)
+    return {'schema': 'bc.upstream_runtime_fetch.v1', 'inputs': [
+        {'input': artifact['input'], 'sha256': artifact['sha256'], 'url': artifact['url']}
+        for artifact in spec['artifacts']]}
 
 
 def main():
@@ -465,17 +490,20 @@ def main():
     parser.add_argument('--compat-jar', type=Path, help='required production pollution replacement provider')
     parser.add_argument('--spec', type=Path, choices=(SPEC, SUCCESSOR_SPEC), default=SPEC,
                         help='explicit frozen v2 or provider-only v3 successor contract')
-    parser.add_argument('--fetch-originals', type=Path, help='separate opt-in: fetch pinned originals to NEW directory only')
+    fetch = parser.add_mutually_exclusive_group()
+    fetch.add_argument('--fetch-originals', type=Path, help='fetch pinned originals to NEW directory only')
+    fetch.add_argument('--ensure-originals', type=Path, help='fetch missing or validate existing cache')
     args = parser.parse_args()
-    if args.fetch_originals:
+    cache_path = args.fetch_originals or args.ensure_originals
+    if cache_path:
         if any((args.inputs, args.output, args.compat_jar)):
             parser.error('--fetch-originals cannot be combined with build arguments')
     elif not all((args.inputs, args.output, args.compat_jar)):
         parser.error('--inputs, --output and --compat-jar are required for an offline build')
     try:
-        receipt = (fetch_originals(args.fetch_originals, args.spec) if args.fetch_originals else
+        receipt = (fetch_originals(cache_path, args.spec, reuse=bool(args.ensure_originals)) if cache_path else
                    build(args.inputs, args.output, args.compat_jar, args.spec))
-    except (Rejected, OSError, KeyError, TypeError, struct.error) as exc:
+    except (ValueError, OSError, KeyError, TypeError, struct.error) as exc:
         parser.exit(1, 'REJECTED: ' + str(exc) + '\n')
     print(json.dumps(receipt, sort_keys=True))
 

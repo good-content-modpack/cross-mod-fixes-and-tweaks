@@ -46,7 +46,10 @@ public final class ToolTooltipCatalogue {
     private ToolTooltipCatalogue() {}
     public static Data current() { return current; }
     public static Data parse(JsonObject json) {
-        if (json.get("schema").getAsInt() != 1) throw new IllegalArgumentException("Unsupported tooltip schema");
+        if (!(json.get("schema") instanceof com.google.gson.JsonPrimitive schema) || !schema.isNumber()
+                || schema.getAsBigDecimal().compareTo(java.math.BigDecimal.ONE) != 0) {
+            throw new IllegalArgumentException("Unsupported tooltip schema");
+        }
         return GSON.fromJson(json, Data.class);
     }
     private static Data builtin() {

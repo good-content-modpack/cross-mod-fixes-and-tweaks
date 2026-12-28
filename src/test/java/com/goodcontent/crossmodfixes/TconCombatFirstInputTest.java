@@ -104,7 +104,9 @@ public final class TconCombatFirstInputTest {
         var adapter = Files.readString(root.resolve("client/CombatMiningRouting.java"));
         assertFalse(adapter.contains("butcher_knife"));
         assertTrue(adapter.contains("TconCombatFirstPolicy.deniesBlockAttack(player)"));
-        assertTrue(adapter.contains("< reach * reach"));
+        assertTrue(adapter.contains("EpicCrosshairPick.current(minecraft)"));
+        var picker = Files.readString(root.resolve("client/EpicCrosshairPick.java"));
+        assertTrue(picker.contains("reach * reach") && picker.contains("distanceSquared < limitSquared"));
         assertFalse(adapter.contains("isCorrectToolForDrops"));
         var config = Files.readString(Path.of("src/main/resources/cross_mod_fixes.tcon_combat_first.mixins.json"));
         assertFalse(config.contains("CombatMiningInteractionMixin"));
@@ -136,7 +138,12 @@ public final class TconCombatFirstInputTest {
                 : selected instanceof BlockHit ? Target.BLOCK : Target.NONE;
         return CombatMiningPolicy.decide(true, !p.vanilla, p.kind, target);
     }
-    public static int routing(Patch p) { return route(p).ordinal(); }
+    public static int routing(Patch p) {
+        return switch (route(p)) {
+            case NATIVE -> 0;
+            case COMBAT -> 1;
+        };
+    }
     public static boolean legacyAdaptive(boolean original, Hit selected, Patch p) {
         return original && !(selected instanceof BlockHit && p.kind == ItemKind.COMBAT_FIRST);
     }

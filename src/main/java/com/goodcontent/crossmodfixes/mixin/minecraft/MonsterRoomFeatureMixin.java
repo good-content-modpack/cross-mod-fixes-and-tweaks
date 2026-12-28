@@ -1,5 +1,6 @@
 package com.goodcontent.crossmodfixes.mixin.minecraft;
 
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
 import net.minecraft.world.level.levelgen.feature.MonsterRoomFeature;
 import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration;
@@ -26,6 +27,9 @@ public abstract class MonsterRoomFeatureMixin {
     private void betterContentFixes$rejectDungeonWithoutSpawner(
             final FeaturePlaceContext<NoneFeatureConfiguration> context,
             final CallbackInfoReturnable<Boolean> callback) {
-        callback.setReturnValue(false);
+        if (context.level().getBlockState(context.origin()).is(BlockTags.FEATURES_CANNOT_REPLACE)) {
+            callback.setReturnValue(false);
+        }
+        // Otherwise keep the actual missing/wrong entity diagnostic; the spawner might need repair.
     }
 }

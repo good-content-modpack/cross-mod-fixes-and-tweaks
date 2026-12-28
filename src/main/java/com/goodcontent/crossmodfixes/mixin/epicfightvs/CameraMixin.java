@@ -30,6 +30,8 @@ public abstract class CameraMixin implements EpicFightVsCameraAccess {
     @Shadow(remap = false) @Final private Vector3f f_90555_;
     @Shadow(remap = false) @Final private Vector3f f_90556_;
     @Shadow(remap = false) @Final private Quaternionf f_90559_;
+    @Shadow(aliases = "f_90557_", remap = false) private float xRot;
+    @Shadow(aliases = "f_90558_", remap = false) private float yRot;
     @Shadow(remap = false) public float f_90562_;
     @Shadow(remap = false) public float f_90563_;
     @Shadow(remap = false) private Vec3 f_90552_;
@@ -40,6 +42,7 @@ public abstract class CameraMixin implements EpicFightVsCameraAccess {
     @Unique private Vec3 betterContentFixes$epicPosition;
     @Unique private Vec3 betterContentFixes$epicEye;
     @Unique private Quaternionf betterContentFixes$epicRotation;
+    @Unique private float betterContentFixes$epicYaw;
 
     @Override
     public Vec3 betterContentFixes$epicEye(final Entity entity, final float partialTick) {
@@ -66,6 +69,7 @@ public abstract class CameraMixin implements EpicFightVsCameraAccess {
         this.betterContentFixes$epicPosition = this.f_90552_;
         this.betterContentFixes$epicEye = this.betterContentFixes$epicEye(renderViewEntity, partialTick);
         this.betterContentFixes$epicRotation = new Quaternionf(this.f_90559_);
+        this.betterContentFixes$epicYaw = yRot;
     }
 
     @Inject(method = "setupWithShipMounted", at = @At("TAIL"), remap = false, require = 1)
@@ -105,6 +109,10 @@ public abstract class CameraMixin implements EpicFightVsCameraAccess {
         this.f_90559_.set(finalRotation);
         this.f_90554_.set(0.0F, 0.0F, 1.0F);
         this.f_90559_.transform(this.f_90554_);
+        var angles = EpicFightVsTransformMath.cameraAngles(this.f_90554_.x, this.f_90554_.y, this.f_90554_.z,
+                betterContentFixes$epicYaw);
+        this.xRot = angles.pitch();
+        this.yRot = angles.yaw(); // Do not call setRotation: that would discard ship roll.
         this.f_90555_.set(0.0F, 1.0F, 0.0F);
         this.f_90559_.transform(this.f_90555_);
         this.f_90556_.set(1.0F, 0.0F, 0.0F);

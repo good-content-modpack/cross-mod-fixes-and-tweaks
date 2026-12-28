@@ -25,15 +25,15 @@ import yesman.epicfight.world.capabilities.EpicFightCapabilities;
 @Mod.EventBusSubscriber(modid = BetterContentFixes.MOD_ID, value = Dist.CLIENT)
 public final class MeleeRangeCrosshair {
     private static final ResourceLocation ICONS = ResourceLocation.fromNamespaceAndPath("minecraft", "textures/gui/icons.png");
-    private static Entity lastTarget;
-    private static ItemStack lastStack;
+    private static java.lang.ref.WeakReference<Entity> lastTarget = new java.lang.ref.WeakReference<>(null);
+    private static java.lang.ref.WeakReference<ItemStack> lastStack = new java.lang.ref.WeakReference<>(null);
     private static int lastTick;
     private static boolean lastResult, warned;
     private MeleeRangeCrosshair() {}
 
     @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut event) {
-        lastTarget = null;
-        lastStack = null;
+        lastTarget.clear();
+        lastStack.clear();
         warned = false;
     }
 
@@ -45,10 +45,10 @@ public final class MeleeRangeCrosshair {
                 || mc.options.renderDebug || player.isSpectator() || !player.isAlive() || player.isUsingItem()) return;
         boolean epic = ModList.get().isLoaded("epicfight") && Epic.battle();
         if (!mc.options.getCameraType().isFirstPerson() && !(epic && Epic.tps())) return;
-        HitResult pick = epic ? Epic.pick() : mc.hitResult;
-        if (!(pick instanceof EntityHitResult hit)) {
-            lastTarget = null;
-            lastStack = null;
+        EntityHitResult hit = epic ? Epic.pick(mc) : mc.hitResult instanceof EntityHitResult nativeHit ? nativeHit : null;
+        if (hit == null) {
+            lastTarget.clear();
+            lastStack.clear();
             return;
         }
         var target = hit.getEntity();
@@ -57,20 +57,19 @@ public final class MeleeRangeCrosshair {
                 || living.isSpectator() || player.isAlliedTo(living) || living.isInvisibleTo(player)
                 || (living instanceof Player other && !player.canHarmPlayer(other))) return;
         if (epic) {
+            // This ray belongs to the render-frame hit, not to the cached attack pose.
+            if (mc.level.clip(new ClipContext(player.getEyePosition(), hit.getLocation(), ClipContext.Block.COLLIDER,
+                    ClipContext.Fluid.NONE, player)).getType() != HitResult.Type.MISS) return;
             var weapon = Epic.leadingStack();
-            if (lastTarget != target || lastTick != player.tickCount || lastStack != weapon) {
-                lastTarget = target;
+            if (lastTarget.get() != target || lastTick != player.tickCount || lastStack.get() != weapon) {
+                lastTarget = new java.lang.ref.WeakReference<>(target);
                 lastTick = player.tickCount;
-                lastStack = weapon;
+                lastStack = new java.lang.ref.WeakReference<>(weapon);
                 lastResult = false;
-                // TPS camera may be around a corner even when the player's attack is obstructed.
-                if (mc.level.clip(new ClipContext(player.getEyePosition(), hit.getLocation(), ClipContext.Block.COLLIDER,
-                        ClipContext.Fluid.NONE, player)).getType() == HitResult.Type.MISS) {
-                    try { lastResult = Epic.reaches(target); }
-                    catch (RuntimeException ex) { // unknown addon pose: no false positive, no broken HUD
-                        if (!warned) com.mojang.logging.LogUtils.getLogger().warn("Cannot preview melee collision", ex);
-                        warned = true;
-                    }
+                try { lastResult = Epic.reaches(target); }
+                catch (RuntimeException ex) { // unknown addon pose: no false positive, no broken HUD
+                    if (!warned) com.mojang.logging.LogUtils.getLogger().warn("Cannot preview melee collision", ex);
+                    warned = true;
                 }
             }
             if (!lastResult) return;
@@ -96,7 +95,7 @@ public final class MeleeRangeCrosshair {
             return player.getItemInHand(EpicFightCapabilities.getLocalPlayerPatch(player).getPrimaryHand());
         }
         static boolean tps() { return EpicFightCameraAPI.getInstance().isTPSMode(); }
-        static HitResult pick() { return EpicFightCameraAPI.getInstance().getCrosshairHitResult(); }
+        static EntityHitResult pick(Minecraft minecraft) { return EpicCrosshairPick.entity(EpicCrosshairPick.current(minecraft)); }
         static boolean reaches(Entity target) {
             return EpicMeleePreview.reaches(EpicFightCapabilities.getLocalPlayerPatch(Minecraft.getInstance().player), target);
         }

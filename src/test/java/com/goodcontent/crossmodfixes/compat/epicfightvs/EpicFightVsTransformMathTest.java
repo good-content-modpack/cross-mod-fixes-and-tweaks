@@ -9,6 +9,24 @@ import org.joml.Vector3d;
 import org.junit.jupiter.api.Test;
 
 final class EpicFightVsTransformMathTest {
+    @org.junit.jupiter.api.Test void scalarAnglesFollowTheRestoredViewRatherThanTheRider() {
+        var camera = new org.joml.Quaterniond().rotationYXZ(Math.toRadians(-73), Math.toRadians(18), .2);
+        var ship = new org.joml.Quaterniond().rotationY(Math.toRadians(-12));
+        var restored = EpicFightVsTransformMath.cameraRotationToWorld(camera, ship);
+        var forward = restored.transform(new org.joml.Vector3d(0, 0, 1));
+        var angles = EpicFightVsTransformMath.cameraAngles(forward.x, forward.y, forward.z, 5);
+        org.junit.jupiter.api.Assertions.assertEquals(85, angles.yaw(), 1e-4);
+        org.junit.jupiter.api.Assertions.assertEquals(18, angles.pitch(), 1e-4);
+        org.junit.jupiter.api.Assertions.assertEquals(73, EpicFightVsTransformMath.cameraAngles(0, -1, 0, 73).yaw());
+    }
+    @org.junit.jupiter.api.Test void mountedColliderRetainsFractionalPivotAndLocalPoseAtLargeShipyardPosition() {
+        var basis = EpicFightVsTransformMath.toEpicFightBasis(new org.joml.Matrix4d().translation(-16_777_215.5, 0, 0));
+        // Pivot's vanilla X is mirrored by EF, as is shipToWorld's translation.
+        var local = yesman.epicfight.api.utils.math.OpenMatrix4f.createTranslation(-.125F, 0F, 0F);
+        var world = EpicFightVsAttackTransforms.shipToWorld(local, basis, 16_777_216.25, 0, 0);
+        org.junit.jupiter.api.Assertions.assertEquals(-.875F, world.m30);
+        org.junit.jupiter.api.Assertions.assertEquals(1F, world.m00);
+    }
     private static final double EPSILON = 1.0E-9D;
 
     @Test
