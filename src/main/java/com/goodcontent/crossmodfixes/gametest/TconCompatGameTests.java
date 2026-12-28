@@ -53,6 +53,15 @@ public final class TconCompatGameTests {
                 !TconLoginToolSync.rebuildStack(new ItemStack(Items.IRON_PICKAXE)),
                 "Non-TCon tools must not be changed");
         var template = new ItemStack(item);
+        // A damageable item may start with Damage=0. Cover both the native
+        // constructor state and a genuinely tagless template.
+        var freshBytes = template.save(new CompoundTag());
+        helper.assertTrue(!TconLoginToolSync.rebuildStack(template)
+                && freshBytes.equals(template.save(new CompoundTag())), "Fresh TCon tool changed during login");
+        if (template.getTag() != null) {
+            for (String key : java.util.Set.copyOf(template.getTag().getAllKeys())) template.removeTagKey(key);
+        }
+        helper.assertTrue(template.getTag() == null, "Could not prepare tagless template");
         var templateBytes = template.save(new CompoundTag());
         helper.assertTrue(!TconLoginToolSync.rebuildStack(template), "Unmaterialized TCon templates must not be changed");
         helper.assertTrue(template.getTag() == null && templateBytes.equals(template.save(new CompoundTag())),

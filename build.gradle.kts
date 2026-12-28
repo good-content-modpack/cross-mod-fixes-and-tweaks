@@ -324,6 +324,8 @@ dependencies {
     // The wheel capacity GameTest exercises the joint Create + Dynamic Waters mixin.
     // Its provider must be present on the game-test runtime, never bundled in our jar.
     add(nativeFixture.runtimeOnlyConfigurationName, fg.deobf(dynamicWaters))
+    // Register the independent native noodle-cut case as well as Farmer's Delight.
+    add(nativeFixture.runtimeOnlyConfigurationName, fg.deobf("curse.maven:kaleidoscope-cookery-1309203:9788729"))
     if (withMigratedRegressionFixture) {
         add(nativeFixture.runtimeOnlyConfigurationName, fg.deobf("curse.maven:cataclysm-551586:8246047"))
         add(nativeFixture.runtimeOnlyConfigurationName, fg.deobf("curse.maven:lionfishapi-1001614:8095554"))

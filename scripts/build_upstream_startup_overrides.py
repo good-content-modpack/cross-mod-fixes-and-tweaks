@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import struct
 import sys
@@ -224,7 +225,13 @@ def fetch_originals(directory, spec_path=SPEC, *, reuse=False, offline=False):
     require(reuse or not directory.exists(), 'fresh fetch directory required')
     spec = load_spec(spec_path)
     def download(item):
-        require(not offline, 'offline startup qualification needs cached original: ' + item['input'])
+        if offline:
+            # Fresh PT checkouts have no build tree. The pack cache holds the
+            # upstream bytes; ensure_originals still verifies each pinned digest.
+            root = Path(os.environ.get('BC_PACKAGE_ARTIFACT_CACHE', Path.home() / '.cache/bc/packwiz-downloads'))
+            cached = legacy.regular_path(root / 'mods' / item['input'])
+            require(cached.is_file(), 'offline startup qualification needs cached original: ' + item['input'])
+            return read_file(cached)
         request = Request(item['url'], headers={'User-Agent': 'BetterContent-local-pinned-startup/1'})
         with open_pinned_https(request, timeout=20) as response:
             require(valid_origin(response.geturl()), 'unreviewed redirect')

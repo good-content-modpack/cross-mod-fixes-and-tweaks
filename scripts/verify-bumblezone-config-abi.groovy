@@ -38,8 +38,14 @@ def writerContract = { ClassNode n ->
     assert invoked.count { it.owner == 'com/electronwill/nightconfig/core/io/ConfigWriter' && it.name == 'write' } == 1
     assert invoked.count { it.owner == 'java/nio/channels/FileChannel' && it.name == 'force' } == 1
     def move = invoked.find { it.owner == 'java/nio/file/Files' && it.name == 'move' }; assert move != null
-    def touch = invoked.find { it.owner == 'java/nio/file/Files' && it.name == 'setLastModifiedTime' }; assert touch != null
-    assert invoked.indexOf(move) < invoked.indexOf(touch)
+    def notify = invoked.findAll { it.owner == n.name + '$Notifier' && it.name == 'modified' && it.desc == '(Ljava/nio/file/Path;)V' }
+    assert notify.size() == 1 && invoked.indexOf(move) < invoked.indexOf(notify[0])
+    def ctor = n.methods.find { it.name == '<init>' && (it.access & Opcodes.ACC_PUBLIC) != 0 }
+    def bindings = ctor.instructions.toArray().findAll { it instanceof InvokeDynamicInsnNode }.collectMany { it.bsmArgs.toList() }
+    assert bindings.count { it instanceof org.objectweb.asm.Handle && it.owner == n.name && it.name == 'notifyWatchers' && it.desc == '(Ljava/nio/file/Path;)V' } == 1
+    def notification = calls(method(n, 'notifyWatchers'))
+    assert notification.count { it.owner == 'java/nio/file/Files' && it.name == 'setLastModifiedTime' } == 1
+    assert !notification.any { it.owner.contains('FileWatcher') || it.name == 'sleep' }
     def fields = write.instructions.toArray().findAll { it instanceof FieldInsnNode && it.owner == 'java/nio/file/StandardCopyOption' }*.name
     assert fields.toSet() == ['ATOMIC_MOVE','REPLACE_EXISTING'].toSet()
     assert !invoked.any { it.owner.contains('FileWatcher') || it.name == 'sleep' }
@@ -80,9 +86,10 @@ new ZipFile(args[3]).withCloseable { night ->
 new ZipFile(args[0]).withCloseable { runtime ->
     byte[] bytes = entry(runtime, 'com/goodcontent/crossmodfixes/compat/bumblezone/AtomicConfigWriter.class')
     writerContract(node(bytes))
-    for (String removed : ['move','setLastModifiedTime','force']) {
+    for (String removed : ['move','modified','setLastModifiedTime','force']) {
         def mutant = node(bytes); def write = mutant.methods.find { it.name == 'write' && it.desc.contains('Ljava/nio/file/Path;') }
-        calls(write).find { it.name == removed }.name = 'unreviewed'; rejected { writerContract(mutant) }
+        calls(removed == 'setLastModifiedTime' ? method(mutant, 'notifyWatchers') : write).find { it.name == removed }.name = 'unreviewed'
+        rejected { writerContract(mutant) }
     }
     String prefix = 'com/goodcontent/crossmodfixes/compat/bumblezone/'
     def bridge = node(entry(runtime, prefix + 'BumblezoneAtomicConfig.class'))

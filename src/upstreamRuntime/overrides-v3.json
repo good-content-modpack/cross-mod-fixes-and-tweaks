@@ -2,7 +2,7 @@
   "schema": "bc.upstream_runtime_overrides.v3",
   "revision": "bc-runtime.3",
   "parent_sha256": "866290e292ad194f523cce0e66b7087d9ddb91216dc5180cc85e84bc11a7dc34",
-  "plugin_sha256": "df9d0cee814a4da849925cb69c73f180b96a898c965a673fd5bb904b67b2b7f3",
+  "plugin_sha256": "e36e832578cbe5821bd2d43d158521245074224a8d60743735b24212b35d447c",
   "renamed_classes": {
     "adpother.coldsweat.HearthBlockEntityMixin": "58cc85be92e840d758830c49fa305f624f4d4d1e01fd0426f73d4bccb164f2d3",
     "adpother.littlelogistics.SteamLocomotiveEntityMixin": "6de9b2a4766ce739443466d3b059f34e65182c30e965bbd70012834b996f7e6c",
