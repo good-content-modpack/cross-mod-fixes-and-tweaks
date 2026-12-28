@@ -142,9 +142,8 @@ def guard = tasks.register('verifyColdNativeFixtureGuard') {
         if (props.getText('UTF-8') != nativePropertiesText)
             throw new GradleException('Absent properties creation failed')
         def settings = new Properties(); props.withInputStream { settings.load(it) }
-        if (settings.getProperty('level-type') != 'minecraft:flat' || settings.getProperty('level-seed') != '0' ||
-                settings.getProperty('generate-structures') != 'false' ||
-                new groovy.json.JsonSlurper().parseText(settings.getProperty('generator-settings')) != nativeFlat)
+        fixtureSettings.validate.call(props.bytes)
+        if (settings.getProperty('generate-structures') != 'false')
             throw new GradleException('Deterministic authored-scene fixture drift')
         byte[] custom = '# retained\r\nonline-mode=true\r\n'.getBytes('UTF-8')
         props.bytes = custom
