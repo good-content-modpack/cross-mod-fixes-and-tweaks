@@ -33,7 +33,13 @@ new ZipFile(args[1]).withCloseable { zip ->
 new ZipFile(args[0]).withCloseable { zip ->
     def at = zip.getInputStream(zip.getEntry('META-INF/accesstransformer.cfg')).text.readLines()
         .collect { it.split('#', 2)[0].trim() }.findAll { it }
-    assert at == ['public-f net.minecraft.world.level.levelgen.structure.pools.StructureTemplatePool f_210559_']
+    assert at == ['public net.minecraft.client.Minecraft f_91078_',
+                  'public-f net.minecraft.world.level.levelgen.structure.pools.StructureTemplatePool f_210559_']
+    def combat = read(zip.getInputStream(zip.getEntry('com/goodcontent/crossmodfixes/mixin/tconcombat/CombatFirstMinecraftMixin.class')).bytes)
+    def resets = combat.methods.collectMany { method -> method.instructions.iterator().findAll {
+        it instanceof FieldInsnNode && it.owner == 'net/minecraft/client/Minecraft' && it.name == 'f_91078_'
+    } }
+    assert resets.size() == 1 && resets[0].opcode == Opcodes.PUTFIELD && resets[0].desc == 'I': 'Expected the exact combat release reset'
     def manifest = new Manifest(zip.getInputStream(zip.getEntry('META-INF/MANIFEST.MF')))
     assert manifest.mainAttributes.getValue('FMLAT') == 'accesstransformer.cfg'
     assert zip.entries().iterator().every { !it.name.contains('VillageAnimalPoolGameTests') }
