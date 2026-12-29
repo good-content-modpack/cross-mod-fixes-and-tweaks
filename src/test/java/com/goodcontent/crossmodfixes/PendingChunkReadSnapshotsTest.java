@@ -23,6 +23,12 @@ class PendingChunkReadSnapshotsTest {
     @Test void storageWorkerDrainingBetweenProbeAndAddCannotStrandTheNextRead() throws Exception {
         var hook = StorageThreadPendingReadMixin.class.getDeclaredMethod(
                 "cross_mod_fixes$alwaysNotifyAfterEnqueue", ConcurrentLinkedQueue.class);
+        var redirect = hook.getAnnotation(org.spongepowered.asm.mixin.injection.Redirect.class);
+        assertEquals(4, redirect.require());
+        assertEquals(4, redirect.allow());
+        assertEquals(4, java.util.Set.of(redirect.method()).size());
+        assertTrue(java.util.List.of(redirect.method()).containsAll(java.util.List.of(
+                "setChunkData(JLnet/minecraft/nbt/CompoundTag;)V", "setChunkData(J[B)V")));
         hook.setAccessible(true);
         var mixin = new StorageThreadPendingReadMixin() {};
         var queue = new ConcurrentLinkedQueue<String>();

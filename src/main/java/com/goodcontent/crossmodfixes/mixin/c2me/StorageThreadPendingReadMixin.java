@@ -18,7 +18,12 @@ public abstract class StorageThreadPendingReadMixin {
     // later one skip wakeUp(). Always take the existing post-add notify path
     // for reads, both write overloads and executor tasks. The worker still
     // checks the real queues under its wait monitor in hasPendingTasks().
-    @Redirect(method = {"getChunkData", "setChunkData", "lambda$new$0"}, require = 4, allow = 4,
+    @Redirect(method = {
+            "getChunkData(JLnet/minecraft/nbt/StreamTagVisitor;)Ljava/util/concurrent/CompletableFuture;",
+            "setChunkData(JLnet/minecraft/nbt/CompoundTag;)V",
+            "setChunkData(J[B)V",
+            "lambda$new$0(Ljava/lang/Runnable;)V"
+    }, require = 4, allow = 4,
             at = @At(value = "INVOKE", target = "Ljava/util/concurrent/ConcurrentLinkedQueue;isEmpty()Z"))
     private boolean cross_mod_fixes$alwaysNotifyAfterEnqueue(ConcurrentLinkedQueue<?> queue) {
         return true;
