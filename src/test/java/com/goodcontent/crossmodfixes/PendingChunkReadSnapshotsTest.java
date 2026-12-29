@@ -7,6 +7,8 @@ import java.io.DataOutputStream;
 import java.io.IOException;
 import java.util.ConcurrentModificationException;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import com.goodcontent.crossmodfixes.mixin.c2me.StorageThreadPendingReadMixin;
 import java.util.concurrent.TimeUnit;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -17,6 +19,26 @@ import static org.junit.jupiter.api.Assertions.*;
 class PendingChunkReadSnapshotsTest {
     // UNKNOWN safety bound for a controlled latch handshake, not a performance baseline.
     private static final long HANDSHAKE_SAFETY_SECONDS = 30;
+
+    @Test void storageWorkerDrainingBetweenProbeAndAddCannotStrandTheNextRead() throws Exception {
+        var hook = StorageThreadPendingReadMixin.class.getDeclaredMethod(
+                "cross_mod_fixes$alwaysNotifyAfterEnqueue", ConcurrentLinkedQueue.class);
+        hook.setAccessible(true);
+        var mixin = new StorageThreadPendingReadMixin() {};
+        var queue = new ConcurrentLinkedQueue<String>();
+        assertEquals(true, hook.invoke(mixin, queue));
+        queue.add("previous");
+        // Hold the producer at alpha.13's pre-add branch, then let the worker
+        // consume the last request and check the queue before going to sleep.
+        boolean originalWake = queue.isEmpty();
+        boolean fixedWake = (boolean) hook.invoke(mixin, queue);
+        assertEquals("previous", queue.remove());
+        assertTrue(queue.isEmpty());
+        queue.add("next");
+        assertFalse(originalWake);
+        assertTrue(fixedWake);
+        assertEquals("next", queue.remove());
+    }
 
     @Test void preservesDeletionSentinel() {
         assertNull(PendingChunkReadSnapshots.detach(null));
