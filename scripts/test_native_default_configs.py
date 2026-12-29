@@ -71,6 +71,15 @@ class Controls(unittest.TestCase):
         receipt = f.prepare(self.root, self.snapshot, self.run_dir, self.base, complete=True)
         self.assertEqual(4, len(receipt['inputs']))
         self.assertEqual(f.ANIMAL_SHA, f.digest((self.run_dir / f.ANIMAL).read_bytes()))
+        common = 'config/adpother-common.toml'
+        original = (SNAPSHOT / common).read_bytes()
+        prepared = (self.run_dir / common).read_bytes()
+        self.assertEqual('2039e9c75310ee7cae86c8650dfe86828f23aefefde14af1905cc98ad6b23b1c', f.digest(prepared))
+        self.assertEqual({**tomllib.loads(original.decode()), 'waterPollution': True, 'hostileMobImpacts': True},
+                         tomllib.loads(prepared.decode()))
+        self.assertEqual(EXPECTED_INPUTS[common], f.digest(original))
+        with self.assertRaises(f.FixtureError):
+            f.complete_adpother_defaults(prepared)
         data = (self.run_dir / SOPHISTICATED).read_bytes()
         self.assertEqual('26454573604f2f4a32b09e186cac9194194c55ec79bc8101a5c1c70e400c046e', f.digest(data))
         entries = tomllib.loads(data.decode())['common']['enabledItems']

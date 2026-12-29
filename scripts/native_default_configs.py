@@ -113,6 +113,17 @@ def complete_native_defaults(data):
     return ('[common]\nenabledItems = ' + json.dumps(items + additions) + '\n').encode()
 
 
+def complete_adpother_defaults(data):
+    # Forge corrects both missing keys at startup, racing the config watcher
+    # against AdPother's first creation of its per-source files.
+    header = b'\n[GasExplosions]\n'
+    if data.count(header) != 1 or b'waterPollution' in data or b'hostileMobImpacts' in data:
+        raise FixtureError('AdPother native default overlap or layout drift')
+    return data.replace(header, b'#Whether pollution affects water\nwaterPollution = true\n'
+                        b'#Enables or disables pollution impacts on hostile mobs (buffs by default)\n'
+                        b'hostileMobImpacts = true\n' + header)
+
+
 def prepare(root, snapshot, run, base, *, complete=False):
     root, snapshot = root.resolve(), snapshot.resolve()
     # Validate the configured native destination before any fixture writes.
@@ -138,10 +149,11 @@ def prepare(root, snapshot, run, base, *, complete=False):
         data = ((root if name == ANIMAL else snapshot) / name).read_bytes()
         if digest(data) != expected:
             raise FixtureError('Native source changed: ' + name)
-        if complete and name == 'config/sophisticatedcore-common.toml':
+        if complete and name in ('config/sophisticatedcore-common.toml', 'config/adpother-common.toml'):
             if before is not None:
                 raise FixtureError('Completion requires a fresh native config destination')
-            data = complete_native_defaults(data)
+            data = (complete_adpother_defaults(data) if name == 'config/adpother-common.toml'
+                    else complete_native_defaults(data))
         targets[name] = (target, before, data)
     records = []
     for name, (target, before, data) in targets.items():
