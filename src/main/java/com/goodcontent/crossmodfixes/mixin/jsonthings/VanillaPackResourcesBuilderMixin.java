@@ -9,7 +9,8 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 @Mixin(VanillaPackResourcesBuilder.class)
 public abstract class VanillaPackResourcesBuilderMixin {
     @Redirect(
-            method = "m_246520_",
+            method = {"m_246520_", "lambda$static$1"},
+            allow = 1,
             at = @At(
                     value = "INVOKE",
                     target = "Lnet/minecraft/server/packs/PackType;values()[Lnet/minecraft/server/packs/PackType;",

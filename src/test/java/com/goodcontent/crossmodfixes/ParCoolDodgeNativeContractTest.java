@@ -65,6 +65,29 @@ final class ParCoolDodgeNativeContractTest {
     }
 
     @Test
+    void dashUsesTheNativeCollisionPathAndLocalStaminaSyncWithoutStartingDodge() throws Exception {
+        try (var zip = nativeJar()) {
+            var move = calls(method(zip, "mixin/client/LocalPlayerMixin", "onMove"));
+            int override = move.indexOf("getEnforcedDeltaMovement");
+            assertTrue(override >= 0);
+            // Production names: cancel the old move, set velocity, call the superclass move.
+            assertEquals(List.of("cancel", "m_20256_", "m_6478_"), move.subList(override + 1, move.size()));
+            var consume = method(zip, "common/stamina/impl/ParCoolStamina", "consume");
+            assertTrue(calls(consume).contains("setDirty"));
+            assertTrue(calls(method(zip, "api/stamina/AbstractLocalStamina", "sync")).contains("send"));
+        }
+        var dash = new ClassNode();
+        try (var in = getClass().getResourceAsStream("client/DashClient.class")) {
+            new ClassReader(in).accept(dash, ClassReader.SKIP_FRAMES);
+        }
+        var operations = dash.methods.stream().flatMap(m -> calls(m).stream()).toList();
+        assertTrue(operations.containsAll(List.of("setMarkerEnforcingDeltaMovement", "consume", "sync",
+                "setCanceled", "addParticle", "playSound")));
+        assertFalse(operations.stream().anyMatch(List.of("start", "setPos", "teleportTo", "setYRot", "setXRot",
+                "setInvulnerable", "setCameraType", "setSprinting")::contains));
+    }
+
+    @Test
     void nativeSkillPrerequisitesAreNotTheSameForDodgeAndBreakfall() throws Exception {
         try (var zip = nativeJar(); var in = zip.getInputStream(zip.getEntry("data/parcool/parcool/skilltree/runs.json"))) {
             JsonObject root = JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject();

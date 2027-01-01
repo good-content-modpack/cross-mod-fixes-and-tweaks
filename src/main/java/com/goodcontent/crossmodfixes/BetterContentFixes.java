@@ -1,6 +1,7 @@
 package com.goodcontent.crossmodfixes;
 
 import com.llamalad7.mixinextras.MixinExtrasBootstrap;
+import com.goodcontent.crossmodfixes.client.DashClient;
 import com.goodcontent.crossmodfixes.client.ParCoolPlayerRendering;
 import com.goodcontent.crossmodfixes.client.starcatcher.RodTips;
 import com.goodcontent.crossmodfixes.compat.AmbientSurfaceSpawnControl;
@@ -14,6 +15,7 @@ import com.goodcontent.crossmodfixes.compat.DynamicTreesSoilAliases;
 import com.goodcontent.crossmodfixes.compat.VoidWormSpawnRemoval;
 import com.goodcontent.crossmodfixes.compat.ThirstLootModifierCompat;
 import com.goodcontent.crossmodfixes.compat.emi.EmiDefaultsBootstrap;
+import com.goodcontent.crossmodfixes.compat.epicfight.DodgePolicy;
 import com.goodcontent.crossmodfixes.compat.epicfight.StyleEvents;
 import com.goodcontent.crossmodfixes.compat.epicfight.StyleNetwork;
 import com.goodcontent.crossmodfixes.compat.plugin.BetterContentMixinPlugin;
@@ -56,8 +58,10 @@ public final class BetterContentFixes {
         if (ModList.get().isLoaded("epicfight")) {
             StyleNetwork.register();
             MinecraftForge.EVENT_BUS.register(StyleEvents.class);
-            if (FMLEnvironment.dist == Dist.CLIENT && ModList.get().isLoaded("parcool")) {
-                MinecraftForge.EVENT_BUS.register(ParCoolPlayerRendering.class);
+            if (ModList.get().isLoaded("parcool")) {
+                com.goodcontent.crossmodfixes.compat.stamina.SharedStamina.register();
+                MinecraftForge.EVENT_BUS.register(DodgePolicy.class);
+                if (FMLEnvironment.dist == Dist.CLIENT) MinecraftForge.EVENT_BUS.register(ParCoolPlayerRendering.class);
             }
             if (FMLEnvironment.dist == Dist.CLIENT && ModList.get().isLoaded("starcatcher")) {
                 MinecraftForge.EVENT_BUS.register(RodTips.class);
@@ -75,6 +79,9 @@ public final class BetterContentFixes {
         }
         if (ModList.get().isLoaded("born_in_chaos_v1")) {
             com.goodcontent.crossmodfixes.compat.caravan.CaravanProcessors.register(modEventBus);
+        }
+        if (ModList.get().isLoaded("ars_nouveau")) {
+            com.goodcontent.crossmodfixes.compat.arsnouveau.InventoryInscription.register(modEventBus);
         }
         com.goodcontent.crossmodfixes.tconstruct.TypedKnapping.register(modEventBus);
         VoidWormSpawnRemoval.SERIALIZERS.register(modEventBus);
@@ -108,6 +115,7 @@ public final class BetterContentFixes {
         }
         if (ModList.get().isLoaded("parcool")) {
             MinecraftForge.EVENT_BUS.register(ParCoolControlLearning.class);
+            if (FMLEnvironment.dist == Dist.CLIENT) MinecraftForge.EVENT_BUS.register(DashClient.class);
         }
 
     }

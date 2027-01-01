@@ -33,7 +33,10 @@ val colonyWithoutBees = providers.gradleProperty("colonyWithoutBees").map(String
 // Explicit source-only upstream regressions; optional mods are never bundled.
 val withMigratedRegressionFixture = providers.gradleProperty("withMigratedRegressionFixture").map(String::toBooleanStrict).getOrElse(false)
 // Nonshipping capability profile; normal production/runtime dependencies remain unchanged.
+val withReachFixture = providers.gradleProperty("withReachFixture").map(String::toBooleanStrict).getOrElse(false)
+val withStaminaFixture = providers.gradleProperty("withStaminaFixture").map(String::toBooleanStrict).getOrElse(false)
 val withTconCombatFirstFixture = providers.gradleProperty("withTconCombatFirstFixture").map(String::toBooleanStrict).getOrElse(false)
+require(!withReachFixture || !withTconCombatFirstFixture) { "The combat-first negative controls require unmodified vanilla tool definitions; run reach separately" }
 // Positive control: the integration without the pack's Fighting Styles recipe policy.
 val nativeMovesetControl = providers.gradleProperty("nativeMovesetControl").map(String::toBooleanStrict).getOrElse(false)
 val withTooltipFixture = providers.gradleProperty("withTooltipFixture").map(String::toBooleanStrict).getOrElse(false)
@@ -213,6 +216,7 @@ minecraft {
             property("forge.gameTestServer", "true")
             property("cross_mod_fixes.migratedRegressionFixture", withMigratedRegressionFixture.toString())
             property("cross_mod_fixes.tconCombatFirstFixture", withTconCombatFirstFixture.toString())
+            property("cross_mod_fixes.reachFixture", withReachFixture.toString())
             property("cross_mod_fixes.nativeMovesetControl", nativeMovesetControl.toString())
             property("cross_mod_fixes.nativeRootySoilWitness", nativeRootySoilWitness.toString())
             property("forge.enabledGameTestNamespaces", property("mod_id") as String)
@@ -466,12 +470,23 @@ dependencies {
     compileOnly(fg.deobf("curse.maven:architectury-api-419699:5137938"))
     compileOnly(fg.deobf(epicFight))
     runtimeOnly(fg.deobf(epicFight))
-    if (withTconCombatFirstFixture) runtimeOnly(fg.deobf("curse.maven:epic-fight-tinker-compat-1491531:9112111"))
+    if (withTconCombatFirstFixture || withReachFixture) runtimeOnly(fg.deobf("curse.maven:epic-fight-tinker-compat-1491531:9112111"))
+    if (withReachFixture) {
+        for (addon in listOf("the-twilight-forest", "json-things", "tinkers-rapier", "tinkers-weaponry", "tinkers-things-json", "constructs-arsenal",
+                "tinkers-battle-spades", "tinkers-construct-additional-weaponry", "tinkers-katanas")) {
+            val pin = file("../../good-content-modpack/mods/$addon.pw.toml").readLines()
+            fun id(key: String) = pin.single { it.startsWith("$key = ") }.substringAfter(" = ").toInt()
+            runtimeOnly(fg.deobf("curse.maven:$addon-${id("project-id")}:${id("file-id")}"))
+        }
+    }
     // Exact pack pin: compile/native fixture only, never bundled into our runtime artifact.
     compileOnly(fg.deobf("maven.modrinth:weapons-of-miracles:nf0AyjKh"))
     runtimeOnly(fg.deobf("maven.modrinth:weapons-of-miracles:nf0AyjKh"))
     testImplementation(fg.deobf("maven.modrinth:weapons-of-miracles:nf0AyjKh"))
     compileOnly(fg.deobf("curse.maven:parcool-482378:9415747"))
+    if (withStaminaFixture) {
+        runtimeOnly(fg.deobf("curse.maven:parcool-482378:9415747"))
+    }
     add(parCoolNativePins.name, "curse.maven:parcool-482378:9415747")
     compileOnly(fg.deobf("curse.maven:sleeping-overhaul-2-887716:6471182"))
     compileOnly(fg.deobf("curse.maven:the-flesh-that-hates-852739:5235839"))
@@ -497,6 +512,7 @@ dependencies {
     if (!backpackWithoutCurios) {
         runtimeOnly(fg.deobf("curse.maven:curios-api-309927:6418456"))
         runtimeOnly(fg.deobf("curse.maven:ars-nouveau-401955:6688854"))
+        add(nativeFixture.runtimeOnlyConfigurationName, fg.deobf("curse.maven:ars-elemental-561470:8399870"))
     }
     runtimeOnly(fg.deobf("curse.maven:architectury-api-419699:5137938"))
     runtimeOnly(fg.deobf("curse.maven:mantle-74924:9446748"))
@@ -727,11 +743,28 @@ tasks.matching { it.name.startsWith("prepareRunGameTestServer") }.configureEach 
 // gate must actually execute its pinned native regression rather than silently skip registration.
 tasks.matching { it.name == "runGameTestServer" }.configureEach {
     doFirst {
-        if (withTconCombatFirstFixture) {
+        if (withTconCombatFirstFixture || withReachFixture) {
             // Load the real pack policy above TiC Integration's built-in override. The source fixture
             // has no Global Packs or KubeJS. Do not ship this test copy or rewrite upstream JARs.
             val packs = (project.extra["bcNativeGameTestDirectory"] as java.io.File).resolve("world/datapacks")
             val pack = file("../../good-content-modpack")
+            if (withReachFixture) {
+                pack.resolve("datapacks/epic_tinkers_construct_v9.zip").copyTo(packs.resolve("epic_tinkers_construct_v9.zip"))
+                val overlay = packs.resolve("reach_probe")
+                overlay.mkdirs()
+                overlay.resolve("pack.mcmeta").writeText("""{"pack":{"pack_format":15,"description":"Frozen melee inputs"}}""")
+                project.copy {
+                    from(pack.resolve("kubejs/data"))
+                    include("*/capabilities/weapons/*.json", "*/tinkering/tool_definitions/*.json",
+                            "cross_mod_fixes/tags/items/authored_melee.json", "tinkers_katanas/recipes/muramasa_recycle.json")
+                    into(overlay.resolve("data"))
+                }
+                pack.resolve("docs/audits/tcon-pre-retune.json").copyTo(packs.parentFile.parentFile.resolve("reach-input.json"))
+                pack.resolve("docs/audits/tcon-grounded-reach.json").copyTo(packs.parentFile.parentFile.resolve("reach-frozen.json"))
+                val balance = pack.resolve("kubejs/data/cross_mod_fixes/combat/grounded.json")
+                balance.copyTo(overlay.resolve("data/cross_mod_fixes/combat/grounded.json"))
+                balance.copyTo(packs.parentFile.parentFile.resolve("reach-balance.json"))
+            }
             val movesets = "data/epicfighttinkercompat/tinkering/tags/modifiers/moveset.json"
             fun stageFilter(name: String) {
                 val source = pack.resolve("datapacks/$name")
@@ -1623,7 +1656,8 @@ extra["bcNativeGameTestProfile"] = mapOf(
     "backpackWithoutCurios" to backpackWithoutCurios, "colonyWithoutBees" to colonyWithoutBees,
     "spoilageWithoutHeat" to spoilageWithoutHeat, "withRegistrateFixture" to withRegistrateFixture,
     "withNativeForgeApiFixture" to withNativeForgeApiFixture, "withMigratedRegressionFixture" to withMigratedRegressionFixture,
-    "withTconCombatFirstFixture" to withTconCombatFirstFixture
+    "withTconCombatFirstFixture" to withTconCombatFirstFixture,
+    "withReachFixture" to withReachFixture, "withStaminaFixture" to withStaminaFixture
 )
 apply(from = "gradle/native-gametest-fixture.gradle")
 apply(from = "gradle/treasure-urn-contract.gradle")

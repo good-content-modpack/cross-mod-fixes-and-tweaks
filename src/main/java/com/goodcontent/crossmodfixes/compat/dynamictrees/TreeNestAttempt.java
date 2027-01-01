@@ -39,11 +39,22 @@ public final class TreeNestAttempt extends GenFeatureConfiguration {
             case "dynamictrees:cherry", "dtquark:sunny_blossom", "dtquark:warm_blossom",
                     "dtquark:serene_blossom", "dtquark:fiery_blossom" -> "plains";
             case "dynamictrees:mangrove" -> "jungle";
-            default -> null;
+            default -> hostBee(tree.species().getRegistryName().getPath());
         };
-        Species resolved = bee == null ? null : SpeciesRegistration.getFromResourceLocation(
+        Species resolved = SpeciesRegistration.getFromResourceLocation(
                 ResourceLocation.fromNamespaceAndPath("complicated_bees", bee));
         return resolved == null || resolved == Species.INVALID ? config : new TreeNestAttempt(config, resolved);
+    }
+
+    // Only surface starters. Unclassified hosts use forest rather than a cave,
+    // dimensional or bred species. The original explicit host mappings win above.
+    static String hostBee(String path) {
+        return switch (path) {
+            case "palo_verde", "acacia", "palm", "date_palm", "baobab", "yucca" -> "desert";
+            case "jungle", "mega_jungle", "mahogany", "banana", "mango", "coconut", "papaya", "rubber" -> "jungle";
+            case "apple_oak", "apple", "pear", "peach", "plum", "orange", "lemon", "apricot" -> "plains";
+            default -> "forest";
+        };
     }
 
     public boolean place(LevelAccessor level, BlockPos pos) {

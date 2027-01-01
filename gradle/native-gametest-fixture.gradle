@@ -87,6 +87,15 @@ tasks.matching { it.name == 'runGameTestServer' }.configureEach { nativeTask ->
                     '--snapshot', project.file('gradle/native-default-configs-v2'),
                     '--run', nativeDirectory, '--base', nativeDirectory.parentFile, '--complete-native-defaults')
         }
+        // Upstream grants Touch and Break by default. Test the no-knowledge start with pack settings.
+        if (!project.ext.bcNativeGameTestProfile.backpackWithoutCurios) {
+            def config = project.file('../../good-content-modpack/config')
+            for (def path in ['ars_nouveau-server.toml', 'ars_nouveau/glyph_touch.toml', 'ars_nouveau/glyph_break.toml']) {
+                def target = new File(nativeDirectory, 'config/' + path).toPath()
+                java.nio.file.Files.createDirectories(target.parent)
+                java.nio.file.Files.copy(new File(config, path).toPath(), target)
+            }
+        }
         // The authored flat scene has no drainage basin. Keep the real wheel provider
         // loaded, but do not ask its terrain generator to carve the no-feature fixture.
         java.nio.file.Files.writeString(nativeDirectory.toPath().resolve('config/dynamicwaters-common.toml'),

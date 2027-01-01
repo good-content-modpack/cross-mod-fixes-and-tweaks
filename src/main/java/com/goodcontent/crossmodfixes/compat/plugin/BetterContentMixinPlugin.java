@@ -107,6 +107,22 @@ public final class BetterContentMixinPlugin implements IMixinConfigPlugin {
     @Override
     public boolean shouldApplyMixin(final String targetClassName, final String mixinClassName) {
         final LoadingModList mods = FMLLoader.getLoadingModList();
+        if (mixinClassName.equals(EPIC_FIGHT_MIXIN_PREFIX + "GroundedDamageMixin")) {
+            return hasVersion(mods, "epicfighttinkercompat", "20.2.10") && hasVersion(mods, "epicfight", "20.15.5")
+                    && hasVersion(mods, "tconstruct", "3.12.1.231");
+        }
+        if (mixinClassName.equals(EPIC_FIGHT_MIXIN_PREFIX + "AuthoredMeleeMixin")) {
+            return hasVersion(mods, "epicfighttinkercompat", "20.2.10") && hasVersion(mods, "epicfight", "20.15.5");
+        }
+        if (mixinClassName.startsWith("com.goodcontent.crossmodfixes.mixin.stamina.")) {
+            return hasVersion(mods, "parcool", "4.0.2.0") && hasVersion(mods, "epicfight", "20.15.5");
+        }
+        if (mixinClassName.startsWith("com.goodcontent.crossmodfixes.mixin.georesonance.")) {
+            return hasVersion(mods, "creategeoresonance", "1.20.1-1.2.0");
+        }
+        if (mixinClassName.endsWith(".arsnouveau.EffectLightMixin")) {
+            return hasVersion(mods, "ars_nouveau", "4.12.7");
+        }
         if (mixinClassName.startsWith("com.goodcontent.crossmodfixes.mixin.ae2.")) {
             if (!hasMods(mods, "ae2", "ars_nouveau")) return false;
             if (!hasVersion(mods, "ae2", "15.4.12") || !hasVersion(mods, "ars_nouveau", "4.12.7")) {
@@ -309,7 +325,8 @@ public final class BetterContentMixinPlugin implements IMixinConfigPlugin {
                 if (mixinClassName.startsWith(KUBEJS_MIXIN_PREFIX)) {
             return hasVersion(mods, "kubejs", "2001.6.5-build.16");
         }
-        if (mixinClassName.equals("com.goodcontent.crossmodfixes.mixin.dynamictrees.BeeNestGenFeatureMixin")) {
+        if (mixinClassName.equals("com.goodcontent.crossmodfixes.mixin.dynamictrees.BeeNestGenFeatureMixin")
+                || mixinClassName.equals("com.goodcontent.crossmodfixes.mixin.dynamictrees.OverworldTreeNestsMixin")) {
             return hasVersion(mods, "dynamictrees", "1.20.1-1.4.11") && hasVersion(mods, "complicated_bees", "1.20.1-3.4.6");
         }
         if (DYNAMIC_TREES_POISSON_MIXIN.equals(mixinClassName)
@@ -329,6 +346,9 @@ public final class BetterContentMixinPlugin implements IMixinConfigPlugin {
         }
         if (mixinClassName.equals(CREATE_MIXIN_PREFIX + "CouplingPhysicsMixin")) {
             return hasVersion(mods, "create", "6.0.8");
+        }
+        if (mixinClassName.equals(CREATE_MIXIN_PREFIX + "WindmillBearingBlockEntityMixin")) {
+            return hasVersion(mods, "create", "6.0.8") && hasVersion(mods, "weather2", "1.20.1-2.8.3");
         }
         if (mixinClassName.equals(CREATE_MIXIN_PREFIX + "WaterWheelBlockEntityMixin")) {
             return hasMods(mods, "create", "dynamicwaters");

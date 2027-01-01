@@ -1,0 +1,5 @@
+{
+  "conditions": [{ "type": "forge:mod_loaded", "modid": "ars_nouveau" }],
+  "type": "cross_mod_fixes:inventory_inscription",
+  "category": "misc"
+}

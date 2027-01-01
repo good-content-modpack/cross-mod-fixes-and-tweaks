@@ -9,7 +9,8 @@ import org.junit.jupiter.api.Test;
 
 final class NativeMovementInputTest {
     @Test
-    void noGestureListenerOrSprintOverrideShips() {
+    void dashReplacesTheRetiredArrowGestureWithoutOverridingSprint() {
+        assertNotNull(getClass().getResource("DashClient.class"));
         for (var name : List.of("ArrowDoubleTapDodgeClient", "DirectionalDoubleTapTracker",
                 "ArrowDodgeAnimationInputs", "ParCoolDirectionalDodgeClient", "VanillaDoubleTapSprintSuppressor")) {
             assertNull(getClass().getResource(name + ".class"), name);

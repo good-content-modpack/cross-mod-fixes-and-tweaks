@@ -32,8 +32,10 @@ final class MovementPresentationResourceTest {
         final String plugin = Files.readString(SOURCE_ROOT.resolve("compat/plugin/BetterContentMixinPlugin.java"));
         final String metadata = Files.readString(Path.of("src/main/resources/META-INF/mods.toml"));
 
-        assertFalse(plugin.toLowerCase(java.util.Locale.ROOT).contains("parcool"));
-        ModDependencyAssertions.assertOptional(metadata, "parcool", "[4.0.2.0]", "AFTER", "CLIENT");
+        String poolGate = "hasVersion(mods, \"parcool\", \"4.0.2.0\") && hasVersion(mods, \"epicfight\", \"20.15.5\")";
+        assertTrue(plugin.contains(poolGate));
+        assertFalse(plugin.replace(poolGate, "").toLowerCase(java.util.Locale.ROOT).contains("parcool"));
+        ModDependencyAssertions.assertOptional(metadata, "parcool", "[4.0.2.0]", "AFTER", "BOTH");
         assertTrue(plugin.contains("hasVersion(mods, \"epicfight\", \"20.15.5\")"));
         ModDependencyAssertions.assertOptional(metadata, "pingwheel", "[1.12.1,1.12.2)", "AFTER", "CLIENT");
         assertFalse(plugin.contains("epicfight_first_person_model"));
@@ -41,7 +43,11 @@ final class MovementPresentationResourceTest {
     }
 
     @Test
-    void nativeDodgeKeepsVanillaSprintWithoutAGestureListener() throws IOException {
+    void sideAndBackDashKeepsVanillaSprintWithoutTheLegacyGestureListener() throws IOException {
+        final String listener = Files.readString(SOURCE_ROOT.resolve("client/DashClient.java"));
+        assertTrue(listener.contains("keys.keyLeft") && listener.contains("keys.keyDown") && listener.contains("keys.keyRight"));
+        assertFalse(listener.contains("keys.keyUp"));
+        assertTrue(listener.contains("GLFW.GLFW_PRESS"));
         final String config = Files.readString(SOURCE_ROOT.resolve("config/BcFixesClientConfig.java"));
         assertFalse(Files.exists(SOURCE_ROOT.resolve("mixin/parcool/DodgeMixin.java")));
         assertFalse(Files.exists(SOURCE_ROOT.resolve("client/ArrowDoubleTapDodgeClient.java")));

@@ -177,7 +177,7 @@ versionRange="[0.1.0,)"
     mandatory=false
     versionRange="[4.0.2.0]"
     ordering="AFTER"
-    side="CLIENT"
+    side="BOTH"
 
 [[dependencies.${mod_id}]]
     modId="pingwheel"

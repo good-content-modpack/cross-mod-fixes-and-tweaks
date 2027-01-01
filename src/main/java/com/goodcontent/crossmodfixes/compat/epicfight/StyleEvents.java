@@ -29,12 +29,16 @@ public final class StyleEvents {
     }
 
     @SubscribeEvent
-    public static void starting(ServerAboutToStartEvent event) { resetCatalogue(); }
+    public static void starting(ServerAboutToStartEvent event) {
+        GroundedBalance.reload(event.getServer().getResourceManager());
+        resetCatalogue();
+    }
 
     @SubscribeEvent(priority = net.minecraftforge.eventbus.api.EventPriority.LOWEST)
     public static void reloadCommitted(OnDatapackSyncEvent event) {
         // Null is the post-reload broadcast, not the individual player's login.
         if (event.getPlayer() != null) return;
+        GroundedBalance.reload(event.getPlayerList().getServer().getResourceManager());
         resetCatalogue();
         for (var player : event.getPlayerList().getPlayers()) {
             var patch = EpicFightCapabilities.getServerPlayerPatch(player);
