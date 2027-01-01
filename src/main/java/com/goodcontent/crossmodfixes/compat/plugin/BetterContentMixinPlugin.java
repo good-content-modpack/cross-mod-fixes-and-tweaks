@@ -136,6 +136,9 @@ public final class BetterContentMixinPlugin implements IMixinConfigPlugin {
         if (mixinClassName.endsWith(".c2me.StorageThreadPendingReadMixin")) {
             return hasVersion(mods, "c2me_rewrites_chunkio", "0.2.0+alpha.13");
         }
+        if (mixinClassName.endsWith(".incontrol.SpawnerSystemMixin")) {
+            return hasVersion(mods, "incontrol", "1.20-9.5.2");
+        }
         if (mixinClassName.endsWith(".minecraft.ChunkMapRecipientLevelMixin")) {
             return hasMods(mods, "c2me");
         }
