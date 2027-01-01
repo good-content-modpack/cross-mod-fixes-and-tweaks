@@ -4,16 +4,16 @@ def defaultProfile = [backpackWithoutCurios: false, colonyWithoutBees: false, sp
                       withRegistrateFixture: false, withNativeForgeApiFixture: false,
                       withMigratedRegressionFixture: false, withTconCombatFirstFixture: false,
                       withReachFixture: false, withStaminaFixture: false]
-assert count(defaultProfile + [withReachFixture: true]) == 93
-assert count(defaultProfile + [withStaminaFixture: true]) == 93
-assert count(defaultProfile + [withReachFixture: true, withStaminaFixture: true]) == 94
-assert count(defaultProfile) == 92
-assert count(defaultProfile + [backpackWithoutCurios: true]) == 88
-assert count(defaultProfile + [colonyWithoutBees: true]) == 91
-assert count(defaultProfile + [backpackWithoutCurios: true, colonyWithoutBees: true]) == 87
-assert count(defaultProfile + [spoilageWithoutHeat: true]) == 92
+assert count(defaultProfile + [withReachFixture: true]) == 94
+assert count(defaultProfile + [withStaminaFixture: true]) == 94
+assert count(defaultProfile + [withReachFixture: true, withStaminaFixture: true]) == 95
+assert count(defaultProfile) == 93
+assert count(defaultProfile + [backpackWithoutCurios: true]) == 89
+assert count(defaultProfile + [colonyWithoutBees: true]) == 92
+assert count(defaultProfile + [backpackWithoutCurios: true, colonyWithoutBees: true]) == 88
+assert count(defaultProfile + [spoilageWithoutHeat: true]) == 93
 assert count(defaultProfile + [withRegistrateFixture: true, withNativeForgeApiFixture: true,
-                               withMigratedRegressionFixture: true, withTconCombatFirstFixture: true]) == 102
+                               withMigratedRegressionFixture: true, withTconCombatFirstFixture: true]) == 103
 for (Map invalid : [defaultProfile.findAll { key, value -> key != 'backpackWithoutCurios' },
                     defaultProfile + [backpackWithoutCurios: 'ture'], defaultProfile + [extra: false]]) {
     boolean rejected = false
