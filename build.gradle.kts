@@ -53,9 +53,10 @@ java {
 
 fun annotationOutput(compile: String, suffix: String) = layout.buildDirectory.file("tmp/$compile/$compile-$suffix")
 
-// Process only the two chopping hooks with Mixin AP; all other production hooks retain
-// their existing compilation/remapping path and bytecode.
+// Share the vanilla chopping hooks' AP/refmap with the vanilla plank fuel hook;
+// the historical main source set has no refmap for vanilla method selectors.
 val choppingPaths = listOf(
+    "com/goodcontent/crossmodfixes/mixin/minecraft/FurnacePlankFuelMixin.java",
     "com/goodcontent/crossmodfixes/mixin/minecraft/ChoppingProgressMixin.java",
     "com/goodcontent/crossmodfixes/mixin/minecraft/ChoppingHitEffectsMixin.java"
 )
@@ -68,7 +69,7 @@ val choppingMixins by sourceSets.creating {
 }
 sourceSets.main { java.exclude(choppingPaths) }
 // Track the AP's actual task-named output, not the final packaged refmap name. Always
-// process both tiny hooks together so classpath-only recompilation cannot leave a stale map.
+// process the hooks together so classpath-only recompilation cannot leave a stale map.
 tasks.named<JavaCompile>(choppingMixins.compileJavaTaskName) {
     options.isIncremental = false
     val refmap = annotationOutput(name, "refmap.json")

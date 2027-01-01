@@ -9,6 +9,8 @@ import com.goodcontent.crossmodfixes.deepvoid.DeepVoidStructures;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.world.level.biome.Biomes;
+import net.minecraft.world.level.biome.FixedBiomeSource;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
@@ -98,6 +100,22 @@ public final class DeepVoidEntranceGameTests {
             for (BlockPos pos : BlockPos.betweenClosed(bounds.minX(), bounds.minY(), bounds.minZ(), bounds.maxX(), bounds.maxY(), bounds.maxZ())) {
                 helper.assertTrue(!level.getBlockState(pos).is(Blocks.STRUCTURE_BLOCK), "Authoring block escaped filter: " + name);
             }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = BetterContentFixes.MOD_ID, template = "empty")
+    public static void surfaceBiomesExcludeOceansButNotRiversOrBeaches(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var generator = level.getChunkSource().getGenerator();
+        var structure = level.registryAccess().registryOrThrow(Registries.STRUCTURE).getHolderOrThrow(DeepVoidStructures.KEY).value();
+        var biomes = level.registryAccess().registryOrThrow(Registries.BIOME);
+        for (var key : java.util.List.of(Biomes.OCEAN, Biomes.DEEP_COLD_OCEAN, Biomes.RIVER, Biomes.BEACH, Biomes.PLAINS)) {
+            var source = new FixedBiomeSource(biomes.getHolderOrThrow(key));
+            var start = structure.generate(level.registryAccess(), generator, source, level.getChunkSource().randomState(),
+                    level.getStructureManager(), level.getSeed(), new ChunkPos(0, 0), 0, level, biome -> true);
+            boolean ocean = key.equals(Biomes.OCEAN) || key.equals(Biomes.DEEP_COLD_OCEAN);
+            helper.assertTrue(start.isValid() != ocean, "Unexpected entrance eligibility for " + key.location());
         }
         helper.succeed();
     }

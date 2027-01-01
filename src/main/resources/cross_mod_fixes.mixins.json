@@ -20,6 +20,7 @@
     "sophisticatedbackpacks.SpectatorWornMagnetMixin",
     "rbp.BlockOperationSchedulerMixin",
     "rbp.AnchoredLadderPhysicsMixin",
+    "rbp.GroundBushSupportMixin",
     "minecraft.AnchoredLadderMixin",
     "minecraft.ChunkMapRecipientLevelMixin",
     "incontrol.SpawnerSystemMixin",

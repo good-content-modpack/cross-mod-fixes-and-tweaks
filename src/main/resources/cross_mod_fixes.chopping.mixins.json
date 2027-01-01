@@ -4,6 +4,7 @@
   "package": "com.goodcontent.crossmodfixes.mixin",
   "compatibilityLevel": "JAVA_17",
   "refmap": "cross_mod_fixes.chopping.refmap.json",
+  "mixins": ["minecraft.FurnacePlankFuelMixin"],
   "client": [
     "minecraft.ChoppingProgressMixin",
     "minecraft.ChoppingHitEffectsMixin"

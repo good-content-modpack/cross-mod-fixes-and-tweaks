@@ -61,6 +61,18 @@ final class DeepVoidEntranceTest {
         assertEquals(1, metadata);
         assertEquals(1, requests);
     }
+    @Test void entranceChecksTheSurfaceOceanTagBeforeCreatingAStart() throws Exception {
+        var structure = type("com/goodcontent/crossmodfixes/deepvoid/DeepVoidEntranceStructure");
+        var generation = structure.methods.stream().filter(m -> m.name.equals("findGenerationPoint")).findFirst().orElseThrow();
+        boolean surface = false, biome = false, ocean = false;
+        for (var instruction : generation.instructions) {
+            if (instruction instanceof MethodInsnNode call && call.name.equals("getFirstOccupiedHeight")) surface = true;
+            if (instruction instanceof MethodInsnNode call && call.name.equals("getNoiseBiome")) biome = surface;
+            if (instruction instanceof FieldInsnNode field && field.name.equals("IS_OCEAN")) ocean = biome;
+        }
+        assertTrue(ocean, "Sample the surface biome, not the bottom of the shaft");
+    }
+
     @Test void variantSelectionIsOneUniformNativeRandomDraw() throws Exception {
         var structure = type("com/goodcontent/crossmodfixes/deepvoid/DeepVoidEntranceStructure");
         var generation = structure.methods.stream().filter(m -> m.name.equals("findGenerationPoint")).findFirst().orElseThrow();

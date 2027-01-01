@@ -64,7 +64,23 @@ class ChoppingNativeMappingContractTest {
         }
         assertEquals(2, writes);
     }
-    @Test void archiveRegistersOnlyChoppingWithItsActualGeneratedRefmapAndSrgShadowBindings() throws Exception {
+    @Test void furnaceFuelRoutingHasOneInputCheckBeforeFuelAndBothProductionShadowBindings() throws Exception {
+        var target = nativeType("net/minecraft/world/inventory/AbstractFurnaceMenu");
+        var transfer = target.methods.stream().filter(m -> m.name.equals("quickMoveStack")).findFirst().orElseThrow();
+        var checks = new java.util.ArrayList<String>();
+        for (var insn : transfer.instructions) if (insn instanceof MethodInsnNode call && call.owner.equals(target.name)
+                && (call.name.equals("canSmelt") || call.name.equals("isFuel"))) checks.add(call.name);
+        assertEquals(List.of("canSmelt", "isFuel"), checks);
+        try (var jar = StagedRuntimeArtifact.open()) {
+            var mixin = staged(jar, "FurnacePlankFuelMixin");
+            var config = JsonParser.parseReader(new java.io.InputStreamReader(jar.getInputStream(jar.getEntry(CONFIG)))).getAsJsonObject();
+            assertEquals("minecraft.FurnacePlankFuelMixin", config.getAsJsonArray("mixins").get(0).getAsString());
+            for (String shadow : List.of("m_38977_", "m_38988_")) {
+                assertTrue(mixin.methods.stream().anyMatch(m -> m.name.equals(shadow)), shadow);
+            }
+        }
+    }
+    @Test void archiveRegistersVanillaHooksWithTheirGeneratedRefmapAndSrgShadowBindings() throws Exception {
         try (var jar = StagedRuntimeArtifact.open()) {
             var manifest = new Manifest(jar.getInputStream(jar.getEntry("META-INF/MANIFEST.MF")));
             assertTrue(List.of(manifest.getMainAttributes().getValue("MixinConfigs").split(",")).contains(CONFIG));
@@ -78,6 +94,8 @@ class ChoppingNativeMappingContractTest {
             for (String context : new String[]{null, "searge"}) {
                 mapper.setContext(context);
                 for (String[] pair : new String[][]{{"ChoppingHitEffectsMixin", "continueAttack(Z)V", "m_91386_"},
+                        {"FurnacePlankFuelMixin", "quickMoveStack", "m_7648_"},
+                        {"FurnacePlankFuelMixin", "Lnet/minecraft/world/inventory/AbstractFurnaceMenu;canSmelt(Lnet/minecraft/world/item/ItemStack;)Z", "m_38977_"},
                         {"ChoppingProgressMixin", "startDestroyBlock" + BLOCK, "m_105269_"},
                         {"ChoppingProgressMixin", "stopDestroyBlock()V", "m_105276_"},
                         {"ChoppingProgressMixin", "continueDestroyBlock" + BLOCK, "m_105283_"},
