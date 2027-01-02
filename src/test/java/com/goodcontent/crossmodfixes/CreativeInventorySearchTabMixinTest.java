@@ -31,6 +31,22 @@ class CreativeInventorySearchTabMixinTest {
         assertFalse(source.contains("CreativeModeTabs;tabs()Ljava/util/List;"));
     }
 
+    @Test
+    void hidesFixedTabsAfterPaginationAndGuardsDirectSelection() throws Exception {
+        net.minecraftforge.client.gui.CreativeTabsScreenPage.class.getDeclaredMethod("getVisibleTabs");
+        CreativeModeInventoryScreen.class.getDeclaredMethod("selectTab", net.minecraft.world.item.CreativeModeTab.class);
+        final String page = Files.readString(MIXIN.resolveSibling("CreativeTabsScreenPageMixin.java"));
+        assertTrue(page.contains("method = \"getVisibleTabs\", at = @At(\"RETURN\")"));
+        assertTrue(page.contains("CreativeModeTabs.searchTab()"));
+        assertTrue(page.contains("tab -> tab != search"));
+        assertTrue(Files.readString(Path.of("src/main/resources/cross_mod_fixes.mixins.json"))
+                .contains("minecraft.CreativeTabsScreenPageMixin"));
+        final String screen = Files.readString(MIXIN);
+        assertTrue(screen.contains("method = {\"selectTab\", \"m_98560_\"}"));
+        assertTrue(screen.contains("tab == CreativeModeTabs.searchTab()"));
+        assertTrue(screen.contains("ci.cancel()"));
+    }
+
     private static boolean usesForgePageSourceInInit() throws IOException {
         final boolean[] pageSourceFound = {false};
         try (InputStream resource = CreativeModeInventoryScreen.class

@@ -163,6 +163,7 @@
     "quark.QuarkGeneralConfigMixin",
     "prettypipes.PressurizerGuiMixin",
     "minecraft.CreativeModeInventoryScreenMixin",
+    "minecraft.CreativeTabsScreenPageMixin",
     "minecraft.SurvivalCrouchToggleMixin",
     "minecraft.PerspectiveControlsMixin",
     "ali.EmiCompatibilityMixin",
